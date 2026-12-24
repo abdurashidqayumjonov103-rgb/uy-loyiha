@@ -1,0 +1,257 @@
+// Tanlangan dizayn: buyumlar, romlar, ranglar. Saqlash va qayta o'qish ham shu yerda.
+import { ITEMS, FLOORS, FACADES, ROOFS } from './catalog.js';
+import {
+  clampToRoom, roomAt, fitOpening, SIDES, wallPoint, sideSpan, openingsOn, footprint, overlaps,
+} from './geometry.js';
+import { furnishRoom, furnishYard, roomSpace, clampToYard } from './furnish.js';
+
+const KEY = 'uy-loyiha/v1';
+const MAX_SAVED = 12;
+
+const ROOM_STYLE = {
+  living: { wall: '#e8dcc6', floor: 'laminat' },
+  kitchen: { wall: '#c9d6c4', floor: 'oqKafel' },
+  bedroom: { wall: '#c4d2e6', floor: 'laminat' },
+  bathroom: { wall: '#a9c4c6', floor: 'kulrangKafel' },
+  extra: { wall: '#d5cde2', floor: 'parket' },
+  corridor: { wall: '#f7f4ec', floor: 'eman' },
+  hall: { wall: '#f7f4ec', floor: 'kulrangKafel' },
+};
+const PLAIN = { wall: '#f7f4ec', floor: 'laminat' };
+
+/** Rejadagi derazaga eng yaqin rom turi. */
+const windowType = (w) => (w < 0.7 ? 'fortochka' : w < 1.15 ? 'rom1' : w < 1.7 ? 'rom2' : 'rom3');
+
+export function baseOpenings(plan) {
+  const list = [];
+  plan.floors.forEach((f, floor) => {
+    for (const d of f.doors) {
+      list.push({
+        kind: 'door', type: 'eshik', base: true, floor, x: d.x, y: d.y, dir: d.dir, width: d.width,
+        sill: 0, height: 2.1, thick: d.a === 'outside' ? 0.4 : 0.2, a: d.a, b: d.b,
+      });
+    }
+    for (const w of f.windows) {
+      const type = windowType(w.width);
+      list.push({
+        kind: 'window', type, floor, x: w.x, y: w.y, dir: w.dir, width: w.width,
+        sill: ITEMS[type].z, height: ITEMS[type].h, thick: 0.4, a: 'outside', b: w.room,
+      });
+    }
+  });
+  return list.map((o, i) => ({ id: `o${i + 1}`, ...o }));
+}
+
+export function createDesign(plan, input) {
+  const openings = baseOpenings(plan);
+  const items = plan.floors.flatMap((f, i) => f.rooms.flatMap((r) => furnishRoom(plan, openings, i, r)));
+  items.push(...furnishYard(plan, input));
+  const rooms = {};
+  for (const r of plan.floors.flatMap((f) => f.rooms)) rooms[r.id] = { ...(ROOM_STYLE[r.type] ?? PLAIN) };
+  return {
+    next: items.length + openings.length + 1,
+    items: items.map(({ type, floor, x, y, rot }, i) => ({ id: `i${i + 1}`, type, floor, x, y, rot, color: ITEMS[type].color })),
+    openings,
+    rooms,
+    house: {
+      facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#8c3b2e',
+      frame: '#ffffff', door: '#8a5a35',
+    },
+  };
+}
+
+const newId = (design, prefix) => `${prefix}n${design.next++}`;
+
+/**
+ * Buyum qo'shadi va uni qaytaradi, joy bo'lmasa null.
+ * where: {floor, room, hint: {x, y}, side, t}
+ */
+export function addItem(plan, input, design, type, { floor, room, hint = null, side = null, t = 0 }) {
+  const def = ITEMS[type];
+  const push = (item) => {
+    const full = { id: newId(design, 'i'), color: def.color, ...item };
+    design.items.push(full);
+    return full;
+  };
+
+  if (def.place === 'yard') {
+    const taken = design.items.filter((i) => i.floor === -1).map(footprint);
+    const { house } = plan;
+    let best = null;
+    for (const rot of [0, 90]) {
+      for (let x = -house.x; x <= input.lotW - house.x; x += 0.5) {
+        for (let y = -house.y; y <= input.lotD - house.y; y += 0.5) {
+          const pos = clampToYard({ type, x, y, rot }, plan, input);
+          if (!pos) continue;
+          const f = footprint({ type, ...pos, rot });
+          // Ko'chaga yaqin bo'sh joy afzal, chunki u yaxshi ko'rinadi.
+          const score = (taken.some((o) => overlaps(f, o)) ? 1000 : 0) + Math.abs(input.lotD - house.y - pos.y) + rot / 100;
+          if (!best || score < best.score) best = { score, ...pos, rot };
+        }
+      }
+    }
+    return best && push({ type, floor: -1, x: best.x, y: best.y, rot: best.rot });
+  }
+
+  if (def.place === 'window' || def.place === 'door') {
+    const sides = side ? [side, ...Object.keys(SIDES).filter((s) => s !== side)] : Object.keys(SIDES);
+    for (const s of sides) {
+      const [lo, hi] = sideSpan(room, s);
+      const found = fitOpening(plan, design.openings, { type, floor, room, side: s, t: s === side ? t : (lo + hi) / 2 });
+      if (!found) continue;
+      const opening = { id: newId(design, 'o'), ...found };
+      design.openings.push(opening);
+      return opening;
+    }
+    return null;
+  }
+
+  if (def.place === 'wall') {
+    const sides = side ? [side, ...Object.keys(SIDES).filter((s) => s !== side)] : Object.keys(SIDES);
+    for (const s of sides) {
+      const spot = fitOnWall(plan, design, { type, floor, room, side: s, t: s === side ? t : null });
+      if (spot) return push({ type, floor, ...spot });
+    }
+    return null;
+  }
+
+  const centre = { x: room.x + room.w / 2, y: room.y + room.d / 2 };
+  if (def.place === 'floor') {
+    const spot = roomSpace(plan, design.openings, floor, room, design.items).alongWall(type, { hint });
+    if (spot) return push({ type, floor, x: spot.x, y: spot.y, rot: SIDES[spot.side].rot });
+  }
+  // Bo'sh devor qolmagan yoki gilam: o'rtaga qo'yiladi, keyin surib olinadi.
+  const fits = [0, 90].find((rot) => {
+    const f = footprint({ type, ...centre, rot });
+    return f.w <= room.w && f.d <= room.d;
+  });
+  if (fits === undefined) return null;
+  const pos = clampToRoom({ type, rot: fits, ...(def.place === 'flat' && hint ? hint : centre) }, room);
+  return push({ type, floor, rot: fits, ...pos });
+}
+
+/** Devorga osiladigan buyum joyi: rom, eshik va boshqa buyumni to'smaydi. */
+export function fitOnWall(plan, design, { type, floor, room, side, t, ignore = null }) {
+  const def = ITEMS[type];
+  const [lo, hi] = sideSpan(room, side);
+  const min = lo + def.w / 2 + 0.02;
+  const max = hi - def.w / 2 - 0.02;
+  if (min > max) return null;
+  const start = Math.min(max, Math.max(min, t ?? (lo + hi) / 2));
+  const { dir, rot } = SIDES[side];
+  const blocks = openingsOn(design.openings, floor, plan.house, room, side)
+    .filter((o) => o.sill < def.z + def.h && o.sill + o.height > def.z)
+    .map((o) => [dir === 'h' ? o.x : o.y, o.width / 2 + 0.08]);
+  for (const i of design.items) {
+    const other = ITEMS[i.type];
+    if (i.id === ignore || i.floor !== floor || other.place !== 'wall' || i.rot !== rot) continue;
+    if (roomAt(plan.floors[floor], i.x, i.y)?.id !== room.id) continue;
+    if (other.z < def.z + def.h && other.z + other.h > def.z) blocks.push([dir === 'h' ? i.x : i.y, other.w / 2]);
+  }
+  for (let k = 0; k <= max - min + 0.05; k += 0.05) {
+    for (const at of [start - k, start + k]) {
+      if (at < min - 1e-6 || at > max + 1e-6) continue;
+      if (blocks.every(([c, half]) => Math.abs(c - at) >= half + def.w / 2)) {
+        return { ...wallPoint(room, side, at, def.d / 2 + 0.01), rot };
+      }
+    }
+  }
+  return null;
+}
+
+export function removeItem(design, id) {
+  const opening = design.openings.find((o) => o.id === id);
+  if (opening?.base) return false; // rejadagi eshik o'chsa, xona yopilib qoladi
+  design.items = design.items.filter((i) => i.id !== id);
+  design.openings = design.openings.filter((o) => o.id !== id);
+  return true;
+}
+
+/** Buyumni 90 gradusga buradi va xona ichida qoldiradi. */
+export function rotateItem(plan, input, design, id) {
+  const item = design.items.find((i) => i.id === id);
+  if (!item || ITEMS[item.type].place === 'wall') return false;
+  const turned = { ...item, rot: (item.rot + 90) % 360 };
+  if (item.floor === -1) {
+    const pos = clampToYard(turned, plan, input);
+    if (!pos) return false;
+    Object.assign(item, turned, pos);
+    return true;
+  }
+  const room = roomAt(plan.floors[item.floor], item.x, item.y);
+  const f = footprint(turned);
+  if (!room || f.w > room.w || f.d > room.d) return false;
+  Object.assign(item, turned, clampToRoom(turned, room));
+  return true;
+}
+
+/** Chizma (2D) uchun: rejaga romlar va qo'shilgan eshiklar qo'yiladi. */
+export function planWithDesign(plan, design) {
+  return {
+    ...plan,
+    floors: plan.floors.map((f, i) => ({
+      ...f,
+      doors: design.openings.filter((o) => o.floor === i && o.kind === 'door'),
+      windows: design.openings.filter((o) => o.floor === i && o.kind === 'window'),
+    })),
+  };
+}
+
+// ---------- Saqlash ----------
+
+const isColor = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const isNum = Number.isFinite;
+
+/** Saqlangan ma'lumot buzilgan bo'lsa null qaytaradi. */
+export function checkDesign(plan, input, raw) {
+  try {
+    const fresh = createDesign(plan, input);
+    if (!Array.isArray(raw.items) || !Array.isArray(raw.openings) || !isNum(raw.next)) return null;
+    const levels = plan.floors.length;
+    const okItem = (i) => Object.hasOwn(ITEMS, i.type) && !['window', 'door'].includes(ITEMS[i.type].place)
+      && typeof i.id === 'string' && /^\w+$/.test(i.id) && isNum(i.x) && isNum(i.y)
+      && [0, 90, 180, 270].includes(i.rot) && isColor(i.color)
+      && (i.floor === -1 ? ITEMS[i.type].place === 'yard' : i.floor >= 0 && i.floor < levels && Boolean(roomAt(plan.floors[i.floor], i.x, i.y)));
+    const okOpening = (o) => ['window', 'door'].includes(o.kind) && Object.hasOwn(ITEMS, o.type) && ITEMS[o.type].place === o.kind
+      && typeof o.id === 'string' && /^\w+$/.test(o.id) && [o.x, o.y, o.width, o.sill, o.height, o.thick].every(isNum)
+      && ['h', 'v'].includes(o.dir) && Number.isInteger(o.floor) && o.floor >= 0 && o.floor < levels
+      && [o.a, o.b].every((id) => id === 'outside' || Object.hasOwn(fresh.rooms, id));
+    if (!raw.items.every(okItem) || !raw.openings.every(okOpening)) return null;
+    if (raw.openings.filter((o) => o.base).length !== fresh.openings.filter((o) => o.base).length) return null;
+    for (const id of Object.keys(fresh.rooms)) {
+      if (!isColor(raw.rooms[id].wall) || !Object.hasOwn(FLOORS, raw.rooms[id].floor)) return null;
+    }
+    const h = raw.house;
+    if (!Object.hasOwn(FACADES, h.facade) || !Object.hasOwn(ROOFS, h.roof)) return null;
+    if (![h.facadeColor, h.roofColor, h.frame, h.door].every(isColor)) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+export const designKey = (plan, i) => [i.lotW, i.lotD, i.houseSotix, i.floors, i.bedrooms, i.bathrooms, plan.id].join('|');
+
+export function loadStore(storage) {
+  try {
+    const raw = JSON.parse(storage.getItem(KEY));
+    if (raw && typeof raw === 'object' && raw.designs && typeof raw.designs === 'object') return raw;
+  } catch { /* buzilgan yoki yopiq xotira: boshidan boshlanadi */ }
+  return { designs: {} };
+}
+
+/** Saqlab bo'lmasa (xotira to'la yoki yopiq) false. */
+export function saveStore(storage, store, key, design) {
+  if (key) {
+    delete store.designs[key];
+    store.designs[key] = design;
+    const keys = Object.keys(store.designs);
+    for (const old of keys.slice(0, Math.max(0, keys.length - MAX_SAVED))) delete store.designs[old];
+  }
+  try {
+    storage.setItem(KEY, JSON.stringify(store));
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -1,11 +1,21 @@
 import { generatePlans, LIMITS } from './layout.js';
 import { renderFloor, renderSite, meters } from './plan-svg.js';
+import {
+  createDesign, checkDesign, designKey, loadStore, saveStore, planWithDesign,
+} from './design.js';
+import { createStudio } from './studio.js';
 
-const form = document.getElementById('form');
-const result = document.getElementById('result');
-const status = document.getElementById('status');
+const $ = (id) => document.getElementById(id);
+const form = $('form');
 
-const state = { input: null, plans: [], planId: null, floor: 0 };
+let storage = null;
+try {
+  storage = window.localStorage;
+} catch { /* brauzer xotirani yopgan: saqlamasdan ishlaydi */ }
+
+const store = loadStore(storage);
+const state = { input: null, plans: [], planId: null, floor: 0, view: 'outside', design: null };
+let studio = null;
 
 /** "4,5" ham, "4.5" ham qabul qilinadi. Bo'sh maydon NaN bo'ladi. */
 function readNumber(value) {
@@ -29,51 +39,85 @@ function showErrors(errors) {
 
 function updateLotTotal({ lotW, lotD }) {
   const total = (lotW * lotD) / 100;
-  document.getElementById('lot-total').textContent = total > 0 && Number.isFinite(total)
+  $('lot-total').textContent = total > 0 && Number.isFinite(total)
     ? `Yer maydoni ${Math.round(total * 100) / 100} sotix.`
     : '';
 }
 
-function roomRows(floor) {
-  return floor.rooms
-    .map((r) => `<tr><th scope="row"><i class="swatch room-${r.type}"></i>${r.name}</th><td>${meters(r.w)} x ${meters(r.d)} m</td><td>${meters(r.area)} m²</td></tr>`)
-    .join('');
+const currentPlan = () => state.plans.find((p) => p.id === state.planId);
+
+function save() {
+  const key = state.design ? designKey(currentPlan(), state.input) : null;
+  Object.assign(store, { input: state.input, planId: state.planId });
+  saveStore(storage, store, key, state.design);
 }
 
-function draw() {
-  const plan = state.plans.find((p) => p.id === state.planId);
-  const floor = plan.floors[state.floor];
-  const useful = plan.floors.flatMap((f) => f.rooms).reduce((sum, r) => sum + r.area, 0);
+// ---------- Ekran ----------
 
-  const variants = state.plans.map((p) => `
+function drawVariants() {
+  const plan = currentPlan();
+  $('variants').innerHTML = state.plans.map((p) => `
     <button type="button" class="variant" data-plan="${p.id}" aria-pressed="${p.id === plan.id}">
       ${renderFloor(p, 0, { small: true })}<span>${p.name}</span>
     </button>`).join('');
-  const floors = plan.floors.length > 1
-    ? `<div class="switch floors" role="group" aria-label="Qavat">${plan.floors.map((_, i) => `
-        <button type="button" data-floor="${i}" aria-pressed="${i === state.floor}">${i + 1}-qavat</button>`).join('')}</div>`
-    : '';
-  const extras = plan.extras
+  $('plan-head').innerHTML = `<div><h2>${plan.name}</h2><p>${plan.about}</p></div>`;
+  $('extras').innerHTML = plan.extras
     ? `<p class="note">Joy ortib qoldi, shuning uchun ${plan.extras} ta qo'shimcha xona chizildi. Ular kabinet yoki bolalar xonasi bo'lishi mumkin. Kerak bo'lmasa, uy maydonini kichraytiring.</p>`
     : '';
+}
 
-  result.innerHTML = `
-    <div class="variants" role="group" aria-label="Reja variantlari">${variants}</div>
-    <div class="plan-head"><div><h2>${plan.name}</h2><p>${plan.about}</p></div>${floors}</div>
-    ${extras}
-    <div class="sheet">${renderFloor(plan, state.floor)}</div>
-    <div class="details">
-      <div>
-        <h3>Xonalar</h3>
-        <table><tbody>${roomRows(floor)}</tbody></table>
-        <p class="hint">Butun uyning ichki maydoni ${Math.round(useful)} m², devorlarsiz.</p>
-      </div>
-      <div>
-        <h3>Yerdagi o'rni</h3>
-        ${renderSite(plan, state.input)}
-        <p class="hint">Uchburchak uyga kirish joyini ko'rsatadi.</p>
-      </div>
+function drawDetails() {
+  const plan = currentPlan();
+  const useful = plan.floors.flatMap((f) => f.rooms).reduce((sum, r) => sum + r.area, 0);
+  const rows = plan.floors[state.floor].rooms
+    .map((r) => `<tr><th scope="row"><i class="swatch room-${r.type}"></i>${r.name}</th><td>${meters(r.w)} x ${meters(r.d)} m</td><td>${meters(r.area)} m²</td></tr>`)
+    .join('');
+  $('details').innerHTML = `
+    <div>
+      <h3>Xonalar${plan.floors.length > 1 ? `, ${state.floor + 1}-qavat` : ''}</h3>
+      <table><tbody>${rows}</tbody></table>
+      <p class="hint">Butun uyning ichki maydoni ${Math.round(useful)} m², devorlarsiz.</p>
+    </div>
+    <div>
+      <h3>Yerdagi o'rni</h3>
+      ${renderSite(plan, state.input)}
+      <p class="hint">Uchburchak uyga kirish joyini ko'rsatadi.</p>
     </div>`;
+}
+
+function drawDrawing() {
+  $('drawing').innerHTML = renderFloor(planWithDesign(currentPlan(), state.design), state.floor);
+}
+
+function showView(view, floor = state.floor) {
+  state.view = studio ? view : 'drawing';
+  state.floor = state.view === 'outside' ? state.floor : floor;
+  const flat = state.view === 'drawing';
+  $('drawing').hidden = !flat;
+  $('studio').hidden = flat;
+  for (const b of $('views').querySelectorAll('[data-view]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+    b.hidden = !studio && b.dataset.view !== 'drawing';
+  }
+  const plan = currentPlan();
+  $('floors').innerHTML = plan.floors.length > 1 && state.view !== 'outside'
+    ? `<div class="switch" role="group" aria-label="Qavat">${plan.floors.map((_, i) => `
+        <button type="button" data-floor="${i}" aria-pressed="${i === state.floor}">${i + 1}-qavat</button>`).join('')}</div>`
+    : '';
+  if (flat) drawDrawing();
+  else studio.show(state.view, state.floor);
+  drawDetails();
+}
+
+function openPlan() {
+  const plan = currentPlan();
+  const saved = store.designs[designKey(plan, state.input)];
+  state.design = (saved && checkDesign(plan, state.input, saved)) || createDesign(plan, state.input);
+  drawVariants();
+  // Oyna ko'rinib turganda yuklanadi, aks holda o'lchami nol bo'ladi.
+  $('studio').hidden = false;
+  studio?.load({ plan, input: state.input, design: state.design });
+  showView(state.view, state.floor);
 }
 
 function update() {
@@ -81,23 +125,30 @@ function update() {
   updateLotTotal(input);
   const res = generatePlans(input);
   showErrors(res.ok ? [] : res.errors);
+  $('empty').hidden = res.ok;
+  $('result').hidden = !res.ok;
   if (!res.ok) {
-    result.innerHTML = `<div class="empty"><h2>Reja chizilmadi</h2>${res.errors.map((e) => `<p>${e.message}</p>`).join('')}</div>`;
-    status.textContent = 'Reja chizilmadi.';
+    $('empty').innerHTML = `<h2>Reja chizilmadi</h2>${res.errors.map((e) => `<p>${e.message}</p>`).join('')}`;
+    $('status').textContent = 'Reja chizilmadi.';
+    state.input = null;
     return;
   }
+  if (state.input && Object.keys(LIMITS).every((k) => state.input[k] === input[k])) return;
   state.input = input;
   state.plans = res.plans;
   if (!res.plans.some((p) => p.id === state.planId)) state.planId = res.plans[0].id;
   state.floor = Math.min(state.floor, input.floors - 1);
-  draw();
-  status.textContent = `${res.plans.length} xil reja chizildi.`;
+  openPlan();
+  save();
+  $('status').textContent = `${res.plans.length} xil reja chizildi.`;
 }
+
+// ---------- Hodisalar ----------
 
 let timer;
 form.addEventListener('input', () => {
   clearTimeout(timer);
-  timer = setTimeout(update, 250);
+  timer = setTimeout(update, 350);
 });
 form.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -110,18 +161,42 @@ form.addEventListener('click', (e) => {
   const { min, max } = LIMITS[field];
   const now = Math.round(readNumber(form.elements[field].value)) || min;
   form.elements[field].value = Math.min(max, Math.max(min, now + Number(button.dataset.step)));
-  update();
+  clearTimeout(timer);
+  timer = setTimeout(update, 150);
 });
 
-result.addEventListener('click', (e) => {
-  const button = e.target.closest('[data-plan], [data-floor]');
+$('result').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-plan], [data-floor], [data-view]');
   if (!button) return;
-  const { plan, floor } = button.dataset;
-  if (plan) state.planId = plan;
-  else state.floor = Number(floor);
-  draw();
-  // Qayta chizilgandan keyin klaviatura fokusi o'z tugmasida qoladi.
-  result.querySelector(plan ? `[data-plan="${plan}"]` : `[data-floor="${floor}"]`).focus({ preventScroll: true });
+  const { plan, floor, view } = button.dataset;
+  if (plan) {
+    if (plan === state.planId) return;
+    state.planId = plan;
+    openPlan();
+    save();
+    $('variants').querySelector(`[data-plan="${plan}"]`).focus({ preventScroll: true });
+  } else if (view) showView(view);
+  else {
+    showView(state.view, Number(floor));
+    $('floors').querySelector(`[data-floor="${floor}"]`)?.focus({ preventScroll: true });
+  }
 });
 
+// ---------- Boshlash ----------
+
+if (store.input && typeof store.input === 'object' && generatePlans(store.input).ok) {
+  for (const k of Object.keys(LIMITS)) form.elements[k].value = String(store.input[k]);
+  if (typeof store.planId === 'string') state.planId = store.planId;
+}
+// Rasmlar chizilishi uchun studio ko'rinib turgan bo'lishi kerak.
+try {
+  studio = createStudio($('studio'), {
+    onChange: () => save(),
+    onView: showView,
+  });
+} catch (error) {
+  console.warn('3D ochilmadi', error);
+  $('studio').innerHTML = '';
+  $('views').insertAdjacentHTML('afterend', '<p class="note">Bu brauzer 3D ko\'rsata olmadi, shuning uchun faqat chizma chiqdi. Brauzerni yangilab ko\'ring.</p>');
+}
 update();

@@ -12,7 +12,7 @@
 <body>
   <header class="top">
     <h1>Yeringizga qanday uy sig'adi?</h1>
-    <p>O'lchamlarni o'zgartiring, reja shu zahoti qayta chiziladi.</p>
+    <p>O'lchamlarni kiriting, uyni 3D ko'ring va ichini o'zingiz jihozlang.</p>
   </header>
 
   <main class="layout">
@@ -74,7 +74,27 @@
     </form>
 
     <section class="result" aria-label="Uy rejasi">
-      <div id="result"></div>
+      <div id="empty" class="empty" hidden></div>
+      <div id="result">
+        <div id="variants" class="variants" role="group" aria-label="Reja variantlari"></div>
+        <div class="plan-head" id="plan-head"></div>
+        <div id="extras"></div>
+
+        <div class="bar">
+          <div class="switch views" id="views" role="group" aria-label="Ko'rinish">
+            <button type="button" data-view="outside">Tashqaridan</button>
+            <button type="button" data-view="top">Tepadan</button>
+            <button type="button" data-view="walk">Ichkaridan</button>
+            <button type="button" data-view="drawing">Chizma</button>
+          </div>
+          <div id="floors"></div>
+        </div>
+
+        <div class="sheet" id="drawing" hidden></div>
+        <div class="studio" id="studio"></div>
+
+        <div class="details" id="details"></div>
+      </div>
       <p id="status" class="visually-hidden" role="status"></p>
       <p class="warning">Bu reja tanlash uchun g'oya. Qurishdan oldin uni muhandis tekshirishi kerak: poydevor, devorlar va qoidalar bo'yicha.</p>
     </section>
