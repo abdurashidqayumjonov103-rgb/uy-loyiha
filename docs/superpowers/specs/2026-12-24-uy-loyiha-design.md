@@ -72,6 +72,11 @@ o'zgartirish kerakligini aytadi.
 - Reja hisoblash kodi ekrandan alohida turadi va testlar bilan tekshiriladi:
   xonalar ustma-ust tushmaydi, uydan chiqmaydi, har biriga kirish bor.
 
+## Keyingi maqsad: ilova
+
+Sayt keyin telefon ilovasiga aylantiriladi. Shuning uchun hamma fayllar
+loyihaning o'zida turadi va sayt internetsiz ham ishlay oladigan qilib yoziladi.
+
 ## 1-versiyaga kirmaydi
 
 - Poydevor, devor mustahkamligi, elektr va suv chizmalari.
