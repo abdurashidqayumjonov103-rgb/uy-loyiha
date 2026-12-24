@@ -1,6 +1,6 @@
 # Uy loyiha: 1-versiya dizayni
 
-Holati: **taklif, hali tasdiqlanmagan**
+Holati: **tasdiqlangan** (A yo'l, 2026-12-24)
 
 ## Maqsad
 
@@ -60,7 +60,7 @@ o'zgartirish kerakligini aytadi.
 
 | Yo'l | Yaxshi tomoni | Kamchiligi |
 |---|---|---|
-| **A. Sayt, rejani qoidalar chizadi (tavsiya)** | Bepul ishlaydi, o'lchamlar bir-biriga mos, telefonda ochiladi | Rejalar shakli oddiyroq |
+| **A. Sayt, rejani qoidalar chizadi (tanlandi)** | Bepul ishlaydi, o'lchamlar bir-biriga mos, telefonda ochiladi | Rejalar shakli oddiyroq |
 | B. Rejani AI rasm qilib chizadi | Rasmlar chiroyli | O'lchamlar noto'g'ri chiqishi mumkin, har rasm pul turadi |
 | C. Android ilova | Play Market'da turadi | Qurish va yangilash qiyinroq, iPhone'da ishlamaydi |
 
