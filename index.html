@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uy loyiha</title>
+  <meta name="description" content="Yer va uy o'lchamini kiriting, uy rejasini ko'ring.">
+  <meta name="theme-color" content="#20407f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2320407f' d='M1 1h14v14H1z'/%3E%3Cpath fill='%23fff' d='M3 3h4v10H3zM9 3h4v4H9zM9 9h4v4H9z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Yeringizga qanday uy sig'adi?</h1>
+    <p>O'lchamlarni o'zgartiring, reja shu zahoti qayta chiziladi.</p>
+  </header>
+
+  <main class="layout">
+    <form id="form" class="panel" novalidate>
+      <fieldset>
+        <legend>Yer</legend>
+        <div class="pair">
+          <div class="field" data-field="lotW">
+            <label for="lotW">Eni, m</label>
+            <input id="lotW" name="lotW" inputmode="decimal" autocomplete="off" value="20" aria-describedby="lotW-error">
+            <p class="error" id="lotW-error"></p>
+          </div>
+          <div class="field" data-field="lotD">
+            <label for="lotD">Bo'yi, m</label>
+            <input id="lotD" name="lotD" inputmode="decimal" autocomplete="off" value="20" aria-describedby="lotD-error">
+            <p class="error" id="lotD-error"></p>
+          </div>
+        </div>
+        <p class="hint">Eni ko'cha tomondan o'lchanadi. <span id="lot-total"></span></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Uy</legend>
+        <div class="field" data-field="houseSotix">
+          <label for="houseSotix">Yerda egallaydigan joyi, sotix</label>
+          <input id="houseSotix" name="houseSotix" inputmode="decimal" autocomplete="off" value="2" aria-describedby="houseSotix-error">
+          <p class="error" id="houseSotix-error"></p>
+        </div>
+
+        <div class="field row" data-field="floors" role="radiogroup" aria-label="Qavatlar">
+          <span class="row-label">Qavatlar</span>
+          <span class="switch">
+            <label><input type="radio" name="floors" value="1" checked><span>1</span></label>
+            <label><input type="radio" name="floors" value="2"><span>2</span></label>
+          </span>
+        </div>
+
+        <div class="field row" data-field="bedrooms">
+          <label class="row-label" for="bedrooms">Yotoqxonalar</label>
+          <span class="stepper">
+            <button type="button" data-step="-1" data-for="bedrooms" aria-label="Yotoqxonani kamaytirish">−</button>
+            <input id="bedrooms" name="bedrooms" inputmode="numeric" autocomplete="off" value="3" aria-describedby="bedrooms-error">
+            <button type="button" data-step="1" data-for="bedrooms" aria-label="Yotoqxona qo'shish">+</button>
+          </span>
+          <p class="error" id="bedrooms-error"></p>
+        </div>
+
+        <div class="field row" data-field="bathrooms">
+          <label class="row-label" for="bathrooms">Hammomlar</label>
+          <span class="stepper">
+            <button type="button" data-step="-1" data-for="bathrooms" aria-label="Hammomni kamaytirish">−</button>
+            <input id="bathrooms" name="bathrooms" inputmode="numeric" autocomplete="off" value="1" aria-describedby="bathrooms-error">
+            <button type="button" data-step="1" data-for="bathrooms" aria-label="Hammom qo'shish">+</button>
+          </span>
+          <p class="error" id="bathrooms-error"></p>
+        </div>
+        <p class="hint">Mehmonxona, oshxona va yo'lak har bir rejada bor.</p>
+      </fieldset>
+    </form>
+
+    <section class="result" aria-label="Uy rejasi">
+      <div id="result"></div>
+      <p id="status" class="visually-hidden" role="status"></p>
+      <p class="warning">Bu reja tanlash uchun g'oya. Qurishdan oldin uni muhandis tekshirishi kerak: poydevor, devorlar va qoidalar bo'yicha.</p>
+    </section>
+  </main>
+
+  <noscript>Rejani chizish uchun brauzerda JavaScript yoqilgan bo'lishi kerak.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
