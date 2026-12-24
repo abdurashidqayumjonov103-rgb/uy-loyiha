@@ -28,6 +28,7 @@ const choices = (name, options, current) => `
 export function createStudio(root, hooks) {
   root.innerHTML = `
     <div class="stage" id="stage">
+      <p class="busy" id="busy" role="status" hidden>Haqiqiy mebel va materiallar yuklanmoqda…</p>
       <div class="overlay top-left"><select id="room-select" aria-label="Xona tanlash"></select></div>
       <div class="overlay top-right">
         <button type="button" data-act="undo">Bekor qilish</button>
@@ -51,7 +52,7 @@ export function createStudio(root, hooks) {
 
   const $ = (id) => root.querySelector(`#${id}`);
   const stage = $('stage');
-  const state = { panel: 'add', group: 'living', room: null, history: [], thumbs: {} };
+  const state = { panel: 'add', group: 'living', room: null, history: [] };
   let plan;
   let input;
   let design;
@@ -62,6 +63,7 @@ export function createStudio(root, hooks) {
     onStart: () => remember(),
     onChange: () => changed(),
     onKey,
+    onBusy: (busy) => { $('busy').hidden = !busy; },
   });
 
   const allRooms = () => plan.floors.flatMap((f, floor) => f.rooms.map((room) => ({ floor, room })));
@@ -182,7 +184,7 @@ export function createStudio(root, hooks) {
         ${it.base ? '' : '<button type="button" data-act="remove" class="danger">O\'chirish</button>'}
         <button type="button" data-act="close">Yopish</button>
       </span>
-      ${opening ? '' : swatches('item', COLORS.item, it.color, 'Buyum rangi')}`;
+      ${opening || ITEMS[it.type].fixed ? '' : swatches('item', COLORS.item, it.color, 'Buyum rangi')}`;
   }
 
   function onKey(e) {
@@ -251,22 +253,15 @@ export function createStudio(root, hooks) {
 
   // ---------- Panellar ----------
 
-  function thumbs(group) {
-    const types = Object.keys(ITEMS).filter((t) => ITEMS[t].group === group);
-    const missing = types.filter((t) => !state.thumbs[t]);
-    if (missing.length) Object.assign(state.thumbs, viewer.thumbnails(missing));
-    return types;
-  }
-
   function drawPanel() {
     for (const b of root.querySelectorAll('[data-panel]')) b.setAttribute('aria-pressed', String(b.dataset.panel === state.panel));
     const body = $('panel-body');
     if (state.panel === 'add') {
-      const types = thumbs(state.group);
+      const types = Object.keys(ITEMS).filter((t) => ITEMS[t].group === state.group);
       body.innerHTML = `
         <div class="chips">${GROUPS.map((g) => `<button type="button" data-group="${g.id}" aria-pressed="${g.id === state.group}">${g.name}</button>`).join('')}</div>
         <div class="shelf">${types.map((t) => `
-          <button type="button" class="ware" data-add="${t}"><img src="${state.thumbs[t]}" alt="" width="200" height="150"><span>${ITEMS[t].name}</span></button>`).join('')}</div>`;
+          <button type="button" class="ware" data-add="${t}"><img src="assets/thumbs/${t}.webp" alt="" width="200" height="150" loading="lazy"><span>${ITEMS[t].name}</span></button>`).join('')}</div>`;
     } else if (state.panel === 'room') {
       const { room } = current();
       const style = design.rooms[room.id];

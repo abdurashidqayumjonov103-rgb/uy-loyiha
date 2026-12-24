@@ -9,6 +9,8 @@ Yer va uy o'lchamini, xonalar sonini kiritasiz. Sayt 2-3 xil uy rejasini chizadi
 
 Mebel, ko'zgu, rom, eshik va hovli jihozlarini qo'shsa, sursa, bursa bo'ladi. Devor, pol, tom, akfa rom va eshik rangi tanlanadi. Hammasi brauzerning o'zida saqlanadi.
 
+Pol, devor va tom materiallari haqiqiy suratlardan, mebelning ko'pi haqiqiy buyumlarning skaneridan olingan (`assets/MANBALAR.md`).
+
 Reja tanlash uchun g'oya beradi. Qurishdan oldin uni muhandis tekshirishi kerak.
 
 ## Ishga tushirish
@@ -33,8 +35,12 @@ npm test
 - `js/catalog.js`: buyumlar, ranglar va materiallar ro'yxati
 - `js/geometry.js`, `js/furnish.js`, `js/design.js`: joylash qoidalari, avtomatik mebel, saqlash
 - `js/models.js`, `js/materials.js`, `js/house3d.js`: 3D shakllar
+- `js/assets.js`: suratlar va skaner qilingan modellarni yuklaydi
+- `js/post.js`: osmon, burchak soyalari, xona nuri
 - `js/viewer.js`: kamera, yurish, tanlash va surish
 - `js/studio.js`, `js/app.js`, `js/plan-svg.js`: ekran
+- `assets/`: materiallar, modellar, osmon va kichik rasmlar
+- `tools/`: `assets/` ni tayyorlaydigan skriptlar (saytga kerak emas)
 - `vendor/three.js`: Three.js 0.188 dan kerakli qismi (MIT, `vendor/three.LICENSE`)
 
 Shrift: Onest, SIL Open Font License (`fonts/LICENSE`).

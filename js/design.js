@@ -9,11 +9,11 @@ const KEY = 'uy-loyiha/v1';
 const MAX_SAVED = 12;
 
 const ROOM_STYLE = {
-  living: { wall: '#e8dcc6', floor: 'laminat' },
-  kitchen: { wall: '#c9d6c4', floor: 'oqKafel' },
-  bedroom: { wall: '#c4d2e6', floor: 'laminat' },
-  bathroom: { wall: '#a9c4c6', floor: 'kulrangKafel' },
-  extra: { wall: '#d5cde2', floor: 'parket' },
+  living: { wall: '#e6dfd0', floor: 'laminat' },
+  kitchen: { wall: '#dfe0d6', floor: 'oqKafel' },
+  bedroom: { wall: '#d3d8dc', floor: 'laminat' },
+  bathroom: { wall: '#cfd8d8', floor: 'kulrangKafel' },
+  extra: { wall: '#ddd6cb', floor: 'parket' },
   corridor: { wall: '#f7f4ec', floor: 'eman' },
   hall: { wall: '#f7f4ec', floor: 'kulrangKafel' },
 };
@@ -54,8 +54,8 @@ export function createDesign(plan, input) {
     openings,
     rooms,
     house: {
-      facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#8c3b2e',
-      frame: '#ffffff', door: '#8a5a35',
+      facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#7a4030',
+      frame: '#ffffff', door: '#86684c',
     },
   };
 }
@@ -140,11 +140,11 @@ export function fitOnWall(plan, design, { type, floor, room, side, t, ignore = n
   const start = Math.min(max, Math.max(min, t ?? (lo + hi) / 2));
   const { dir, rot } = SIDES[side];
   const blocks = openingsOn(design.openings, floor, plan.house, room, side)
-    .filter((o) => o.sill < def.z + def.h && o.sill + o.height > def.z)
+    .filter((o) => (!def.over || o.kind === 'door') && o.sill < def.z + def.h && o.sill + o.height > def.z)
     .map((o) => [dir === 'h' ? o.x : o.y, o.width / 2 + 0.08]);
   for (const i of design.items) {
     const other = ITEMS[i.type];
-    if (i.id === ignore || i.floor !== floor || other.place !== 'wall' || i.rot !== rot) continue;
+    if (i.id === ignore || i.floor !== floor || other.place !== 'wall' || i.rot !== rot || Boolean(other.over) !== Boolean(def.over)) continue;
     if (roomAt(plan.floors[floor], i.x, i.y)?.id !== room.id) continue;
     if (other.z < def.z + def.h && other.z + other.h > def.z) blocks.push([dir === 'h' ? i.x : i.y, other.w / 2]);
   }

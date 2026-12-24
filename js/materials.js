@@ -1,9 +1,9 @@
-// Materiallar va kodda chizilgan teksturalar. Teksturalar kulrang, rangni material beradi.
-import {
-  CanvasTexture, RepeatWrapping, SRGBColorSpace, MeshStandardMaterial, DoubleSide,
-} from '../vendor/three.js';
+// Materiallar. Teksturalar haqiqiy sirtlarning surati: rang, g'adir-budurlik va silliqlik.
+// Rang teksturasi neytral qilib tayyorlangan, shuning uchun istalgan rangga bo'yasa bo'ladi.
+import { MeshStandardMaterial, DoubleSide, Color, CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../vendor/three.js';
+import { photo } from './assets.js';
 
-const SIZE = 512;
+const LEVEL = 0.5; // teksturaning o'rtacha yorqinligi, tools/build-assets.mjs dagi bilan bir xil
 
 /** Har safar bir xil chiqadigan tasodifiy son. */
 export function random(seed) {
@@ -16,173 +16,210 @@ export function random(seed) {
   };
 }
 
-const gray = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
-
-function speckle(c, rnd, count, lo, hi, size, alpha) {
-  for (let i = 0; i < count; i++) {
-    c.fillStyle = gray(Math.round(lo + rnd() * (hi - lo)), alpha);
-    c.fillRect(rnd() * SIZE, rnd() * SIZE, size, size);
-  }
-}
-
-function plank(c, rnd, x, y, w, h) {
-  const v = 205 + rnd() * 45;
-  c.fillStyle = gray(Math.round(v));
-  c.fillRect(x, y, w, h);
-  const long = w > h;
-  for (let i = 0; i < 7; i++) {
-    c.fillStyle = gray(Math.round(v - 25), 0.25 + rnd() * 0.3);
-    if (long) c.fillRect(x, y + rnd() * h, w, 1 + rnd() * 1.5);
-    else c.fillRect(x + rnd() * w, y, 1 + rnd() * 1.5, h);
-  }
-  c.strokeStyle = gray(90, 0.65);
-  c.lineWidth = 1.5;
-  c.strokeRect(x, y, w, h);
-}
-
-// Har bir tekstura: [metrdagi o'lchami, chizish]
-const DRAW = {
-  wood: [1.8, (c, rnd) => {
-    const rows = 9;
-    const h = SIZE / rows;
-    for (let r = 0; r < rows; r++) {
-      const shift = (r % 3) * (SIZE / 3);
-      for (const x of [shift - SIZE, shift]) plank(c, random(r * 31 + 7), x, r * h, SIZE, h);
-    }
-  }],
-  parquet: [1.2, (c, rnd) => {
-    const s = SIZE / 4;
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        for (let k = 0; k < 4; k++) {
-          if ((i + j) % 2) plank(c, rnd, i * s, j * s + (k * s) / 4, s, s / 4);
-          else plank(c, rnd, i * s + (k * s) / 4, j * s, s / 4, s);
-        }
-      }
-    }
-  }],
-  tile: [1.2, (c, rnd) => {
-    const s = SIZE / 2;
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = gray(Math.round(238 + rnd() * 14));
-      c.fillRect((i % 2) * s, Math.floor(i / 2) * s, s, s);
-    }
-    speckle(c, rnd, 500, 210, 255, 3, 0.25);
-    c.strokeStyle = gray(150);
-    c.lineWidth = 4;
-    for (let i = 0; i < 4; i++) c.strokeRect((i % 2) * s, Math.floor(i / 2) * s, s, s);
-  }],
-  carpet: [1, (c, rnd) => speckle(c, rnd, 26000, 190, 255, 3, 0.5)],
-  plaster: [2, (c, rnd) => speckle(c, rnd, 9000, 225, 255, 3, 0.5)],
-  brick: [1, (c, rnd) => {
-    c.fillStyle = gray(225);
-    c.fillRect(0, 0, SIZE, SIZE);
-    const rows = 12;
-    const h = SIZE / rows;
-    const w = SIZE / 4;
-    for (let r = 0; r < rows; r++) {
-      for (let k = -1; k < 4; k++) {
-        c.fillStyle = gray(Math.round(165 + random(r * 10 + ((k + 4) % 4))() * 60));
-        c.fillRect(k * w + (r % 2) * (w / 2) + 3, r * h + 3, w - 6, h - 6);
-      }
-    }
-    speckle(c, rnd, 5000, 120, 240, 2, 0.2);
-  }],
-  stone: [1.6, (c, rnd) => {
-    const h = SIZE / 4;
-    for (let r = 0; r < 4; r++) {
-      for (let k = -1; k < 2; k++) {
-        const x = k * (SIZE / 2) + (r % 2) * (SIZE / 4);
-        c.fillStyle = gray(Math.round(222 + random(r * 5 + ((k + 2) % 2))() * 28));
-        c.fillRect(x, r * h, SIZE / 2, h);
-        c.strokeStyle = gray(165);
-        c.lineWidth = 3;
-        c.strokeRect(x, r * h, SIZE / 2, h);
-      }
-    }
-    for (let i = 0; i < 160; i++) {
-      c.fillStyle = gray(180, 0.35);
-      c.fillRect(rnd() * SIZE, rnd() * SIZE, 10 + rnd() * 50, 2);
-    }
-  }],
-  roof: [1, (c) => {
-    const g = c.createLinearGradient(0, 0, SIZE / 4, 0);
-    [[0, 150], [0.2, 255], [0.6, 235], [1, 150]].forEach(([p, v]) => g.addColorStop(p, gray(v)));
-    c.fillStyle = g;
-    for (let i = 0; i < 4; i++) {
-      c.save();
-      c.translate((i * SIZE) / 4, 0);
-      c.fillRect(0, 0, SIZE / 4, SIZE);
-      c.restore();
-    }
-    for (let r = 0; r < 3; r++) {
-      const shade = c.createLinearGradient(0, (r * SIZE) / 3, 0, ((r + 1) * SIZE) / 3);
-      shade.addColorStop(0, gray(40, 0.45));
-      shade.addColorStop(0.18, gray(40, 0));
-      c.fillStyle = shade;
-      c.fillRect(0, (r * SIZE) / 3, SIZE, SIZE / 3);
-    }
-  }],
-  grass: [4, (c, rnd) => {
-    speckle(c, rnd, 14000, 150, 255, 4, 0.35);
-    speckle(c, rnd, 9000, 110, 200, 2, 0.4);
-  }],
-  asphalt: [3, (c, rnd) => speckle(c, rnd, 24000, 150, 255, 2, 0.5)],
-  paving: [1.2, (c, rnd) => {
-    const s = SIZE / 6;
-    c.fillStyle = gray(160);
-    c.fillRect(0, 0, SIZE, SIZE);
-    for (let i = 0; i < 6; i++) {
-      for (let j = 0; j < 6; j++) {
-        c.fillStyle = gray(Math.round(205 + rnd() * 50));
-        c.fillRect(i * s + 2, j * s + 2, s - 4, s - 4);
-      }
-    }
-  }],
+// nomi: [bitta takror necha metr, g'adir-budurlik kuchi]
+const PHOTOS = {
+  laminat: [2.1, 0.7], eman: [1.7, 0.8], parket: [3.4, 0.7], marmar: [1.8, 0.35], kafel: [2.4, 0.5],
+  koshin: [1.27, 0.8], paxmoq: [0.5, 1], suvoq: [2, 1], boyoq: [2.4, 0.5], gisht: [1.4, 1.1], tosh: [2, 1],
+  tom: [3.5, 1.4], maysa: [2.6, 1.2], asfalt: [2.1, 1], trotuar: [1.8, 1], tosh_yol: [2, 1.1], beton: [2.5, 0.6],
+  mato: [0.42, 1], baxmal: [0.4, 1], jun: [0.42, 1.2], charm: [0.7, 0.8], yogoch: [1.8, 0.6], yongoq: [1.8, 0.6],
 };
-
-const textures = new Map();
-
-function texture(name) {
-  if (!textures.has(name)) {
-    const [meters, draw] = DRAW[name];
-    const canvas = document.createElement('canvas');
-    canvas.width = SIZE;
-    canvas.height = SIZE;
-    const c = canvas.getContext('2d');
-    c.fillStyle = '#fff';
-    c.fillRect(0, 0, SIZE, SIZE);
-    draw(c, random(name.length * 97));
-    const t = new CanvasTexture(canvas);
-    t.wrapS = RepeatWrapping;
-    t.wrapT = RepeatWrapping;
-    t.repeat.set(1 / meters, 1 / meters); // UV metrda beriladi
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 8;
-    textures.set(name, t);
+const sets = new Map();
+function photos(name) {
+  if (!sets.has(name)) {
+    const [meters] = PHOTOS[name];
+    sets.set(name, { map: photo(name, meters, true), normalMap: photo(`${name}_n`, meters), roughnessMap: photo(`${name}_r`, meters) });
   }
-  return textures.get(name);
+  return sets.get(name);
 }
 
 const cache = new Map();
+const outdoor = new Set();
+let sky = null;
+
+/** Ko'chadagi materiallar doim osmondan yoritiladi, xonadagilar xona nuridan. */
+export function setSky(texture) {
+  sky = texture;
+  outdoor.forEach((m) => {
+    m.envMap = sky;
+    m.needsUpdate = true;
+  });
+}
+function outside(m) {
+  outdoor.add(m);
+  m.envMap = sky;
+  return m;
+}
 
 /** Bir xil rang va tekstura uchun bitta material ishlatiladi. */
-export function mat(color, { map = null, rough = 0.8, metal = 0, opacity = 1, glow = 0, double = false, tag = '' } = {}) {
-  const key = [color, map, rough, metal, opacity, glow, double, tag].join('|');
+export function mat(color, {
+  map = null, rough = null, metal = 0, glow = 0, double = false, yard = false, grain = true, vary = false,
+} = {}) {
+  const key = [color, map, rough, metal, glow, double, yard, grain, vary].join('|');
   if (!cache.has(key)) {
-    const m = new MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-    if (map) m.map = texture(map);
-    if (opacity < 1) Object.assign(m, { transparent: true, opacity, depthWrite: false });
+    const m = new MeshStandardMaterial({ color, roughness: rough ?? (map ? 1 : 0.6), metalness: metal });
+    if (map) {
+      Object.assign(m, photos(map));
+      m.color.multiplyScalar(1 / LEVEL);
+      m.normalScale.setScalar(PHOTOS[map][1]);
+      m.userData.metres = true; // UV metrda bo'lishi kerak
+      m.userData.grain = grain;
+    }
+    if (vary) {
+      // Katta maydonda tekstura takrori bilinmasin: yirik dog'lar qo'shiladi.
+      m.onBeforeCompile = (s) => {
+        s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          float big = texture2D(map, vMapUv * 0.043).g * 0.6 + texture2D(map, vMapUv.yx * 0.171 + 0.3).g * 0.4;
+          diffuseColor.rgb *= clamp(0.1 + big * 1.8, 0.45, 1.7);`);
+      };
+      m.customProgramCacheKey = () => 'vary';
+    }
     if (glow) {
       m.emissive.set(color);
       m.emissiveIntensity = glow;
     }
     if (double) m.side = DoubleSide;
+    if (yard) outside(m);
     cache.set(key, m);
   }
   return cache.get(key);
 }
 
-export const GLASS = { rough: 0.05, metal: 0.1, opacity: 0.32 };
-export const CHROME = ['#c9ced2', { rough: 0.25, metal: 0.7 }];
-export const MIRROR = ['#cfe2ea', { rough: 0.05, metal: 0.55, glow: 0.12 }];
+export const wood = (c, o) => mat(c, { map: 'yogoch', ...o });
+export const cloth = (c, o) => mat(c, { map: 'mato', ...o });
+export const chrome = (yard = false) => mat('#d5d8da', { rough: 0.16, metal: 1, yard });
+export const mirror = () => mat('#f2f5f5', { rough: 0.015, metal: 1 });
+export const ceramic = (c = '#ffffff') => mat(c, { rough: 0.08 });
+
+// ---------- Oyna ----------
+
+export const glassUniform = { value: 0.3 }; // tik qaralganda qancha aks etadi
+let glassMat = null;
+/** Deraza oynasi: qiya qaralsa ko'proq aks etadi, xuddi haqiqiydagidek. */
+export function glass() {
+  if (!glassMat) {
+    glassMat = outside(new MeshStandardMaterial({ color: '#dfeaee', roughness: 0.02, metalness: 1, transparent: true, depthWrite: false }));
+    glassMat.onBeforeCompile = (s) => {
+      s.uniforms.glassBase = glassUniform;
+      s.fragmentShader = s.fragmentShader
+        .replace('void main() {', 'uniform float glassBase;\nvoid main() {')
+        .replace('#include <opaque_fragment>', `
+          diffuseColor.a = mix(glassBase, 1.0, pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 4.0));
+          #include <opaque_fragment>`);
+    };
+  }
+  return glassMat;
+}
+
+// ---------- Skaner qilingan modellar ----------
+
+const painted = new Map();
+/**
+ * Modelning o'z materiali. tint berilsa: {color, light} - rangi almashtiriladi.
+ * light: faqat och joyi (mato) bo'yaladi, yog'och qismi o'z holicha qoladi.
+ */
+export function scanned(source, { tint = null, yard = false } = {}) {
+  const key = [source.uuid, tint?.color, yard].join('|');
+  if (!painted.has(key)) {
+    const m = source.clone();
+    if (m.map) m.map.anisotropy = 4;
+    if (m.alphaTest) m.alphaTest = 0.4;
+    if (tint) {
+      const c = new Color(tint.color);
+      const light = tint.light ? 'smoothstep(0.1, 0.32, g)' : '1.0';
+      m.onBeforeCompile = (s) => {
+        s.uniforms.tint = { value: c };
+        s.fragmentShader = s.fragmentShader
+          .replace('void main() {', 'uniform vec3 tint;\nvoid main() {')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            { float g = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+              diffuseColor.rgb = mix(diffuseColor.rgb, tint * g / ${tint.mean.toFixed(3)}, ${light}); }`);
+      };
+      m.customProgramCacheKey = () => `tint${light}${tint.mean}`;
+    }
+    if (yard) outside(m);
+    painted.set(key, m);
+  }
+  return painted.get(key);
+}
+
+// ---------- Gilam naqshi ----------
+
+const rugs = new Map();
+/** Turkiy uslubdagi gilam: hoshiya va turunjlar. Rasm butun gilamga yoyiladi. */
+export function rugMat(w, d, color) {
+  const key = `${w}|${d}|${color}`;
+  if (!rugs.has(key)) {
+    const S = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = Math.round((S * d) / w);
+    const c = canvas.getContext('2d');
+    const k = S / w; // bir metr necha piksel
+    const H = canvas.height;
+    const tone = (v) => `#${new Color(color).multiplyScalar(v).getHexString()}`;
+    const cream = '#d9c7a0';
+    const navy = '#1f2b44';
+    const box = (inset, fill) => {
+      c.fillStyle = fill;
+      c.fillRect(inset * k, inset * k, S - 2 * inset * k, H - 2 * inset * k);
+    };
+    const gul = (x, y, r, a, b, e) => {
+      for (const [f, fill] of [[1, a], [0.82, b], [0.55, e], [0.3, a], [0.14, b]]) {
+        c.fillStyle = fill;
+        c.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const t = (i * Math.PI) / 4 + Math.PI / 8;
+          c.lineTo(x + Math.cos(t) * r * f, y + Math.sin(t) * r * f * 0.82);
+        }
+        c.fill();
+      }
+      c.fillStyle = b;
+      for (let i = 0; i < 4; i++) {
+        const t = (i * Math.PI) / 2 + Math.PI / 4;
+        c.fillRect(x + Math.cos(t) * r * 0.66 - r * 0.05, y + Math.sin(t) * r * 0.55 - r * 0.05, r * 0.1, r * 0.1);
+      }
+    };
+    box(0, tone(0.35));
+    box(0.05, cream);
+    box(0.065, navy);
+    box(0.28, cream);
+    box(0.295, tone(0.55));
+    box(0.33, tone(0.8));
+    const band = (n, len, at) => {
+      for (let i = 0; i < n; i++) at(((i + 0.5) / n) * len);
+    };
+    const nx = Math.round((w - 0.35) / 0.2);
+    const ny = Math.round((d - 0.35) / 0.2);
+    for (const y of [0.172, d - 0.172]) band(nx, w - 0.35, (x) => gul((x + 0.175) * k, y * k, 0.078 * k, cream, tone(0.8), navy));
+    for (const x of [0.172, w - 0.172]) band(ny, d - 0.35, (y) => gul(x * k, (y + 0.175) * k, 0.078 * k, cream, tone(0.8), navy));
+    const cols = Math.max(2, Math.round((w - 0.7) / 0.42));
+    const rows = Math.max(1, Math.round((d - 0.7) / 0.36));
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        const x = (0.35 + ((i + 0.5) / cols) * (w - 0.7)) * k;
+        const y = (0.35 + ((j + 0.5) / rows) * (d - 0.7)) * k;
+        gul(x, y, 0.15 * k, cream, navy, tone(0.6));
+        if (i < cols - 1 && j < rows - 1) gul(x + ((w - 0.7) / cols / 2) * k, y + ((d - 0.7) / rows / 2) * k, 0.05 * k, navy, cream, tone(0.6));
+      }
+    }
+    // Ip tolalari: ranglar bir tekis bo'lmaydi.
+    const rnd = random(12);
+    for (let i = 0; i < 26000; i++) {
+      c.fillStyle = rnd() > 0.5 ? 'rgba(255,240,215,0.07)' : 'rgba(0,0,0,0.1)';
+      c.fillRect(rnd() * S, rnd() * H, 2 + rnd() * 9, 1.5);
+    }
+    const t = new CanvasTexture(canvas);
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = RepeatWrapping;
+    t.wrapT = RepeatWrapping;
+    t.repeat.set(1 / w, 1 / d);
+    t.offset.set(0.5, 0.5);
+    t.anisotropy = 8;
+    const m = new MeshStandardMaterial({ map: t, normalMap: photos('jun').normalMap, roughness: 1 });
+    m.normalScale.setScalar(1.6);
+    m.userData.metres = true;
+    m.userData.flat = true; // UV markazdan, siljitilmaydi
+    rugs.set(key, m);
+  }
+  return rugs.get(key);
+}

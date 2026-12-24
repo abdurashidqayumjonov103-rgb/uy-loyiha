@@ -1,12 +1,13 @@
 // Reja va dizayndan 3D uy hamda hovlini yig'adi.
 import {
-  Group, Mesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3,
+  Group, Mesh, InstancedMesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3, Matrix4, Quaternion, Color, DoubleSide,
 } from '../vendor/three.js';
 import { ITEMS, FLOORS, FACADES } from './catalog.js';
 import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn } from './geometry.js';
 import { yardPaths } from './furnish.js';
-import { mat, CHROME } from './materials.js';
+import { mat, wood, chrome, random, scanned } from './materials.js';
 import { buildModel, buildWindow, buildDoor, kit, merge } from './models.js';
+import { instance, thin } from './assets.js';
 
 export const BASE = 0.3; // birinchi qavat poli yerdan shuncha baland
 export const CUT = 1.2; // tepadan ko'rinishda devor shu balandlikda kesiladi
@@ -58,6 +59,7 @@ class Faces {
     g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
+    material.shadowSide = DoubleSide; // burchakdan quyosh sizmasin
     const m = new Mesh(g, material);
     m.castShadow = cast;
     m.receiveShadow = true;
@@ -66,7 +68,7 @@ class Faces {
   }
 }
 
-const facadeMat = (h) => mat(h.facadeColor, { map: FACADES[h.facade].texture, rough: 0.95 });
+const facadeMat = (h) => mat(h.facadeColor, { map: FACADES[h.facade].texture, yard: true });
 const uniq = (list) => [...new Set(list.map((v) => Math.round(v * 1e4) / 1e4))].sort((a, b) => a - b);
 
 /** Bir qavat devorlari. `cut` berilsa, shu balandlikda kesiladi. */
@@ -102,7 +104,18 @@ function buildWalls(plan, design, k, cut) {
   const flush = ({ key, x0, x1, z0, z1 }) => {
     const faces = key[0] === 'e' ? outer : inner;
     const o = byId.get(key.slice(1));
-    const put = (y0, y1) => faces.box(x0, z0, x1, z1, y0, Math.min(y1, top), cut ? cap : faces);
+    const put = (y0, y1) => {
+      const t = Math.min(y1, top);
+      if (t - y0 < 1e-4) return;
+      // Xona tomonga qaragan yuzlar ichki materialda, ko'cha tomoni fasadda.
+      const face = (outward) => (outward || o ? faces : inner);
+      face(z0 < 1e-3).wall('h', z0, x0, x1, y0, t, -1);
+      face(z1 > D - 1e-3).wall('h', z1, x0, x1, y0, t, 1);
+      face(x0 < 1e-3).wall('v', x0, z0, z1, y0, t, -1);
+      face(x1 > W - 1e-3).wall('v', x1, z0, z1, y0, t, 1);
+      (cut ? cap : faces).flat(x0, z0, x1, z1, t, 1);
+      faces.flat(x0, z0, x1, z1, y0, -1);
+    };
     if (!o) {
       put(0, full);
       return;
@@ -135,13 +148,15 @@ function buildWalls(plan, design, k, cut) {
 
   const group = new Group();
   group.add(outer.mesh(facadeMat(design.house)));
-  group.add(inner.mesh(mat('#f4f1ea')));
-  if (cut) group.add(cap.mesh(mat('#33496f'), { cast: false }));
+  group.add(inner.mesh(mat('#efece4', { map: 'boyoq' })));
+  if (cut) group.add(cap.mesh(mat('#3a3d42', { rough: 0.9 }), { cast: false }));
+  const skirt = new Faces();
 
   // Har bir xona devorining o'z rangi bor: devor ustidan yupqa qatlam.
   for (const room of rooms) {
-    const material = mat(design.rooms[room.id].wall, { rough: 0.95 });
+    const material = mat(design.rooms[room.id].wall, { map: room.type === 'bathroom' ? 'koshin' : 'boyoq', rough: room.type === 'bathroom' ? 0.45 : 1 });
     const h = cut ?? WALL_H;
+    const over = cut ? 0 : 0.02; // choklardan yorug'lik sizmasin
     for (const side of Object.keys(SIDES)) {
       const faces = new Faces();
       const { dir } = SIDES[side];
@@ -152,21 +167,37 @@ function buildWalls(plan, design, k, cut) {
         .map((o) => ({ o, t: dir === 'h' ? o.x : o.y }))
         .sort((a, b) => a.t - b.t);
       let at = lo;
+      // Pol bilan devor orasidagi plintus, eshik oldida uziladi.
+      const plinth = (a, b) => {
+        if (b - a < 0.02 || room.type === 'bathroom' || room.type === 'stairs') return;
+        const [p, q] = sign > 0 ? [surface, surface + 0.014] : [surface - 0.014, surface];
+        if (dir === 'h') skirt.box(a, p, b, q, 0, 0.075);
+        else skirt.box(p, a, q, b, 0, 0.075);
+      };
+      let from = lo;
+      for (const { o, t } of holes) {
+        if (o.sill > 0.08) continue;
+        const pad = o.kind === 'door' ? 0.06 : 0;
+        plinth(from, t - o.width / 2 - pad);
+        from = t + o.width / 2 + pad;
+      }
+      plinth(from, hi);
       for (const { o, t } of holes) {
         const a = Math.max(lo, t - o.width / 2);
         const b = Math.min(hi, t + o.width / 2);
-        faces.wall(dir, surface, at, a, 0, h, sign);
+        faces.wall(dir, surface, at, a, -0.02, h + over, sign);
         // 2 mm ustma-ust tushadi, choklar ko'rinmaydi.
-        faces.wall(dir, surface, a - 0.002, b + 0.002, 0, Math.min(o.sill, h), sign);
-        faces.wall(dir, surface, a - 0.002, b + 0.002, o.sill + o.height, h, sign);
+        faces.wall(dir, surface, a - 0.002, b + 0.002, o.sill > 0 ? -0.02 : 0, Math.min(o.sill, h), sign);
+        faces.wall(dir, surface, a - 0.002, b + 0.002, o.sill + o.height, h + over, sign);
         at = b;
       }
-      faces.wall(dir, surface, at, hi, 0, h, sign);
+      faces.wall(dir, surface, at, hi, -0.02, h + over, sign);
       if (faces.pos.length) {
         group.add(faces.mesh(material, { cast: false, pick: { kind: 'wall', room: room.id, floor: k, side } }));
       }
     }
   }
+  if (skirt.pos.length) group.add(skirt.mesh(mat('#f0efeb', { rough: 0.4 }), { cast: false }));
   return group;
 }
 
@@ -184,22 +215,22 @@ function buildStairs(plan) {
   const tread = Math.min(0.3, (along - landing - 0.25) / steps);
   const fw = width / 2 - 0.05;
   const k = kit();
-  const wood = mat('#a9794d', { map: 'wood', rough: 0.6 });
+  const oak = wood('#8d6844');
   for (let i = 0; i < steps; i++) {
     const z = 0.25 + tread * (i + 0.5);
-    k.box(fw, rise * (i + 1), tread, -width / 4, 0, z, wood);
+    k.box(fw, rise * (i + 1), tread, -width / 4, 0, z, oak);
     const h = STOREY - rise * i;
-    if (i > 0) k.box(fw, rise * 1.6, tread, width / 4, h - rise * 1.6, z, wood);
-    k.box(0.03, 0.85, 0.03, -0.05, rise * (i + 1), z, mat(...CHROME));
-    k.box(0.03, 0.85, 0.03, 0.05, h - (i ? 0 : rise), z, mat(...CHROME));
+    if (i > 0) k.box(fw, rise * 1.6, tread, width / 4, h - rise * 1.6, z, oak);
+    k.cyl(0.011, 0.85, -0.05, rise * (i + 1), z, chrome());
+    k.cyl(0.011, 0.85, 0.05, h - (i ? 0 : rise), z, chrome());
   }
-  k.box(fw, rise, tread, width / 4, STOREY - rise, 0.25 + tread / 2, wood);
-  k.box(width, rise, landing, 0, STOREY / 2 - rise, 0.25 + tread * steps + landing / 2, wood);
+  k.box(fw, rise, tread, width / 4, STOREY - rise, 0.25 + tread / 2, oak);
+  k.box(width, rise, landing, 0, STOREY / 2 - rise, 0.25 + tread * steps + landing / 2, oak);
   const run = tread * steps;
   const tilt = Math.atan2(STOREY / 2, run);
   const rail = Math.hypot(run, STOREY / 2);
-  k.box(0.05, 0.05, rail, -0.05, STOREY / 4 + 0.85, 0.25 + run / 2, wood).rotation.x = -tilt;
-  k.box(0.05, 0.05, rail, 0.05, (STOREY * 3) / 4 + 0.85, 0.25 + run / 2, wood).rotation.x = tilt;
+  k.box(0.05, 0.05, rail, -0.05, STOREY / 4 + 0.85, 0.25 + run / 2, oak).rotation.x = -tilt;
+  k.box(0.05, 0.05, rail, 0.05, (STOREY * 3) / 4 + 0.85, 0.25 + run / 2, oak).rotation.x = tilt;
   merge(k.group);
   const cx = room.x + room.w / 2;
   const cz = room.y + room.d / 2;
@@ -222,8 +253,8 @@ function buildRoof(plan, design) {
   const group = new Group();
   const y = 0;
   const over = 0.55;
-  const cover = mat(roofColor, { map: 'roof', rough: 0.6 });
-  const trim = mat('#f3efe6');
+  const cover = mat(roofColor, { map: 'tom', yard: true });
+  const trim = mat('#e9e5dc', { rough: 0.7, yard: true });
 
   if (roof === 'tekis') {
     const body = new Faces();
@@ -231,7 +262,7 @@ function buildRoof(plan, design) {
     for (const [x0, z0, x1, z1] of [[-0.15, -0.15, w + 0.15, 0.05], [-0.15, d - 0.05, w + 0.15, d + 0.15], [-0.15, 0.05, 0.05, d - 0.05], [w - 0.05, 0.05, w + 0.15, d - 0.05]]) {
       body.box(x0, z0, x1, z1, y + 0.2, y + 0.65);
     }
-    group.add(body.mesh(mat(roofColor, { map: 'plaster' })));
+    group.add(body.mesh(mat(roofColor, { map: 'beton', yard: true })));
     return group;
   }
 
@@ -267,7 +298,7 @@ function buildRoof(plan, design) {
         [[0, 0], [S - 2 * over, 0], [S - 2 * over, drop], [S / 2 - over, h], [0, drop]]);
     }
   }
-  group.add(cov.mesh(roof === 'shatyor' ? cover : mat(roofColor, { map: 'roof', rough: 0.6, double: true })));
+  group.add(cov.mesh(roof === 'shatyor' ? cover : mat(roofColor, { map: 'tom', double: true, yard: true })));
   if (ends.pos.length) group.add(ends.mesh(facadeMat(design.house)));
   const eave = new Faces();
   eave.box(-over, -over, w + over, d + over, y, y0 - 0.002);
@@ -276,12 +307,96 @@ function buildRoof(plan, design) {
   // Tepa qirra
   const ridge = L - 2 * inset;
   const c = at(L / 2, S / 2, 0);
-  if (ridge > 0.3) k.box(alongX ? ridge : 0.22, 0.09, alongX ? 0.22 : ridge, c[0], y0 + h - 0.045, c[2], mat(roofColor, { rough: 0.6 }));
+  if (ridge > 0.3) k.box(alongX ? ridge : 0.22, 0.09, alongX ? 0.22 : ridge, c[0], y0 + h - 0.045, c[2], mat(roofColor, { rough: 0.8, yard: true }));
   // Mo'ri
   const m = at(L * 0.62, S * 0.36, 0);
-  k.box(0.55, 1.5, 0.55, m[0], y0 + h * 0.6, m[2], mat('#b5694a', { map: 'brick' }));
+  k.box(0.55, 1.5, 0.55, m[0], y0 + h * 0.6, m[2], mat('#8a5542', { map: 'gisht', yard: true, grain: false }));
   k.box(0.7, 0.1, 0.7, m[0], y0 + h * 0.6 + 1.5, m[2], trim);
   return group;
+}
+
+/** Hovlidagi haqiqiy maysa: minglab mayda o't barglari. */
+function grass(plan, { lotW: W, lotD: D }, paths) {
+  const { house } = plan;
+  const rnd = random(77);
+  const pos = [];
+  const nor = [];
+  for (let i = 0; i < 7; i++) {
+    const a = rnd() * 6.28;
+    const [bx, bz] = [(rnd() - 0.5) * 0.14, (rnd() - 0.5) * 0.14];
+    const [dx, dz] = [Math.cos(a) * 0.0045, Math.sin(a) * 0.0045];
+    const h = 0.045 + rnd() * 0.05;
+    const [lx, lz] = [Math.sin(a) * h * 0.55, -Math.cos(a) * h * 0.55];
+    const p = [[bx - dx, 0, bz - dz], [bx + dx, 0, bz + dz], [bx + lx * 0.35 + dx * 0.7, h * 0.6, bz + lz * 0.35 + dz * 0.7], [bx + lx * 0.35 - dx * 0.7, h * 0.6, bz + lz * 0.35 - dz * 0.7], [bx + lx, h, bz + lz]];
+    for (const q of [0, 1, 2, 0, 2, 3, 3, 2, 4]) {
+      pos.push(...p[q]);
+      nor.push(0, 1, 0); // yer bilan bir xil yoritiladi
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+  const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+  const want = Math.min(small ? 9000 : 42000, Math.round(W * D * (small ? 30 : 110)));
+  const blocked = [
+    { x: house.x - 0.55, y: house.y - 0.55, w: house.w + 1.1, d: house.d + 1.1 },
+    ...paths.map((p) => ({ x: house.x + p.x - 0.05, y: house.y + p.y - 0.05, w: p.w + 0.1, d: p.d + 0.1 })),
+  ];
+  const mesh = new InstancedMesh(g, mat('#ffffff', { rough: 0.75, double: true, yard: true }), want);
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const up = new Vector3(0, 1, 0);
+  const c = new Color();
+  let n = 0;
+  for (let i = 0; i < want; i++) {
+    const x = 0.12 + rnd() * (W - 0.24);
+    const z = 0.12 + rnd() * (D - 0.24);
+    const tall = 0.7 + rnd() * 0.7;
+    if (blocked.some((b) => x > b.x && x < b.x + b.w && z > b.y && z < b.y + b.d)) continue;
+    m.compose(new Vector3(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.28), new Vector3(1.2, tall, 1.2));
+    mesh.setMatrixAt(n, m);
+    c.setHSL(0.225 + rnd() * 0.05, 0.42 + rnd() * 0.15, 0.17 + rnd() * 0.12);
+    mesh.setColorAt(n, c);
+    n++;
+  }
+  mesh.count = n;
+  mesh.receiveShadow = true;
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+/** Atrofdagi mahalla: devor ortidagi daraxtlar. Bitta model ko'p joyga qo'yiladi. */
+function around({ lotW: W, lotD: D }) {
+  const rnd = random(5);
+  const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+  const spots = { daraxt: [], daraxt2: [], archa: [] };
+  const plant = (x, z, size = 1) => {
+    if (small && rnd() < 0.55) return;
+    const m = new Matrix4().makeRotationY(rnd() * 6.28);
+    const s = size * (1.1 + rnd() * 0.8);
+    m.scale(new Vector3(s, s, s)).setPosition(x, -0.03, z);
+    spots[['daraxt', 'daraxt2', 'daraxt', 'archa'][Math.floor(rnd() * 4)]].push(m);
+  };
+  // Orqa tomonda qalin, yonlarda siyrak, ko'cha tomoni ochiq: uyni to'smaydi.
+  for (let x = -40; x < W + 40; x += 5) {
+    plant(x + rnd() * 3, -5 - rnd() * 6);
+    plant(x + rnd() * 3, -17 - rnd() * 14, 1.5);
+  }
+  for (let z = 0; z < D * 0.75; z += 6.5) for (const s of [-1, 1]) for (const [near, size] of [[4.5, 0.9], [14, 1.2], [26, 1.4]]) plant(s < 0 ? -near - rnd() * 5 : W + near + rnd() * 5, z + rnd() * 3, size);
+  const list = [];
+  for (const [name, places] of Object.entries(spots)) {
+    const g = instance(name, (m) => scanned(m, { yard: true }));
+    if (!g || !places.length) continue;
+    g.updateMatrixWorld(true);
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const mesh = new InstancedMesh(thin(o.geometry, { leaves: o.material.alphaTest > 0 }), o.material, places.length);
+      places.forEach((m, i) => mesh.setMatrixAt(i, m.clone().multiply(o.matrixWorld)));
+      mesh.raycast = () => {};
+      list.push(mesh);
+    });
+  }
+  return list;
 }
 
 /** Yer, ko'cha, yo'laklar va devor. Koordinatalar yer burchagidan. */
@@ -300,22 +415,24 @@ export function buildLand(plan, input) {
     group.add(mesh);
     return mesh;
   };
-  ground(400, 400, W / 2, D / 2, -0.03, mat('#a9b98c', { map: 'grass', rough: 1 }));
-  ground(W, D, W / 2, D / 2, 0, mat('#86ab5e', { map: 'grass', rough: 1 })).userData.pick = { kind: 'yard' };
-  ground(400, 6, W / 2, D + 5, -0.012, mat('#6d7276', { map: 'asphalt', rough: 1 }));
-  ground(400, 1.9, W / 2, D + 1.05, 0.004, mat('#cfc8bb', { map: 'paving', rough: 1 }));
+  ground(400, 400, W / 2, D / 2, -0.03, mat('#66703f', { map: 'maysa', yard: true, vary: true }));
+  ground(W, D, W / 2, D / 2, 0, mat('#55702f', { map: 'maysa', yard: true, vary: true })).userData.pick = { kind: 'yard' };
+  ground(400, 6, W / 2, D + 5, -0.012, mat('#5c5e60', { map: 'asfalt', yard: true }));
+  ground(400, 1.9, W / 2, D + 1.05, 0.004, mat('#a39c90', { map: 'trotuar', yard: true }));
   const k = kit(group);
-  for (let x = -60; x < 60 + W; x += 4) k.box(1.8, 0.004, 0.12, x, -0.01, D + 5, '#f2f2ee');
+  for (let x = -60; x < 60 + W; x += 4) k.box(1.8, 0.004, 0.12, x, -0.01, D + 5, mat('#d9d8d2', { rough: 0.9, yard: true }));
+  // Bordyur
+  k.box(400, 0.13, 0.15, W / 2, -0.03, D + 2.05, mat('#a5a19a', { map: 'beton', yard: true }));
 
   const { gates, paths } = yardPaths(plan, input);
-  const stone = mat('#d9cfbd', { map: 'paving', rough: 1 });
+  const stone = mat('#958c80', { map: 'tosh_yol', yard: true });
   for (const p of paths) ground(p.w, p.d, house.x + p.x + p.w / 2, house.y + p.y + p.d / 2, 0.012, stone);
   // Uy atrofidagi beton yo'lak
   const rim = 0.5;
-  ground(house.w + 2 * rim, house.d + 2 * rim, house.x + house.w / 2, house.y + house.d / 2, 0.008, mat('#c4c0b8', { map: 'asphalt', rough: 1 }));
+  ground(house.w + 2 * rim, house.d + 2 * rim, house.x + house.w / 2, house.y + house.d / 2, 0.008, mat('#aaa69e', { map: 'beton', yard: true }));
 
   const entry = plan.floors[0].doors.find((d) => d.a === 'outside');
-  const stepMat = mat('#bdb4a4', { map: 'plaster' });
+  const stepMat = mat('#b3aca0', { map: 'beton', yard: true });
   const ex = house.x + entry.x;
   const ez = house.y + entry.y;
   const out = entry.dir === 'h' ? [0, 1] : [entry.x < house.w / 2 ? -1 : 1, 0];
@@ -326,8 +443,8 @@ export function buildLand(plan, input) {
   }
 
   // Devor va darvoza
-  const wall = mat('#e3d8c3', { map: 'plaster' });
-  const cap = mat('#8c5a44');
+  const wall = mat('#cfc5b1', { map: 'suvoq', yard: true });
+  const cap = mat('#7d5140', { map: 'gisht', yard: true });
   const side = (x0, z0, x1, z1, h) => {
     const w = Math.max(0.14, x1 - x0);
     const d = Math.max(0.14, z1 - z0);
@@ -341,8 +458,10 @@ export function buildLand(plan, input) {
   const cuts = gates
     .map(([a, b]) => [Math.max(0.15, house.x + a), Math.min(W - 0.15, house.x + b)])
     .sort((a, b) => a[0] - b[0]);
+  // Qo'shnilar devori ko'cha bo'ylab davom etadi.
+  for (const [a, b] of [[-46, -0.2], [W + 0.2, W + 46]]) side(a, D, b, D, 1.7);
   let x = 0;
-  const iron = mat('#3f5a55', { rough: 0.5, metal: 0.3 });
+  const iron = mat('#1f2624', { rough: 0.45, metal: 0.7, yard: true });
   for (const [a, b] of cuts) {
     side(x, D, a, D, 1.2);
     for (const px of [a, b]) k.box(0.22, 1.75, 0.22, px, 0, D, cap);
@@ -355,7 +474,7 @@ export function buildLand(plan, input) {
   const land = new Group();
   const picks = group.children.filter((m) => m.userData.pick);
   picks.forEach((m) => group.remove(m));
-  land.add(...picks, merge(group));
+  land.add(...picks, merge(group), grass(plan, input, paths), ...around(input));
   return land;
 }
 
@@ -375,10 +494,10 @@ export function placeItem(g, item) {
   g.rotation.y = (item.rot * Math.PI) / 180;
 }
 
-function buildOpening(o, plan, design, clip) {
+function buildOpening(o, plan, design, cut) {
   const g = o.kind === 'window'
-    ? buildWindow(o, design.house.frame, clip)
-    : buildDoor(o, design.house.door, o.a === 'outside' ? 0 : 1.45, clip);
+    ? buildWindow(cut ? { ...o, height: Math.min(o.height, CUT - o.sill) } : o, design.house.frame)
+    : buildDoor(o, design.house.door, o.a === 'outside' ? 0 : 1.45, cut ? CUT : null);
   g.position.set(o.x, o.sill, o.y);
   // Tavaqa qaysi xonaga ochiladi: garderob eshigi xona tomonga, qolganlari ichkariga.
   const { rooms } = plan.floors[o.floor];
@@ -397,7 +516,7 @@ export function buildHouse(plan, design) {
   const group = new Group();
   const plinth = new Faces();
   plinth.box(-0.06, -0.06, w + 0.06, d + 0.06, 0, BASE - 0.01);
-  group.add(plinth.mesh(mat('#8d8a84', { map: 'stone' })));
+  group.add(plinth.mesh(mat('#8a857c', { map: 'tosh', yard: true })));
 
   const floors = plan.floors.map((f, k) => {
     const full = new Group();
@@ -409,28 +528,36 @@ export function buildHouse(plan, design) {
     for (const o of design.openings.filter((v) => v.floor === k)) {
       const open = o.kind === 'door' && f.rooms.find((r) => r.id === o.b).type === 'stairs';
       if (!open) {
-        full.add(buildOpening(o, plan, design, ''));
-        cut.add(buildOpening(o, plan, design, 'clip'));
+        full.add(buildOpening(o, plan, design, false));
+        if (o.sill < CUT) cut.add(buildOpening(o, plan, design, true));
       }
       if (o.kind === 'door') {
         const sill = new Faces();
         const [ow, od] = o.dir === 'h' ? [o.width, o.thick + 0.02] : [o.thick + 0.02, o.width];
         sill.flat(o.x - ow / 2, o.y - od / 2, o.x + ow / 2, o.y + od / 2, 0.002, 1);
-        base.add(sill.mesh(mat(FLOORS.eman.color, { map: 'wood' }), { cast: false }));
+        base.add(sill.mesh(wood('#6b4c33'), { cast: false }));
       }
     }
     for (const r of f.rooms) {
       const hole = r.type === 'stairs';
       if (!(hole && k > 0)) {
-        const { color, texture } = FLOORS[design.rooms[r.id].floor];
+        const { color, texture, rough = null } = FLOORS[design.rooms[r.id].floor];
         const faces = new Faces();
         faces.flat(r.x, r.y, r.x + r.w, r.y + r.d, 0, 1);
-        base.add(faces.mesh(mat(color, { map: texture, rough: texture === 'tile' ? 0.35 : 0.65 }), { cast: false, pick: { kind: 'floor', room: r.id, floor: k } }));
+        base.add(faces.mesh(mat(color, { map: texture, rough }), { cast: false, pick: { kind: 'floor', room: r.id, floor: k } }));
       }
       if (!(hole && k < plan.floors.length - 1)) {
         const faces = new Faces();
         faces.flat(r.x, r.y, r.x + r.w, r.y + r.d, WALL_H, -1);
-        ceilings.add(faces.mesh(mat('#fbfaf6', { glow: 0.16 }), { pick: { kind: 'ceiling', room: r.id, floor: k } }));
+        ceilings.add(faces.mesh(mat('#f3f1ec', { map: 'boyoq' }), { pick: { kind: 'ceiling', room: r.id, floor: k } }));
+        if (r.type !== 'living' && r.type !== 'bedroom') {
+          // Yassi shift chirog'i
+          const light = kit();
+          light.cyl(0.17, 0.05, 0, 0, 0, mat('#fff4e0', { glow: 0.9 }));
+          light.cyl(0.18, 0.02, 0, 0.04, 0, chrome());
+          light.group.position.set(r.x + r.w / 2, WALL_H - 0.06, r.y + r.d / 2);
+          ceilings.add(merge(light.group));
+        }
       }
     }
     const g = new Group();
@@ -451,5 +578,8 @@ export function buildHouse(plan, design) {
 }
 
 export function disposeTree(root) {
-  root.traverse((o) => o.geometry?.dispose());
+  root.traverse((o) => {
+    if (!o.geometry?.userData.shared) o.geometry?.dispose();
+    if (o.isInstancedMesh) o.dispose();
+  });
 }

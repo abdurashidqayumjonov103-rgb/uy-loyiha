@@ -1,6 +1,6 @@
 // 3D oyna: kamera, yurish, buyumni tanlash va surish.
 import {
-  WebGLRenderer, Scene, Group, PerspectiveCamera, Color, Fog, HemisphereLight, DirectionalLight,
+  WebGLRenderer, Scene, Group, PerspectiveCamera, DirectionalLight, AmbientLight, PointLight, PMREMGenerator, AgXToneMapping,
   Raycaster, Vector2, Vector3, Plane, Box3, BoxGeometry, EdgesGeometry, LineSegments, LineBasicMaterial,
   SRGBColorSpace, PCFShadowMap, OrbitControls,
 } from '../vendor/three.js';
@@ -11,21 +11,24 @@ import {
 import { clampToYard } from './furnish.js';
 import { fitOnWall } from './design.js';
 import { buildHouse, buildLand, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
-import { buildModel, buildWindow, buildDoor } from './models.js';
+import { preload } from './models.js';
+import { loadSky, settled, loading } from './assets.js';
+import { setSky, glassUniform } from './materials.js';
+import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
-const SKY = '#cfe3f1';
+const EXPOSURE = 1.35; // tashqarida
 
 /**
  * hooks: onSelect(id|null), onRoom(roomId), onStart() - o'zgarishdan oldin, onChange() - o'zgarishdan keyin
  */
 export function createViewer(box, hooks) {
-  const renderer = new WebGLRenderer({ antialias: true });
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.toneMapping = AgXToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
@@ -34,17 +37,28 @@ export function createViewer(box, hooks) {
   box.append(canvas);
 
   const scene = new Scene();
-  scene.background = new Color(SKY);
-  scene.fog = new Fog(SKY, 60, 190);
-  const hemi = new HemisphereLight('#ffffff', '#b9ad98', 2.1);
-  const sun = new DirectionalLight('#fff1d8', 2.6);
-  const fill = new DirectionalLight('#dfe9ff', 0.55);
+  const sun = new DirectionalLight('#fff0dc', 5.2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+  sun.shadow.mapSize.setScalar(small ? 2048 : 4096);
+  sun.shadow.radius = 2;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  fill.position.set(-6, 5, -9);
-  scene.add(hemi, sun, sun.target, fill);
+  const fill = new AmbientLight('#ffffff', 0); // xona ichida ko'p marta qaytgan nur
+  const lamp = new PointLight('#ffeed8', 0, 12, 1.6); // derazasiz xonaning chirog'i
+  scene.add(sun, sun.target, fill, lamp);
+
+  const pipeline = createPipeline(renderer);
+  const probe = createProbe(renderer, scene);
+  let sky = null; // osmondan keladigan yorug'lik
+  loadSky().then(({ dome, light }) => {
+    const pmrem = new PMREMGenerator(renderer);
+    sky = pmrem.fromEquirectangular(light).texture;
+    light.dispose();
+    setSky(sky);
+    scene.add(createDome(dome));
+    relight();
+  }).catch(() => {});
 
   const camera = new PerspectiveCamera(45, 1, 0.08, 400);
   const orbit = new OrbitControls(camera, canvas);
@@ -52,7 +66,6 @@ export function createViewer(box, hooks) {
   orbit.screenSpacePanning = false;
   orbit.addEventListener('change', () => draw());
 
-  const clipPlane = new Plane(new Vector3(0, -1, 0), 0);
   const outline = new LineSegments(new EdgesGeometry(new BoxGeometry(1, 1, 1)), new LineBasicMaterial({ color: '#00a2ad', depthTest: false }));
   outline.renderOrder = 10;
   outline.visible = false;
@@ -81,18 +94,93 @@ export function createViewer(box, hooks) {
   }
   function render(now) {
     frame = 0;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const gap = now - last;
+    const dt = Math.min(0.05, gap / 1000);
     last = now;
     if (view.mode === 'walk' && held.size) {
       stepWalk(dt);
       draw();
     }
-    if (canvas.clientWidth) renderer.render(scene, camera);
+    if (!canvas.clientWidth) return;
+    if (stale && !drag?.started) {
+      // Xona nuri og'ir hisob: ketma-ket o'zgarishlar tugashini kutadi, xona almashsa darhol.
+      const same = view.mode === 'walk' && lit && plan && roomNow() === lit;
+      if (!same || now - changed > 300) light();
+      else draw();
+    }
+    pipeline.render(scene, camera);
+    pace(gap);
+  }
+  // Kompyuter ulgurmasa, avval aniqlik, keyin burchak soyalari kamayadi.
+  let slow = 0;
+  function pace(gap) {
+    if (gap > 700) return; // oldingi kadrdan keyin to'xtab turgan
+    slow = gap > 55 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow < 12) return;
+    slow = 0;
+    const ratio = renderer.getPixelRatio();
+    if (ratio > 1) {
+      renderer.setPixelRatio(Math.max(1, ratio - 0.5));
+      resize();
+    } else pipeline.state.ao = false;
   }
   const shadows = () => {
     renderer.shadowMap.needsUpdate = true;
+    relight();
+  };
+
+  // ---------- Yorug'lik ----------
+
+  let stale = true; // yorug'lik eskirgan
+  let lit = null; // qaysi xona uchun hisoblangan
+  let changed = 0;
+  const relight = () => {
+    stale = true;
+    changed = performance.now();
     draw();
   };
+  function light() {
+    stale = false;
+    const room = view.mode === 'walk' && plan ? roomNow() ?? lit : null;
+    lit = room;
+    glassUniform.value = view.mode === 'walk' ? 0.05 : 0.32;
+    fill.intensity = 0;
+    lamp.intensity = 0;
+    if (!room || !roomNow()) {
+      scene.environment = sky;
+      // Tashqaridan qaralganda xona ichi qorong'iroq bo'ladi.
+      scene.environmentIntensity = view.mode === 'outside' ? 0.35 : 1;
+      renderer.toneMappingExposure = view.mode === 'top' ? EXPOSURE * 0.88 : EXPOSURE;
+      return;
+    }
+    scene.environmentIntensity = 1.25;
+    const at = new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2);
+    outline.visible = false;
+    // Maysa va qo'shni daraxtlar xona nuriga ta'sir qilmaydi, ularsiz tezroq.
+    const heavy = [];
+    landRoot.traverse((o) => { if (o.isInstancedMesh && o.visible) heavy.push(o); });
+    // Boshqa xonalardagi buyumlar ham bu yerdan ko'rinmaydi.
+    for (const [id, g] of items) {
+      const it = design.items.find((i) => i.id === id);
+      const near = it && it.floor === view.floor && it.x > room.x - 0.1 && it.x < room.x + room.w + 0.1 && it.y > room.y - 0.1 && it.y < room.y + room.d + 0.1;
+      if (!near && g.visible) heavy.push(g);
+    }
+    heavy.forEach((o) => { o.visible = false; });
+    let level = probe.capture(at, 2);
+    if (level < 0.008) {
+      lamp.intensity = 1.5;
+      lamp.position.set(at.x, floorY(view.floor) + 2.45, at.z);
+    }
+    level = probe.capture(at, 3);
+    heavy.forEach((o) => { o.visible = true; });
+    // Ko'zimiz xonaga moslashgandek: xona yorug', deraza ortidagi hovli esa butunlay oqarib ketmaydi.
+    const gain = clamp(0.56 / level, 1, 50);
+    const exposure = Math.min(gain, 2.8);
+    renderer.toneMappingExposure = exposure;
+    scene.environmentIntensity = gain / exposure;
+    fill.intensity = (Math.PI * level * gain * 0.4) / exposure;
+    mark();
+  }
 
   function resize() {
     const { clientWidth: w, clientHeight: h } = box;
@@ -104,7 +192,7 @@ export function createViewer(box, hooks) {
   }
   function setLens() {
     // Tik ekranda ko'rish kengroq bo'ladi.
-    const wide = view.mode === 'walk' ? 82 : 52;
+    const wide = view.mode === 'walk' ? 76 : 50;
     const h = (wide * Math.PI) / 180;
     camera.fov = clamp((2 * Math.atan(Math.tan(h / 2) / camera.aspect) * 180) / Math.PI, 38, view.mode === 'walk' ? 82 : 66);
     camera.updateProjectionMatrix();
@@ -152,16 +240,9 @@ export function createViewer(box, hooks) {
     for (const g of items.values()) {
       const { floor, type } = g.userData.item;
       const def = ITEMS[type];
-      const high = def.place === 'ceiling' || (def.place === 'wall' && def.z > CUT - 0.3);
+      const high = def.place === 'ceiling' || (def.place === 'wall' && (def.over || def.z > CUT - 0.3));
       g.visible = floor < 0 || !top || (floor === view.floor && !high);
     }
-    clipPlane.constant = floorY(view.floor) + CUT;
-    home.traverse((o) => {
-      if (o.isMesh && house.floors.some((f) => o.parent?.parent === f.cut) && o.parent.userData.pick) o.material.clippingPlanes = [clipPlane];
-    });
-    hemi.intensity = view.mode === 'walk' ? 3 : 2.1;
-    hemi.groundColor.set(view.mode === 'walk' ? '#e6dfd2' : '#b9ad98');
-    scene.fog.near = view.mode === 'walk' ? 30 : 60;
     mark();
     shadows();
   }
@@ -189,17 +270,28 @@ export function createViewer(box, hooks) {
     return object ? { opening, object } : null;
   }
 
+  let version = 0;
   function load(next) {
     ({ plan, input, design } = next);
-    disposeTree(landRoot);
-    landRoot.clear();
-    landRoot.add(buildLand(plan, input));
+    preload(['daraxt', 'keksaDaraxt', 'archa', ...design.items.map((i) => i.type)]);
+    const mine = ++version;
+    const wait = loading();
+    if (wait || yardOf !== plan) buildYard();
+    hooks.onBusy(wait);
+    if (wait) {
+      settled().then(() => {
+        if (mine !== version) return;
+        buildYard();
+        rebuildItems();
+        hooks.onBusy(false);
+      });
+    }
     const cx = input.lotW / 2;
     const cz = input.lotD / 2;
     landRoot.position.set(-cx, 0, -cz);
     home.position.set(plan.house.x - cx, 0, plan.house.y - cz);
     const r = Math.hypot(cx, cz) + 3;
-    sun.position.set(-r * 0.75, r * 1.25, r * 0.8);
+    sun.position.set(-r * 1.2, r * 1.39, r * 0.44);
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 4 });
     sun.shadow.camera.updateProjectionMatrix();
     view.selected = null;
@@ -209,6 +301,14 @@ export function createViewer(box, hooks) {
     const room = roomAt(plan.floors[view.floor], walk.x, walk.y);
     if (view.mode === 'walk') enter((room && room.type !== 'stairs' ? room : defaultRoom()).id);
     else aim();
+  }
+
+  let yardOf = null; // hovli qaysi reja uchun chizilgan
+  function buildYard() {
+    yardOf = plan;
+    disposeTree(landRoot);
+    landRoot.clear();
+    landRoot.add(buildLand(plan, input));
   }
 
   const defaultRoom = () => plan.floors[view.floor].rooms.find((r) => r.type === 'living')
@@ -229,7 +329,7 @@ export function createViewer(box, hooks) {
       orbit.target.set(cx * 0.5, 1.6 * plan.floors.length, cz * 0.5);
       const entry = plan.floors[0].doors.find((d) => d.a === 'outside');
       const side = entry.dir === 'h' || entry.x < h.w / 2 ? -1 : 1;
-      camera.position.copy(orbit.target).add(new Vector3(side * 0.62, 0.42, 0.85).normalize().multiplyScalar(dist));
+      camera.position.copy(orbit.target).add(new Vector3(side * 0.62, 0.3, 0.85).normalize().multiplyScalar(dist));
       orbit.maxPolarAngle = 1.5;
       orbit.minDistance = 4;
       orbit.maxDistance = dist * 2;
@@ -302,7 +402,10 @@ export function createViewer(box, hooks) {
       } else if (free(walk.x + dx, walk.y)) walk.x += dx;
       else if (free(walk.x, walk.y + dy)) walk.y += dy;
       const now = roomNow();
-      if (now && now !== before) hooks.onRoom(now.id);
+      if (now !== before) {
+        relight();
+        if (now) hooks.onRoom(now.id);
+      }
     }
     placeWalker();
   }
@@ -578,7 +681,11 @@ export function createViewer(box, hooks) {
     resize,
     refresh(what) {
       if (what !== 'items') rebuildHouse();
-      if (what !== 'house') rebuildItems();
+      if (what !== 'house') {
+        preload(design.items.map((i) => i.type));
+        rebuildItems();
+      }
+      if (loading()) settled().then(rebuildItems);
       if (view.selected && !find(view.selected)) select(null);
     },
     /** Yangi buyum qayerga qo'yilsin: qaralayotgan devor va xona. */
@@ -603,52 +710,12 @@ export function createViewer(box, hooks) {
     picture() {
       const was = outline.visible;
       outline.visible = false;
-      renderer.render(scene, camera);
+      if (stale) light();
+      pipeline.render(scene, camera);
       const url = canvas.toDataURL('image/png');
       outline.visible = was;
       draw();
       return url;
     },
-    /** Buyumlarning kichik rasmlari, menyu uchun. */
-    thumbnails(types) {
-      const out = {};
-      const s = new Scene();
-      const key = new DirectionalLight('#ffffff', 2.4);
-      key.position.set(2, 4, 5);
-      s.add(new HemisphereLight('#ffffff', '#b9ad98', 2.4), key);
-      const cam = new PerspectiveCamera(28, 4 / 3, 0.05, 60);
-      const size = renderer.getSize(new Vector2());
-      const ratio = renderer.getPixelRatio();
-      s.background = new Color('#f2f5f8');
-      renderer.setPixelRatio(1);
-      renderer.setSize(200, 150, false);
-      for (const type of types) {
-        const def = ITEMS[type];
-        const g = def.place === 'window' || def.place === 'door'
-          ? thumbOpening(type)
-          : buildModel(type, def.color);
-        s.add(g);
-        const b = new Box3().setFromObject(g);
-        const c = b.getCenter(new Vector3());
-        const r = b.getSize(new Vector3()).length() / 2;
-        const front = def.place === 'wall' || def.place === 'window' || def.place === 'door';
-        cam.position.copy(c).add(new Vector3(front ? 0.35 : 0.6, front ? 0.12 : 0.55, 1).normalize().multiplyScalar(r * 4.1));
-        cam.lookAt(c);
-        renderer.render(s, cam);
-        out[type] = canvas.toDataURL('image/webp', 0.8);
-        s.remove(g);
-        disposeTree(g);
-      }
-      renderer.setPixelRatio(ratio);
-      renderer.setSize(size.x, size.y, false);
-      if (canvas.clientWidth) renderer.render(scene, camera);
-      return out;
-    },
   };
-}
-
-function thumbOpening(type) {
-  const def = ITEMS[type];
-  const o = { type, width: def.w, height: def.h, thick: 0.2 };
-  return def.place === 'window' ? buildWindow(o, '#6b4428', '') : buildDoor(o, '#8a5a35', 0.5, '');
 }

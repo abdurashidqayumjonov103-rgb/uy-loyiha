@@ -112,6 +112,13 @@ function living(space, room) {
   if (split) space.middle('ovqatStoli', dining);
   space.wall('kreslo', { zone: rest, prefer: 'corner' });
   space.wall('gul', { prefer: 'corner' });
+  hang(space, room, sofa);
+}
+
+/** Shiftga chiroq, divan yoki kravat tepasiga rasm. */
+function hang(space, room, below, lamp = 'lyustra') {
+  space.put(lamp, room.x + room.w / 2, room.y + room.d / 2, 0);
+  if (below) space.picture?.(below);
 }
 
 function bedroom(space, room) {
@@ -128,6 +135,7 @@ function bedroom(space, room) {
   space.wall('shkaf', { prefer: 'corner' });
   if (room.w * room.d > 13) space.wall('tryumo');
   if (room.w * room.d > 20) space.wall('ishStoli', { prefer: 'corner' });
+  hang(space, room, bed, 'osmaChiroq');
 }
 
 const RULES = {
@@ -162,7 +170,26 @@ export function furnishRoom(plan, openings, floorIndex, room) {
   const rule = RULES[room.type];
   if (!rule) return [];
   const space = roomSpace(plan, openings, floorIndex, room);
+  const windows = Object.keys(SIDES).flatMap((side) => openingsOn(openings, floorIndex, plan.house, room, side)
+    .filter((o) => o.kind === 'window').map((o) => ({ side, t: o.dir === 'h' ? o.x : o.y })));
+  space.picture = ({ side, t }) => {
+    if (windows.some((w) => w.side === side && Math.abs(w.t - t) < 1.7)) return;
+    const { x, y } = wallPoint(room, side, t, ITEMS.rasm.d / 2 + 0.01);
+    space.put('rasm', x, y, SIDES[side].rot);
+  };
   rule(space, room);
+  if (room.type === 'living' || room.type === 'bedroom') {
+    const half = ITEMS.parda.w / 2;
+    const used = [];
+    for (const { side, t } of windows) {
+      const [lo, hi] = sideSpan(room, side);
+      const door = openingsOn(openings, floorIndex, plan.house, room, side).some((o) => o.kind === 'door' && Math.abs((o.dir === 'h' ? o.x : o.y) - t) < half + 0.6);
+      if (door || t - half < lo || t + half > hi || used.some((u) => u.side === side && Math.abs(u.t - t) < 2 * half)) continue;
+      used.push({ side, t });
+      const { x, y } = wallPoint(room, side, t, ITEMS.parda.d / 2 + 0.01);
+      space.put('parda', x, y, SIDES[side].rot);
+    }
+  }
   // Gilam xonaga sig'sin.
   return space.placed.filter((item) => {
     if (ITEMS[item.type].place !== 'flat') return true;
@@ -253,11 +280,11 @@ export function furnishYard(plan, input) {
   // Daraxtlar yer chegarasi bo'ylab.
   let count = 0;
   for (let x = lot.x + 1.3; x < lot.x + lot.w && count < 6; x += 3.4) {
-    if (tryPut(count % 3 === 2 ? 'archa' : 'daraxt', x, lot.y + 1.25)) count++;
+    if (tryPut(['daraxt', 'keksaDaraxt', 'archa'][count % 3], x, lot.y + 1.35)) count++;
   }
   for (let y = lot.y + 1.3; y < lot.y + lot.d && count < 12; y += 3.4) {
-    for (const x of [lot.x + 1.25, lot.x + lot.w - 1.25]) {
-      if (tryPut(count % 3 === 2 ? 'archa' : 'daraxt', x, y)) count++;
+    for (const x of [lot.x + 1.35, lot.x + lot.w - 1.35]) {
+      if (tryPut(['daraxt', 'archa', 'keksaDaraxt'][count % 3], x, y)) count++;
     }
   }
   for (let k = 0; k < 3; k++) search('gulzor', true);
