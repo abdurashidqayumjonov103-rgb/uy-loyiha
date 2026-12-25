@@ -9,6 +9,7 @@ import {
   mat, wood, cloth, chrome, mirror, ceramic, glass, random, scanned, rugMat,
 } from './materials.js';
 import { instance } from './assets.js';
+import { trend } from './trend.js';
 
 const SOON = new MeshBasicMaterial({ color: '#00a2ad', transparent: true, opacity: 0.35, depthWrite: false });
 const DARK = '#1d1f22';
@@ -658,6 +659,8 @@ const MODELS = {
     k.cyl(0.07, 0.03, 0, 2.05, 0, m, 0.09);
   },
 };
+
+Object.assign(MODELS, trend({ kit, pillow, cabinet, prism, rounded, oval, tv, lampShade, books, shade, faucet, duvet }));
 
 // Bir marta yig'ilgan buyum eslab qolinadi, keyin faqat nusxasi olinadi.
 const ready = new Map();

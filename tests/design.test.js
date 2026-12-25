@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatePlans } from '../js/layout.js';
-import { ITEMS } from '../js/catalog.js';
-import { footprint, inside, overlaps, roomAt, doorZones, fitOpening } from '../js/geometry.js';
+import { ITEMS, alternatives } from '../js/catalog.js';
+import { footprint, inside, overlaps, roomAt, doorZones, fitOpening, stairShape, stairRoute, STOREY } from '../js/geometry.js';
 import { yardPaths } from '../js/furnish.js';
 import {
-  createDesign, addItem, removeItem, rotateItem, checkDesign, loadStore, saveStore, planWithDesign,
+  createDesign, addItem, removeItem, rotateItem, replaceItem, checkDesign, loadStore, saveStore, planWithDesign,
 } from '../js/design.js';
 
 const base = { lotW: 20, lotD: 20, houseSotix: 2, floors: 1, bedrooms: 3, bathrooms: 1 };
@@ -156,4 +156,70 @@ test("qo'shilgan rom chizmada ham bor", () => {
   const before = planWithDesign(plan, design).floors[0].windows.length;
   addItem(plan, base, design, 'fortochka', { floor: 0, room: roomOf(plan, 'living') });
   assert.equal(planWithDesign(plan, design).floors[0].windows.length, before + 1);
+});
+
+test("har bir buyum o'rniga boshqasini qo'ysa bo'ladi, xonadan chiqmaydi", () => {
+  for (const type of Object.keys(ITEMS)) {
+    for (const other of alternatives(type)) {
+      assert.ok(ITEMS[other], other);
+      assert.equal(ITEMS[other].place, ITEMS[type].place, `${type} -> ${other}`);
+    }
+  }
+  const { plan, design } = first();
+  for (const { id } of [...design.items]) {
+    const item = design.items.find((i) => i.id === id);
+    for (const other of alternatives(item.type)) {
+      const before = structuredClone(item);
+      const room = item.floor >= 0 && roomAt(plan.floors[item.floor], item.x, item.y);
+      const done = replaceItem(plan, base, design, id, other);
+      if (!done) assert.deepEqual(item, before);
+      else {
+        assert.equal(item.type, other);
+        if (room) assert.ok(inside(footprint(item), room), `${before.type} -> ${other}`);
+      }
+    }
+  }
+  assert.ok(checkDesign(plan, base, structuredClone(design)));
+});
+
+test("rom va eshik almashganda joyi va xonalari o'zgarmaydi", () => {
+  const { plan, design } = first();
+  for (const o of design.openings.filter((v) => v.a !== 'outside' || v.kind === 'window')) {
+    const { a, b, dir, base: fixed } = o;
+    for (const other of alternatives(o.type)) if (replaceItem(plan, base, design, o.id, other)) assert.equal(o.type, other);
+    assert.deepEqual([o.a, o.b, o.dir, o.base], [a, b, dir, fixed]);
+  }
+  assert.ok(design.openings.some((o) => o.type === 'vitraj'));
+  assert.ok(checkDesign(plan, base, structuredClone(design)));
+});
+
+test("zina yo'li birinchi qavat yo'lagidan ikkinchisiga olib chiqadi", () => {
+  const tall = cases.filter((c) => c.plan.floors.length === 2);
+  assert.ok(tall.length > 50);
+  for (const { plan } of tall) {
+    const route = stairRoute(plan);
+    const { at, local, room } = stairShape(plan);
+    const p = at(0.4, 1.1);
+    const back = local(p.x, p.y);
+    assert.ok(Math.abs(back.u - 0.4) < 1e-9 && Math.abs(back.v - 1.1) < 1e-9);
+    const [a, b] = [route.point(0), route.point(route.length)];
+    assert.equal(roomAt(plan.floors[0], a.x, a.y).type, 'corridor');
+    assert.equal(roomAt(plan.floors[1], b.x, b.y).type, 'corridor');
+    assert.deepEqual([a.h, b.h], [0, STOREY]);
+    let last = -1;
+    for (let s = 0; s <= route.length; s += 0.1) {
+      const q = route.point(s);
+      assert.ok(q.h >= last - 1e-9);
+      last = q.h;
+    }
+    assert.equal(roomAt(plan.floors[0], route.point(route.length / 2).x, route.point(route.length / 2).y).id, room.id);
+  }
+});
+
+test("zinasi yozilmagan eski loyiha ochiladi", () => {
+  const { plan, design } = first();
+  const old = structuredClone(design);
+  delete old.stairs;
+  assert.deepEqual(checkDesign(plan, base, old).stairs, design.stairs);
+  assert.equal(checkDesign(plan, base, { ...old, stairs: { step: 'yoq-narsa' } }), null);
 });

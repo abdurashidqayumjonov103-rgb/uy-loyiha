@@ -2,10 +2,10 @@
 import {
   Group, Mesh, InstancedMesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3, Matrix4, Quaternion, Color, DoubleSide,
 } from '../vendor/three.js';
-import { ITEMS, FLOORS, FACADES } from './catalog.js';
-import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn } from './geometry.js';
+import { ITEMS, FLOORS, FACADES, STEPS } from './catalog.js';
+import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn, stairShape } from './geometry.js';
 import { yardPaths } from './furnish.js';
-import { mat, wood, chrome, random, scanned } from './materials.js';
+import { mat, wood, chrome, glass, random, scanned } from './materials.js';
 import { buildModel, buildWindow, buildDoor, kit, merge } from './models.js';
 import { instance } from './assets.js';
 
@@ -202,48 +202,102 @@ function buildWalls(plan, design, k, cut) {
 }
 
 /** Zina: yo'lakdan ko'tariladi, maydonchada qayriladi va yonidan qaytadi. */
-function buildStairs(plan) {
-  const [low] = plan.floors;
-  const room = low.rooms.find((r) => r.type === 'stairs');
-  if (!room) return null;
-  const door = low.doors.find((d) => d.b === room.id);
-  const along = door.dir === 'h' ? room.d : room.w; // yo'lakdan ichkariga uzunligi
-  const width = door.dir === 'h' ? room.w : room.d;
-  const steps = 9; // bir marshda
-  const rise = STOREY / (steps * 2);
-  const landing = Math.min(1.1, along * 0.28);
-  const tread = Math.min(0.3, (along - landing - 0.25) / steps);
-  const fw = width / 2 - 0.05;
+function buildStairs(plan, design) {
+  const shape = stairShape(plan);
+  if (!shape) return null;
+  const { steps, start, landing, tread, width, run, rise } = shape;
+  const { step, rail, runner } = design.stairs;
+  const { color, texture, rough = null } = STEPS[step];
   const k = kit();
-  const oak = wood('#8d6844');
+  const body = mat(color, { map: texture, rough, grain: texture !== 'marmar' });
+  const riser = mat('#ece8df', { rough: 0.55 }); // poya old tomoni och
+  const fw = width / 2 - 0.05;
+  const carpet = { qizil: '#7d1f2b', kulrang: '#77756f', yashil: '#2f5147' }[runner];
+  const pile = carpet && mat(carpet, { map: 'jun' });
+  const rod = mat('#c79f58', { rough: 0.27, metal: 1 });
+
+  /** Bitta zinapoya: u - o'rtasi, y - usti, z - o'rtasi, dir - qaysi tomonga ko'tariladi. */
+  const stepAt = (u, y, z, dir, solid) => {
+    if (solid) k.box(fw, y - 0.035, tread, u, 0, z, riser);
+    else k.box(fw, rise * 1.6 - 0.035, tread, u, y - rise * 1.6, z, riser);
+    k.slab(fw + 0.01, 0.035, tread + 0.025, u, y - 0.035, z - dir * 0.0125, body, 0.008);
+    if (pile) {
+      k.box(0.7, 0.009, tread + 0.03, u, y - 0.001, z - dir * 0.015, pile);
+      k.box(0.7, rise + 0.004, 0.009, u, y - rise, z - dir * (tread / 2 + 0.028), pile);
+      k.box(0.78, 0.012, 0.012, u, y - rise + 0.012, z - dir * (tread / 2 + 0.036), rod);
+    }
+  };
   for (let i = 0; i < steps; i++) {
-    const z = 0.25 + tread * (i + 0.5);
-    k.box(fw, rise * (i + 1), tread, -width / 4, 0, z, oak);
-    const h = STOREY - rise * i;
-    if (i > 0) k.box(fw, rise * 1.6, tread, width / 4, h - rise * 1.6, z, oak);
-    k.cyl(0.011, 0.85, -0.05, rise * (i + 1), z, chrome());
-    k.cyl(0.011, 0.85, 0.05, h - (i ? 0 : rise), z, chrome());
+    const z = start + tread * (i + 0.5);
+    stepAt(-width / 4, rise * (i + 1), z, 1, true);
+    stepAt(width / 4, STOREY - rise * i, z, -1, false);
   }
-  k.box(fw, rise, tread, width / 4, STOREY - rise, 0.25 + tread / 2, oak);
-  k.box(width, rise, landing, 0, STOREY / 2 - rise, 0.25 + tread * steps + landing / 2, oak);
-  const run = tread * steps;
+  const far = start + run + landing / 2;
+  k.box(width, rise - 0.035, landing, 0, STOREY / 2 - rise, far, riser);
+  k.slab(width, 0.035, landing, 0, STOREY / 2 - 0.035, far, body, 0.006);
+  if (pile) k.box(width / 2 + 0.7, 0.009, 0.7, 0, STOREY / 2 - 0.001, far, pile);
+
+  // Panjara va tutqich
+  const metal = { temir: mat('#17181a', { rough: 0.45, metal: 0.6 }), oltin: rod, shisha: chrome() }[rail];
+  const bar = metal ?? wood('#8d6844');
+  const grip = { yogoch: body, temir: wood('#5d402b'), oltin: rod, shisha: chrome() }[rail];
   const tilt = Math.atan2(STOREY / 2, run);
-  const rail = Math.hypot(run, STOREY / 2);
-  k.box(0.05, 0.05, rail, -0.05, STOREY / 4 + 0.85, 0.25 + run / 2, oak).rotation.x = -tilt;
-  k.box(0.05, 0.05, rail, 0.05, (STOREY * 3) / 4 + 0.85, 0.25 + run / 2, oak).rotation.x = tilt;
-  merge(k.group);
-  const cx = room.x + room.w / 2;
-  const cz = room.y + room.d / 2;
-  // Mahalliy +z yo'lakdan uzoqlashadi.
-  if (door.dir === 'h') {
-    const down = door.y < cz;
-    k.group.position.set(cx, 0, down ? room.y : room.y + room.d);
-    k.group.rotation.y = down ? 0 : Math.PI;
-  } else {
-    const right = door.x < cx;
-    k.group.position.set(right ? room.x : room.x + room.w, 0, cz);
-    k.group.rotation.y = right ? Math.PI / 2 : -Math.PI / 2;
+  const long = Math.hypot(run, STOREY / 2);
+  const post = (x, y, z, h = 0.9) => {
+    if (rail === 'yogoch') k.slab(0.034, h, 0.034, x, y, z, bar, 0.005);
+    else k.cyl(rail === 'temir' ? 0.008 : 0.01, h, x, y, z, bar);
+    if (rail === 'oltin') for (const [r, q] of [[0.024, 0.3], [0.032, 0.45], [0.024, 0.6]]) k.ball(r, x, y + q * h * 1.05, z, bar);
+    if (rail === 'temir') k.slab(0.03, 0.03, 0.03, x, y + h * 0.5, z, bar, 0.004);
+  };
+  const newel = (x, y, z) => {
+    if (rail === 'yogoch') {
+      k.slab(0.085, 1.02, 0.085, x, y, z, bar, 0.01);
+      k.ball(0.055, x, y + 1.06, z, bar);
+    } else {
+      k.cyl(0.02, 0.98, x, y, z, bar);
+      k.ball(0.034, x, y + 1, z, bar);
+    }
+  };
+  for (const s of [-1, 1]) {
+    const x = s * 0.045;
+    const at = (z) => (s < 0 ? ((z - start) / run) * (STOREY / 2) : STOREY - ((z - start) / run) * (STOREY / 2));
+    if (rail === 'shisha') {
+      // Qiya shisha: ikki uchi tik parallelogramm
+      const g = new Faces();
+      for (const n of [-1, 1]) {
+        const xx = x + n * 0.006;
+        const pts = [[xx, at(start) + 0.12, start], [xx, at(start + run) + 0.12, start + run], [xx, at(start + run) + 0.9, start + run], [xx, at(start) + 0.9, start]];
+        g.poly(pts, [n, 0, 0], pts.map((p) => [p[2], p[1]]));
+      }
+      k.group.add(g.mesh(glass(), { cast: false }));
+      for (const q of [0.12, 0.5, 0.88]) k.cyl(0.013, 0.86, x, at(start + run * q) + 0.02, start + run * q, chrome());
+    } else {
+      const count = steps * 2;
+      for (let i = 0; i < count; i++) {
+        const z = start + (run * (i + 0.5)) / count;
+        const foot = s < 0 ? rise * (Math.floor(i / 2) + 1) : STOREY - rise * Math.floor(i / 2);
+        post(x, foot, z, at(z) + 0.9 - foot);
+      }
+    }
+    k.slab(0.06, 0.045, long + 0.04, x, (at(start) + at(start + run)) / 2 + 0.88, start + run / 2, grip, 0.016).rotation.x = s * tilt;
+    // Devor tomondagi tutqich
+    const wall = s * (width / 2 - 0.07);
+    k.slab(0.045, 0.045, long, wall, (at(start) + at(start + run)) / 2 + 0.86, start + run / 2, grip, 0.016).rotation.x = s * tilt;
+    for (const q of [0.1, 0.5, 0.9]) k.box(0.07, 0.014, 0.014, s * (width / 2 - 0.035), at(start + run * q) + 0.86, start + run * q, bar);
   }
+  newel(-0.045, 0, start - 0.05);
+  newel(0, STOREY / 2, start + run + 0.05);
+  newel(0.045, STOREY, start - 0.05);
+  // Ikkinchi qavatda zina bo'shlig'i oldidagi to'siq
+  const w = width / 2 - 0.02;
+  for (let i = 0; i < 7; i++) post(-0.12 - ((i + 0.5) / 7) * (w - 0.1), STOREY, start - 0.2, 0.88);
+  k.slab(w, 0.045, 0.06, -w / 2, STOREY + 0.87, start - 0.2, grip, 0.016);
+  merge(k.group);
+
+  const at = shape.at(0, 0);
+  k.group.position.set(at.x, 0, at.y);
+  k.group.rotation.y = shape.turn;
+  k.group.userData.pick = { kind: 'stairs' };
   return k.group;
 }
 
@@ -566,7 +620,7 @@ export function buildHouse(plan, design) {
     group.add(g);
     return { group: g, full, cut, ceilings };
   });
-  const stairs = buildStairs(plan);
+  const stairs = buildStairs(plan, design);
   if (stairs) {
     stairs.position.y = floorY(0);
     group.add(stairs);

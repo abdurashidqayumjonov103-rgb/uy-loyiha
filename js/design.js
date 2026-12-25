@@ -1,5 +1,7 @@
 // Tanlangan dizayn: buyumlar, romlar, ranglar. Saqlash va qayta o'qish ham shu yerda.
-import { ITEMS, FLOORS, FACADES, ROOFS } from './catalog.js';
+import {
+  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS,
+} from './catalog.js';
 import {
   clampToRoom, roomAt, fitOpening, SIDES, wallPoint, sideSpan, openingsOn, footprint, overlaps,
 } from './geometry.js';
@@ -57,6 +59,7 @@ export function createDesign(plan, input) {
       facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#7a4030',
       frame: '#ffffff', door: '#86684c',
     },
+    stairs: { ...STAIRS },
   };
 }
 
@@ -167,6 +170,61 @@ export function removeItem(design, id) {
   return true;
 }
 
+/**
+ * Buyum, rom yoki eshikni shu joyida boshqasiga almashtiradi. Id o'zgarmaydi.
+ * Sig'masa false, hech narsa o'zgarmaydi.
+ */
+export function replaceItem(plan, input, design, id, type) {
+  const def = ITEMS[type];
+  const opening = design.openings.find((o) => o.id === id);
+  if (opening) {
+    if (def.place !== opening.kind) return false;
+    const { rooms } = plan.floors[opening.floor];
+    const at = opening.dir === 'h' ? opening.x : opening.y;
+    for (const room of rooms.filter((r) => r.id === opening.b || r.id === opening.a)) {
+      for (const side of Object.keys(SIDES)) {
+        if (!openingsOn([opening], opening.floor, plan.house, room, side).length) continue;
+        const found = fitOpening(plan, design.openings, { type, floor: opening.floor, room, side, t: at, ignore: id });
+        if (!found) continue;
+        if (opening.base && ![found.a, found.b].includes(opening.a === room.id ? opening.b : opening.a)) continue;
+        // Eshikning qaysi xonaga ochilishi o'zgarmaydi.
+        Object.assign(opening, found, { a: opening.a, b: opening.b });
+        return true;
+      }
+    }
+    return false;
+  }
+  const item = design.items.find((i) => i.id === id);
+  if (!item) return false;
+  const old = ITEMS[item.type];
+  if (old.place !== def.place) return false;
+  // Rangi o'zgartirilgan bo'lsa saqlanadi, aks holda yangi buyumning o'z rangi.
+  const color = !def.fixed && !old.fixed && item.color !== old.color ? item.color : def.color;
+  const apply = (pos) => {
+    Object.assign(item, pos, { type, color });
+    return true;
+  };
+  if (def.place === 'wall') {
+    const room = roomAt(plan.floors[item.floor], item.x, item.y);
+    const side = Object.keys(SIDES).find((s) => SIDES[s].rot === item.rot);
+    const t = SIDES[side].dir === 'h' ? item.x : item.y;
+    const spot = room && fitOnWall(plan, design, { type, floor: item.floor, room, side, t, ignore: id });
+    return spot ? apply(spot) : false;
+  }
+  // Orqasi (devor tomoni) joyida qoladi, chuqurligi old tomonga o'zgaradi.
+  const grow = def.place === 'floor' ? (def.d - old.d) / 2 : 0;
+  const [dx, dy] = { 0: [0, 1], 90: [1, 0], 180: [0, -1], 270: [-1, 0] }[item.rot];
+  const next = { ...item, type, x: item.x + dx * grow, y: item.y + dy * grow };
+  if (item.floor === -1) {
+    const pos = clampToYard(next, plan, input);
+    return pos ? apply(pos) : false;
+  }
+  const room = roomAt(plan.floors[item.floor], item.x, item.y);
+  const f = footprint(next);
+  if (!room || f.w > room.w || f.d > room.d) return false;
+  return apply(clampToRoom(next, room));
+}
+
 /** Buyumni 90 gradusga buradi va xona ichida qoldiradi. */
 export function rotateItem(plan, input, design, id) {
   const item = design.items.find((i) => i.id === id);
@@ -224,6 +282,10 @@ export function checkDesign(plan, input, raw) {
     const h = raw.house;
     if (!Object.hasOwn(FACADES, h.facade) || !Object.hasOwn(ROOFS, h.roof)) return null;
     if (![h.facadeColor, h.roofColor, h.frame, h.door].every(isColor)) return null;
+    // Zina keyin qo'shilgan: eski saqlangan loyihada bo'lmasligi mumkin.
+    const st = { ...STAIRS, ...raw.stairs };
+    if (!Object.hasOwn(STEPS, st.step) || !Object.hasOwn(RAILS, st.rail) || !Object.hasOwn(RUNNERS, st.runner)) return null;
+    raw.stairs = st;
     return raw;
   } catch {
     return null;

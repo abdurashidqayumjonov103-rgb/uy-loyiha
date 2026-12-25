@@ -1,6 +1,8 @@
 // 3D oyna atrofidagi tugmalar: buyum qo'shish, ranglar, bekor qilish, rasm saqlash.
-import { ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS } from './catalog.js';
-import { addItem, removeItem, rotateItem, createDesign } from './design.js';
+import {
+  ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, alternatives,
+} from './catalog.js';
+import { addItem, removeItem, rotateItem, replaceItem, createDesign } from './design.js';
 import { clampToRoom, roomAt } from './geometry.js';
 import { clampToYard } from './furnish.js';
 import { createViewer } from './viewer.js';
@@ -9,6 +11,7 @@ const PANELS = [
   { id: 'add', name: "Narsa qo'shish" },
   { id: 'room', name: 'Xona ranglari' },
   { id: 'house', name: "Uy ko'rinishi" },
+  { id: 'stairs', name: 'Zina' },
 ];
 const ICONS = {
   forward: 'M12 5l7 9H5z', back: 'M12 19l7-9H5z', left: 'M5 12l9-7v14z', right: 'M19 12l-9-7v14z',
@@ -39,6 +42,7 @@ export function createStudio(root, hooks) {
         ${Object.entries({ forward: 'Oldinga', left: 'Chapga', back: 'Orqaga', right: "O'ngga" }).map(([k, label]) => `
           <button type="button" class="pad-${k}" data-move="${k}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg></button>`).join('')}
       </div>
+      <button type="button" class="overlay climb" id="climb" data-act="climb" hidden></button>
       <div class="overlay selection" id="selection" hidden></div>
       <p class="overlay toast" id="toast" role="status" hidden></p>
     </div>
@@ -52,13 +56,25 @@ export function createStudio(root, hooks) {
 
   const $ = (id) => root.querySelector(`#${id}`);
   const stage = $('stage');
-  const state = { panel: 'add', group: 'living', room: null, history: [] };
+  const state = { panel: 'add', group: 'trend', room: null, history: [], swap: false, climbing: false };
   let plan;
   let input;
   let design;
 
   const viewer = createViewer(stage, {
-    onSelect: () => drawSelection(),
+    onSelect: () => {
+      state.swap = false;
+      drawSelection();
+    },
+    onStairs: () => {
+      state.panel = 'stairs';
+      drawPanel();
+    },
+    onFloor: (floor) => hooks.onFloor(floor),
+    onClimb: (on) => {
+      state.climbing = on;
+      drawClimb();
+    },
     onRoom: (id) => setRoom(id),
     onStart: () => remember(),
     onChange: () => changed(),
@@ -182,12 +198,40 @@ export function createStudio(root, hooks) {
     el.innerHTML = `
       <strong>${it.base ? 'Rejadagi eshik' : def.name}</strong>
       <span class="actions">
+        <button type="button" data-act="swap" aria-expanded="${state.swap}">Almashtirish</button>
         ${turn ? '<button type="button" data-act="rotate">Burish</button>' : ''}
         ${opening ? '' : '<button type="button" data-act="copy">Nusxa</button>'}
         ${it.base ? '' : '<button type="button" data-act="remove" class="danger">O\'chirish</button>'}
         <button type="button" data-act="close">Yopish</button>
       </span>
-      ${opening || ITEMS[it.type].fixed ? '' : swatches('item', COLORS.item, it.color, 'Buyum rangi')}`;
+      ${state.swap ? `<div class="swap" role="group" aria-label="O'rniga qo'yish">${alternatives(it.type).map((t) => ware(t, 'swap')).join('')}</div>` : ''}
+      ${state.swap || opening || ITEMS[it.type].fixed ? '' : swatches('item', COLORS.item, it.color, 'Buyum rangi')}`;
+  }
+
+  const ware = (t, what) => `
+          <button type="button" class="ware" data-${what}="${t}"><img src="assets/thumbs/${t}.webp" alt="" width="200" height="150" loading="lazy"><span>${ITEMS[t].name}</span></button>`;
+
+  function swap(type) {
+    const it = selected();
+    if (!it) return;
+    const { id } = it;
+    if (!edit(() => replaceItem(plan, input, design, id, type), it.kind ? 'house' : 'items')) {
+      toast(`${ITEMS[type].name} bu joyga sig'maydi.`);
+      return;
+    }
+    viewer.select(id);
+    // Ro'yxat ochiq qoladi: ketma-ket bir nechtasini kiyib ko'rsa bo'ladi.
+    state.swap = true;
+    drawSelection();
+    $('selection').querySelector('.ware')?.focus({ preventScroll: true });
+    toast(`${ITEMS[type].name} qo'yildi.`);
+  }
+
+  /** Zinadan chiqish tugmasi faqat ikki qavatli uy ichida. */
+  function drawClimb() {
+    const el = $('climb');
+    el.hidden = viewer.view.mode !== 'walk' || plan.floors.length < 2 || state.climbing;
+    el.textContent = viewer.view.floor === 0 ? '2-qavatga chiqish' : '1-qavatga tushish';
   }
 
   function onKey(e) {
@@ -202,6 +246,11 @@ export function createStudio(root, hooks) {
   function act(name) {
     const it = selected();
     if (name === 'undo') undo();
+    else if (name === 'climb') viewer.takeStairs();
+    else if (name === 'stairs') {
+      hooks.onView('walk', current().floor);
+      viewer.takeStairs();
+    }
     else if (name === 'close') viewer.select(null);
     else if (name === 'photo') {
       const a = document.createElement('a');
@@ -221,7 +270,12 @@ export function createStudio(root, hooks) {
       hooks.onView('walk', current().floor);
       viewer.enter(id);
     } else if (!it) return;
-    else if (name === 'rotate') {
+    else if (name === 'swap') {
+      state.swap = !state.swap;
+      drawSelection();
+      if (state.swap) viewer.warm(alternatives(it.type).filter((t) => !['window', 'door'].includes(ITEMS[t].place)));
+      $('selection').querySelector('[data-act="swap"]').focus({ preventScroll: true });
+    } else if (name === 'rotate') {
       if (it.kind || ITEMS[it.type].place === 'wall') return;
       if (!edit(() => rotateItem(plan, input, design, it.id), 'items')) toast('Burishga joy yetmaydi.');
       else viewer.select(it.id);
@@ -257,15 +311,18 @@ export function createStudio(root, hooks) {
   // ---------- Panellar ----------
 
   function drawPanel() {
-    for (const b of root.querySelectorAll('[data-panel]')) b.setAttribute('aria-pressed', String(b.dataset.panel === state.panel));
+    if (state.panel === 'stairs' && plan.floors.length < 2) state.panel = 'add';
+    for (const b of root.querySelectorAll('[data-panel]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.panel === state.panel));
+      if (b.dataset.panel === 'stairs') b.hidden = plan.floors.length < 2;
+    }
     const body = $('panel-body');
     if (state.panel === 'add') {
-      const types = Object.keys(ITEMS).filter((t) => ITEMS[t].group === state.group);
+      const types = Object.keys(ITEMS).filter((t) => (state.group === 'trend' ? ITEMS[t].trend : ITEMS[t].group === state.group));
       viewer.warm(types.filter((t) => !['window', 'door'].includes(ITEMS[t].place)));
       body.innerHTML = `
         <div class="chips">${GROUPS.map((g) => `<button type="button" data-group="${g.id}" aria-pressed="${g.id === state.group}">${g.name}</button>`).join('')}</div>
-        <div class="shelf">${types.map((t) => `
-          <button type="button" class="ware" data-add="${t}"><img src="assets/thumbs/${t}.webp" alt="" width="200" height="150" loading="lazy"><span>${ITEMS[t].name}</span></button>`).join('')}</div>`;
+        <div class="shelf">${types.map((t) => ware(t, 'add')).join('')}</div>`;
     } else if (state.panel === 'room') {
       const { room } = current();
       const style = design.rooms[room.id];
@@ -276,6 +333,15 @@ export function createStudio(root, hooks) {
           <div><h4>Pol</h4>${choices('floor', FLOORS, style.floor)}</div>
         </div>
         <div class="actions"><button type="button" data-act="enter">Shu xonaga kirish</button></div>`;
+    } else if (state.panel === 'stairs') {
+      const st = design.stairs;
+      body.innerHTML = `
+        <div class="options">
+          <div><h4>Zinapoyalar</h4>${choices('step', STEPS, st.step)}</div>
+          <div><h4>Tutqich va panjara</h4>${choices('rail', RAILS, st.rail)}</div>
+          <div><h4>Yo'lakcha gilam</h4>${choices('runner', RUNNERS, st.runner)}</div>
+        </div>
+        <div class="actions"><button type="button" data-act="stairs">Zinadan yurib ko'rish</button></div>`;
     } else {
       const h = design.house;
       body.innerHTML = `
@@ -307,6 +373,7 @@ export function createStudio(root, hooks) {
   function setChoice(name, value) {
     edit(() => {
       if (name === 'floor') design.rooms[state.room].floor = value;
+      else if (Object.hasOwn(design.stairs, name)) design.stairs[name] = value;
       else {
         design.house[name] = value;
         if (name === 'facade') design.house.facadeColor = FACADES[value].color;
@@ -341,6 +408,7 @@ export function createStudio(root, hooks) {
     const d = b.dataset;
     if (d.act) act(d.act);
     else if (d.add) add(d.add);
+    else if (d.swap) swap(d.swap);
     else if (d.panel) {
       state.panel = d.panel;
       drawPanel();
@@ -378,7 +446,7 @@ export function createStudio(root, hooks) {
   const TIPS = {
     outside: "Aylantirish uchun suring, yaqinlashtirish uchun g'ildirakni yoki ikki barmoqni ishlating. Hovlidagi narsani bosib tanlang.",
     top: "Narsani bosib tanlang, keyin surib joyini o'zgartiring. Xonani bossangiz, ranglari ochiladi.",
-    walk: "Atrofga qarash uchun suring, yurish uchun strelkalarni bosing. Narsani bosib tanlang, keyin suring.",
+    walk: "Atrofga qarash uchun suring, yurish uchun strelkalarni bosing. Narsani bosib tanlang, keyin suring yoki almashtiring.",
   };
 
   return {
@@ -399,6 +467,7 @@ export function createStudio(root, hooks) {
       const here = plan.floors[floor].rooms;
       if (!here.some((r) => r.id === state.room)) setRoom((here.find((r) => r.type === 'living') ?? here.find((r) => r.type === 'bedroom') ?? here[0]).id);
       $('pad').hidden = mode !== 'walk';
+      drawClimb();
       $('tip').textContent = TIPS[mode];
       drawSelection();
     },

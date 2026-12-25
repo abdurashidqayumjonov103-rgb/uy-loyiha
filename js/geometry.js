@@ -143,3 +143,61 @@ export function doorZones(openings, floorIndex, room, house) {
   }
   return zones;
 }
+
+/**
+ * Ikki marshli zina o'lchamlari. Mahalliy o'qlar: u - eniga (o'rtasi 0), v - eshikdan ichkariga.
+ * at(u, v) uy koordinatasini, local(x, y) aksini beradi. Zina bo'lmasa null.
+ */
+export function stairShape(plan) {
+  const [low] = plan.floors;
+  const room = low.rooms.find((r) => r.type === 'stairs');
+  if (!room || plan.floors.length < 2) return null;
+  const door = low.doors.find((d) => d.b === room.id);
+  const horizontal = door.dir === 'h';
+  const along = horizontal ? room.d : room.w;
+  const width = horizontal ? room.w : room.d;
+  const steps = 9; // bir marshda
+  const start = 0.25;
+  const landing = Math.min(1.1, along * 0.28);
+  const tread = Math.min(0.3, (along - landing - start) / steps);
+  const cx = room.x + room.w / 2;
+  const cy = room.y + room.d / 2;
+  const sign = horizontal ? (door.y < cy ? 1 : -1) : (door.x < cx ? 1 : -1);
+  const edge = horizontal ? (sign > 0 ? room.y : room.y + room.d) : (sign > 0 ? room.x : room.x + room.w);
+  return {
+    room, door, steps, start, landing, tread, width, run: tread * steps, rise: STOREY / (steps * 2),
+    turn: horizontal ? (sign > 0 ? 0 : Math.PI) : sign * (Math.PI / 2),
+    at: (u, v) => (horizontal ? { x: cx + sign * u, y: edge + sign * v } : { x: edge + sign * v, y: cy - sign * u }),
+    local: (x, y) => (horizontal ? { u: sign * (x - cx), v: sign * (y - edge) } : { u: -sign * (y - cy), v: sign * (x - edge) }),
+  };
+}
+
+/** Birinchi qavat yo'lagidan ikkinchi qavat yo'lagigacha yo'l. s - bosib o'tilgan masofa, h - balandlik. */
+export function stairRoute(plan) {
+  const shape = stairShape(plan);
+  if (!shape) return null;
+  const { width, start, run, landing, tread, at } = shape;
+  const side = width / 4;
+  const top = start + run;
+  const deep = top + landing * 0.45;
+  const points = [
+    [0, -0.62, 0], [-side * 0.6, -0.1, 0], [-side, start, 0], [-side, top, STOREY / 2], [-side * 0.8, deep, STOREY / 2],
+    [side * 0.8, deep, STOREY / 2], [side, top, STOREY / 2], [side, start + tread, STOREY], [side * 0.6, -0.1, STOREY], [0, -0.62, STOREY],
+  ].map(([u, v, h]) => ({ ...at(u, v), h }));
+  let length = 0;
+  points.forEach((p, i) => {
+    if (i) length += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y, p.h - points[i - 1].h);
+    p.s = length;
+  });
+  return {
+    shape,
+    length,
+    point(s) {
+      const q = clamp(s, 0, length);
+      const i = Math.max(1, points.findIndex((p) => p.s >= q - 1e-9));
+      const [a, b] = [points[i - 1], points[i]];
+      const k = (q - a.s) / (b.s - a.s);
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, h: a.h + (b.h - a.h) * k };
+    },
+  };
+}

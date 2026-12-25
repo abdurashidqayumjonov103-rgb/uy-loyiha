@@ -6,7 +6,7 @@ import {
 } from '../vendor/three.js';
 import { ITEMS } from './catalog.js';
 import {
-  clampToRoom, roomAt, fitOpening, footprint, wallPoint, SIDES, sideSpan, clamp, overlaps,
+  clampToRoom, roomAt, fitOpening, stairRoute, footprint, wallPoint, SIDES, sideSpan, clamp, overlaps, STOREY,
 } from './geometry.js';
 import { clampToYard } from './furnish.js';
 import { fitOnWall } from './design.js';
@@ -18,6 +18,20 @@ import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
 const EXPOSURE = 1.35; // tashqarida
+const SPEED = 'uy-loyiha/tezlik';
+
+/** Shu kompyuterga mos sifatdan boshlanadi: oldingi safargisi yoki videokarta nomiga qarab. */
+function firstLevel(renderer) {
+  try {
+    const saved = Number(localStorage.getItem(SPEED) ?? NaN);
+    if (Number.isInteger(saved) && saved >= 0 && saved <= 4) return saved;
+  } catch { /* xotira yopiq */ }
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  if (/swiftshader|llvmpipe|basic render/i.test(name)) return 4;
+  return /intel|uhd|iris|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(name) ? 2 : 1;
+}
 
 /**
  * hooks: onSelect(id|null), onRoom(roomId), onStart() - o'zgarishdan oldin, onChange() - o'zgarishdan keyin
@@ -29,7 +43,7 @@ export function createViewer(box, hooks) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
@@ -82,6 +96,9 @@ export function createViewer(box, hooks) {
   let input;
   let design;
   let house = null;
+  let route = null; // zina yo'li
+  let climb = null; // zinada: {s, up, auto}
+  const speed = { go: 0, turn: 0 };
   let items = new Map();
   const walk = { x: 0, y: 0, yaw: 0, pitch: 0 };
   const held = new Set();
@@ -96,8 +113,8 @@ export function createViewer(box, hooks) {
     { move: 0.55, still: 0.8, shade: false, grass: false },
     { move: 0.45, still: 0.7, shade: false, grass: false },
   ];
-  const quality = { level: 1, slow: 0, fast: 0, floor: 0 };
-  const REST = 180; // ms: shuncha vaqt qimirlamasa, tiniq kadr chiziladi
+  const quality = { level: firstLevel(renderer), slow: 0, fast: 0, floor: 0 };
+  const REST = 240; // ms: shuncha vaqt qimirlamasa, tiniq kadr chiziladi
   let ready = false; // birinchi yuklash tugaguncha chizilmaydi
   let frame = 0;
   let last = 0;
@@ -106,6 +123,8 @@ export function createViewer(box, hooks) {
   let restTimer;
   let shadowDirty = true;
   let shadowAt = 0;
+  let fence = null; // videokarta hali chizayotgan kadr
+  const gl = renderer.getContext();
   function draw() {
     if (!frame) frame = requestAnimationFrame(render);
   }
@@ -116,23 +135,39 @@ export function createViewer(box, hooks) {
   }
   function render(now) {
     frame = 0;
+    // Oldingi kadr tugamaguncha yangisi yuborilmaydi: aks holda kadrlar navbatda
+    // to'planib, kursor va yurish kechikadi.
+    if (fence) {
+      if (now - last < 1000 && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+        draw();
+        return;
+      }
+      gl.deleteSync(fence);
+      fence = null;
+    }
     const gap = now - last;
-    const dt = Math.min(0.05, gap / 1000);
     last = now;
-    if (view.mode === 'walk' && held.size) {
+    followDrag();
+    if (view.mode === 'walk' && (held.size || climb?.auto || Math.abs(speed.go) + Math.abs(speed.turn) > 0.02)) {
       motion();
-      stepWalk(dt);
+      // Kadr sekin bo'lsa ham yurish tezligi o'zgarmaydi, qadam bo'laklarga bo'linadi.
+      const time = Math.min(0.2, gap / 1000);
+      const parts = Math.ceil(time / 0.04);
+      for (let i = 0; i < parts; i++) stepWalk(time / parts);
+      placeWalker();
     }
     if (!ready || !canvas.clientWidth) return;
     const moving = performance.now() < busyUntil;
     light(moving);
-    if (shadowDirty && (!moving || (quality.level < 2 && now - shadowAt > 120))) {
+    if (shadowDirty && (!moving || (drag?.target && quality.level < 2 && now - shadowAt > 120))) {
       renderer.shadowMap.needsUpdate = true;
       shadowDirty = false;
       shadowAt = now;
     }
     const q = LEVELS[quality.level];
     pipeline.render(scene, camera, moving ? { moving, scale: q.move, shade: q.shade } : { scale: q.still });
+    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
     if (moving) {
       if (wasMoving) pace(gap);
       clearTimeout(restTimer);
@@ -142,7 +177,7 @@ export function createViewer(box, hooks) {
   }
   /** Kompyuter ulgurmasa sifat tushadi, bemalol ulgursa bir pog'ona ko'tariladi. */
   function pace(gap) {
-    if (gap > 34) {
+    if (gap > 28) {
       quality.fast = 0;
       quality.slow += gap > 90 ? 3 : 1;
     } else {
@@ -156,6 +191,7 @@ export function createViewer(box, hooks) {
     else return;
     quality.slow = 0;
     quality.fast = 0;
+    try { localStorage.setItem(SPEED, String(quality.level)); } catch { /* xotira yopiq */ }
     reveal();
   }
   const shadows = () => {
@@ -176,7 +212,20 @@ export function createViewer(box, hooks) {
     setTimeout(draw, 320);
     draw();
   };
-  const center = (room) => new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2);
+  const keyOf = (room) => (room.type === 'stairs' ? 'stairs' : `${view.floor}|${room.id}`);
+  const record = (room) => {
+    const r = { key: keyOf(room), at: new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2), lamp: 0, side: -1, step: 0, pass: 0, env: null };
+    r.lampY = floorY(view.floor) + 2.45;
+    if (room.type === 'stairs') {
+      // Zinaxona ikki qavatga bitta: maydoncha chetidan qaraladi.
+      const { shape } = route;
+      const p = shape.at(0, shape.start + shape.run * 0.55);
+      r.lamp = 1.2; // derazasi kichik, osmon nuri ko'kish: chiroq yoqilgan
+      r.at.set(home.position.x + p.x, floorY(1) + 1.1, home.position.z + p.y);
+      r.lampY = floorY(1) + 2.45;
+    }
+    return r;
+  };
 
   /** Berilgan narsalarni yashirib, ish tugagach qaytaradi. */
   function without(list, job) {
@@ -196,8 +245,21 @@ export function createViewer(box, hooks) {
       lit = null;
     }
     const room = view.mode === 'walk' ? roomNow() : null;
-    const key = room ? `${view.floor}|${room.id}` : view.mode;
+    const key = room ? keyOf(room) : view.mode;
     if (key === lit) return;
+    if (room && !rooms.has(key) && rooms.has(lit)) {
+      // Yurib kirilgan yangi xona: har kadrda bitta tomoni hisoblanadi, yurish to'xtab qolmaydi.
+      if (ahead?.key !== key) {
+        drop();
+        ahead = record(room);
+      }
+      prepare(ahead);
+      use(rooms.get(lit));
+      if (!rooms.has(key)) {
+        draw();
+        return;
+      }
+    }
     lit = key;
     glassUniform.value = view.mode === 'walk' ? 0.05 : 0.32;
     if (!room) {
@@ -216,7 +278,7 @@ export function createViewer(box, hooks) {
     }
     // Avval bo'sh xona: devor, pol, shift va derazalar. Bu juda tez.
     drop();
-    const r = { key, at: center(room), lamp: 0, side: -1 };
+    const r = record(room);
     bare(() => {
       expose(r);
       r.env = probe.capture(r.at, known ? 1 : 2, known?.env);
@@ -249,7 +311,7 @@ export function createViewer(box, hooks) {
     scene.environmentIntensity = 1.25;
     fill.intensity = 0;
     lamp.intensity = r.lamp;
-    lamp.position.set(r.at.x, floorY(view.floor) + 2.45, r.at.z);
+    lamp.position.set(r.at.x, r.lampY, r.at.z);
   }
   function use(r) {
     expose(r);
@@ -269,15 +331,16 @@ export function createViewer(box, hooks) {
   }
   function neighbour() {
     if (ahead) return ahead;
-    const floor = plan.floors[view.floor];
-    const room = floor.rooms.find((r) => {
-      const known = rooms.get(`${view.floor}|${r.id}`);
-      return r.type !== 'stairs' && near.has(r.id) && (!known || known.old);
-    });
-    if (room) ahead = { key: `${view.floor}|${room.id}`, at: center(room), lamp: 0, side: -1, step: 0, pass: 0, env: null };
+    const wanted = (r) => {
+      const known = rooms.get(keyOf(r));
+      return !known || known.old;
+    };
+    const list = plan.floors[view.floor].rooms.filter((r) => (r.type !== 'stairs' || route) && wanted(r));
+    const room = list.find((r) => near.has(r.id)) ?? list[0];
+    if (room) ahead = record(room);
     return ahead;
   }
-  function schedule(wait = 500) {
+  function schedule(wait = 700) {
     clearTimeout(job);
     const r = view.mode === 'walk' && rooms.get(lit);
     if (!r || drag || quality.level > 3 || (r.side > 5 && !neighbour())) return;
@@ -290,7 +353,7 @@ export function createViewer(box, hooks) {
       } else if (neighbour()) prepare(ahead);
       use(r);
       if (own && r.side > 5) draw();
-      else schedule(40);
+      else schedule(60);
     }, wait);
   }
   function furnished(r) {
@@ -458,6 +521,8 @@ export function createViewer(box, hooks) {
   };
   function load(next) {
     ({ plan, input, design } = next);
+    route = stairRoute(plan);
+    climb = null;
     preload(['daraxt', 'keksaDaraxt', 'archa', ...design.items.map((i) => i.type)]);
     const mine = ++version;
     buildYardOnce();
@@ -517,6 +582,8 @@ export function createViewer(box, hooks) {
     disposeTree(landRoot);
     landRoot.clear();
     landRoot.add(buildLand(plan, input));
+    // Minglab maysa va daraxt sichqoncha ostida tekshirilmaydi.
+    landRoot.traverse((o) => { if (o.isInstancedMesh) o.raycast = () => {}; });
   }
 
   const defaultRoom = () => plan.floors[view.floor].rooms.find((r) => r.type === 'living')
@@ -556,7 +623,7 @@ export function createViewer(box, hooks) {
 
   function placeWalker() {
     const indoor = roomNow() || overlaps({ x: walk.x, y: walk.y, w: 0.01, d: 0.01 }, { x: 0, y: 0, w: plan.house.w, d: plan.house.d });
-    const y = (indoor ? floorY(view.floor) : 0) + EYE;
+    const y = (climb ? floorY(0) + route.point(climb.s).h : indoor ? floorY(view.floor) : 0) + EYE;
     camera.position.set(home.position.x + walk.x, y, home.position.z + walk.y);
     const c = Math.cos(walk.pitch);
     camera.lookAt(
@@ -596,26 +663,109 @@ export function createViewer(box, hooks) {
 
   function stepWalk(dt) {
     const on = (k) => (held.has(k) ? 1 : 0);
-    walk.yaw += (on('right') - on('left')) * dt * 1.7;
-    const go = (on('forward') - on('back')) * dt * 2.3;
-    if (go) {
-      const dx = Math.sin(walk.yaw) * go;
-      const dy = -Math.cos(walk.yaw) * go;
-      const before = roomNow();
-      // Buyum ustida qolib ketgan bo'lsa ham chiqib ketsa bo'ladi.
-      const stuck = !free(walk.x, walk.y);
-      if (stuck ? before && roomAt(plan.floors[view.floor], walk.x + dx, walk.y + dy) === before : free(walk.x + dx, walk.y + dy)) {
-        walk.x += dx;
-        walk.y += dy;
-      } else if (free(walk.x + dx, walk.y)) walk.x += dx;
-      else if (free(walk.x, walk.y + dy)) walk.y += dy;
-      const now = roomNow();
-      if (now !== before) {
-        reveal();
-        shadows();
-        if (now) hooks.onRoom(now.id);
+    // Tezlik birdan emas, silliq oshadi va kamayadi.
+    const ease = 1 - Math.exp(-dt * 14);
+    speed.go += (on('forward') - on('back') - speed.go) * ease;
+    speed.turn += (on('right') - on('left') - speed.turn) * ease;
+    if (!held.size && Math.abs(speed.go) + Math.abs(speed.turn) < 0.02) Object.assign(speed, { go: 0, turn: 0 });
+    walk.yaw += speed.turn * dt * 1.9;
+    if (climb) {
+      stepStairs(dt);
+      return;
+    }
+    const go = speed.go * dt * 2.4;
+    if (Math.abs(go) < 1e-5) return;
+    const dx = Math.sin(walk.yaw) * go;
+    const dy = -Math.cos(walk.yaw) * go;
+    if (on('forward') && atStairs(dx, dy)) {
+      climb = { s: view.floor ? route.length : 0, up: view.floor === 0, auto: false };
+      hooks.onClimb?.(true);
+      return;
+    }
+    const before = roomNow();
+    // Buyum ustida qolib ketgan bo'lsa ham chiqib ketsa bo'ladi.
+    const stuck = !free(walk.x, walk.y);
+    if (stuck ? before && roomAt(plan.floors[view.floor], walk.x + dx, walk.y + dy) === before : free(walk.x + dx, walk.y + dy)) {
+      walk.x += dx;
+      walk.y += dy;
+    } else if (free(walk.x + dx, walk.y)) walk.x += dx;
+    else if (free(walk.x, walk.y + dy)) walk.y += dy;
+    moved(before);
+  }
+  function moved(before) {
+    const now = roomNow();
+    if (now === before) return;
+    reveal();
+    shadows();
+    if (now && now.type !== 'stairs') hooks.onRoom(now.id);
+  }
+
+  // ---------- Zinadan chiqish ----------
+
+  /** Zina eshigiga qarab yurildimi. */
+  function atStairs(dx, dy) {
+    if (!route) return false;
+    const a = route.shape.local(walk.x, walk.y);
+    const b = route.shape.local(walk.x + dx, walk.y + dy);
+    return Math.abs(b.u) < 0.62 && b.v > -0.52 && b.v < 0.3 && (b.v - a.v) / Math.hypot(dx, dy) > 0.45;
+  }
+  function stepStairs(dt) {
+    const way = climb.up ? 1 : -1;
+    const rate = climb.auto ? 1.9 : speed.go * 1.7;
+    const before = roomNow();
+    climb.s += rate * way * dt;
+    const done = climb.s <= 0 || climb.s >= route.length;
+    const p = route.point(climb.s);
+    walk.x = p.x;
+    walk.y = p.y;
+    // Boshni yo'l bo'ylab buradi, foydalanuvchi o'zi qarayotgan bo'lsa tegmaydi.
+    if (!drag?.moved && Math.abs(rate) > 0.05) {
+      const a = route.point(climb.s - 0.1 * way);
+      const b = route.point(climb.s + 0.75 * way);
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 0.05) {
+        let want = Math.atan2(b.x - a.x, -(b.y - a.y));
+        if (climb.auto && (climb.up ? route.length - climb.s : climb.s) < 1.3) {
+          // Yo'lakka chiqqanda devorga emas, uzunroq tomoniga qaraydi.
+          const hall = roomAt(plan.floors[climb.up ? 1 : 0], ...Object.values(route.point(climb.up ? route.length : 0)).slice(0, 2));
+          if (hall.w > hall.d) want = walk.x < hall.x + hall.w / 2 ? Math.PI / 2 : -Math.PI / 2;
+          else want = walk.y < hall.y + hall.d / 2 ? Math.PI : 0;
+        }
+        const diff = Math.atan2(Math.sin(want - walk.yaw), Math.cos(want - walk.yaw));
+        const k = 1 - Math.exp(-dt * 4.5);
+        walk.yaw += diff * k;
+        walk.pitch += ((climb.up ? 0.12 : -0.3) - walk.pitch) * k;
       }
     }
+    const floor = climb.s > route.length / 2 ? 1 : 0;
+    if (floor !== view.floor) {
+      view.floor = floor;
+      hooks.onFloor?.(floor);
+      reveal();
+    }
+    if (done) {
+      climb = null;
+      walk.pitch = clamp(walk.pitch, -0.12, 0.1);
+      hooks.onClimb?.(false);
+    }
+    moved(before);
+  }
+  /** Tugma bosilganda: zinadan o'zi yurib chiqadi yoki tushadi. */
+  function takeStairs() {
+    if (!route || climb) return;
+    const up = view.floor === 0;
+    const { shape } = route;
+    if (view.mode !== 'walk') enter(shape.door.a);
+    select(null);
+    climb = { s: up ? 0 : route.length, up, auto: true };
+    hooks.onRoom(shape.door.a);
+    const [a, b] = [route.point(climb.s), route.point(up ? 0.9 : route.length - 0.9)];
+    walk.x = a.x;
+    walk.y = a.y;
+    walk.yaw = Math.atan2(b.x - a.x, -(b.y - a.y));
+    walk.pitch = 0;
+    last = performance.now();
+    hooks.onClimb?.(true);
+    reveal();
     placeWalker();
   }
 
@@ -625,6 +775,9 @@ export function createViewer(box, hooks) {
     const room = plan.floors[floor].rooms.find((r) => r.id === roomId);
     view.mode = 'walk';
     view.floor = floor;
+    if (climb) hooks.onClimb?.(false);
+    climb = null;
+    lit = undefined; // boshqa xonaga birdan o'tildi
     orbit.enabled = false;
     camera.near = 0.08;
     const cx = room.x + room.w / 2;
@@ -661,6 +814,11 @@ export function createViewer(box, hooks) {
     if (chosen && (mode === 'outside' ? chosen.floor >= 0 : chosen.floor !== floor)) select(null);
     view.floor = floor;
     held.clear();
+    Object.assign(speed, { go: 0, turn: 0 });
+    if (climb && mode !== 'walk') {
+      climb = null;
+      hooks.onClimb?.(false);
+    }
     if (mode === 'walk') {
       const room = roomNow();
       enter((view.mode === 'walk' && room && room.type !== 'stairs' ? room : defaultRoom()).id);
@@ -737,9 +895,13 @@ export function createViewer(box, hooks) {
       orbit.enabled = view.mode !== 'walk';
       return;
     }
-    cast(e);
-    const hit = pick();
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, hit, moved: false, target: null };
+    // Nima bosilgani og'ir hisob: tanlangan narsa bo'lsagina hozir, aks holda qo'yib yuborilganda.
+    let hit = null;
+    if (view.selected) {
+      cast(e);
+      hit = pick();
+    }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, now: null, moved: false, target: null };
     const id = hit?.data?.id;
     // Tanlangan buyum birinchi bosishdayoq suriladi, tanlanmagani avval tanlanadi.
     const target = id && id === view.selected && find(id);
@@ -760,6 +922,15 @@ export function createViewer(box, hooks) {
     if (!drag || e.pointerId !== drag.id) return;
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
     if (!drag.moved) return;
+    // Sichqoncha kadrdan tezroq xabar beradi: oxirgi joyi eslab qolinadi, hisob kadrda bir marta.
+    drag.now = { clientX: e.clientX, clientY: e.clientY };
+    if (drag.target || view.mode === 'walk') motion();
+  }, true);
+
+  function followDrag() {
+    if (!drag?.now) return;
+    const e = drag.now;
+    drag.now = null;
     if (drag.target) {
       if (!drag.started) {
         drag.started = true;
@@ -768,15 +939,15 @@ export function createViewer(box, hooks) {
       cast(e);
       moveTarget(drag);
     } else if (view.mode === 'walk') {
-      const k = 0.0045;
-      walk.yaw -= (e.clientX - drag.lx) * k;
-      walk.pitch = clamp(walk.pitch + (e.clientY - drag.ly) * k, -1.2, 1.2);
-      motion();
+      // Sichqoncha qayoqqa yursa, ko'z o'sha tomonga buriladi.
+      const k = 0.0042;
+      walk.yaw += (e.clientX - drag.lx) * k;
+      walk.pitch = clamp(walk.pitch - (e.clientY - drag.ly) * k, -1.2, 1.2);
       placeWalker();
     }
     drag.lx = e.clientX;
     drag.ly = e.clientY;
-  }, true);
+  }
 
   function endDrag() {
     if (drag?.started) {
@@ -794,12 +965,15 @@ export function createViewer(box, hooks) {
   function release(e) {
     touches.delete(e.pointerId);
     if (!drag || e.pointerId !== drag.id) return;
-    const { moved, hit } = drag;
+    followDrag();
+    const { moved: slid } = drag;
     const cancelled = e.type === 'pointercancel';
     endDrag();
     orbit.enabled = view.mode !== 'walk';
-    if (moved || cancelled) return;
-    let data = hit?.data;
+    if (slid || cancelled) return;
+    cast(e);
+    let data = pick()?.data;
+    if (data?.kind === 'stairs') hooks.onStairs?.();
     const item = data?.kind === 'item' && design.items.find((i) => i.id === data.id);
     // Tashqaridan faqat hovli jihozlanadi, deraza ortidagi mebel tanlanmaydi.
     if (item && view.mode === 'outside' && item.floor >= 0) data = null;
@@ -867,24 +1041,26 @@ export function createViewer(box, hooks) {
   };
   canvas.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const move = KEYS[e.code];
-    if (move && view.mode === 'walk') {
-      e.preventDefault();
-      hold(move, true);
-    } else hooks.onKey(e);
+    if (!(KEYS[e.code] && view.mode === 'walk')) hooks.onKey(e);
   });
-  canvas.addEventListener('keyup', (e) => KEYS[e.code] && hold(KEYS[e.code], false));
+  // Tugma bosilgandan keyin ham strelkalar ishlayversin, 3D oynani qayta bosish shart emas.
+  window.addEventListener('keydown', (e) => {
+    const move = KEYS[e.code];
+    if (!move || view.mode !== 'walk' || !canvas.clientWidth || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input, select, textarea')) return;
+    e.preventDefault();
+    if (!e.repeat) hold(move, true);
+  });
+  window.addEventListener('keyup', (e) => KEYS[e.code] && hold(KEYS[e.code], false));
   const letGo = () => held.clear();
-  canvas.addEventListener('blur', letGo);
   window.addEventListener('blur', letGo);
 
   function hold(move, on) {
     if (on) held.add(move);
     else held.delete(move);
-    if (on) {
-      last = performance.now();
-      draw();
-    }
+    if (on && climb?.auto) climb.auto = false; // o'zi yurishni xohladi
+    if (on && !frame) last = performance.now();
+    draw();
   }
 
   return {
@@ -894,6 +1070,7 @@ export function createViewer(box, hooks) {
     enter,
     select,
     hold,
+    takeStairs,
     resize,
     /** Buyumlar guruhi ochilganda modellarini oldindan yuklab qo'yadi. */
     warm(types) {

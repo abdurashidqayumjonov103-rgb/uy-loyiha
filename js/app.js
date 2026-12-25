@@ -193,6 +193,12 @@ try {
   studio = createStudio($('studio'), {
     onChange: () => save(),
     onView: showView,
+    onFloor: (floor) => {
+      // Zinadan chiqilganda faqat belgi va jadval yangilanadi, kamera joyida qoladi.
+      state.floor = floor;
+      for (const b of $('floors').querySelectorAll('[data-floor]')) b.setAttribute('aria-pressed', String(Number(b.dataset.floor) === floor));
+      drawDetails();
+    },
   });
 } catch (error) {
   console.warn('3D ochilmadi', error);

@@ -115,6 +115,11 @@ input[aria-invalid='true'] { border-color: var(--anor); box-shadow: inset 0 0 0 
   left: 0.6rem; bottom: 0.6rem; max-width: calc(100% - 1.2rem); padding: 0.6rem 0.75rem;
   background: var(--oq); border-radius: 4px; display: grid; gap: 0.5rem;
 }
+.climb { left: 50%; bottom: 0.6rem; transform: translateX(-50%); }
+.stage .climb { background: var(--firuza); border-color: var(--firuza); color: var(--oq); }
+.has-selection .climb { display: none; }
+.swap { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.3rem; overscroll-behavior-x: contain; }
+.stage .swap .ware { flex: 0 0 104px; display: flex; flex-direction: column; padding: 0.25rem; text-align: left; line-height: 1.2; font-size: 0.8rem; }
 .has-selection .pad { bottom: auto; top: 50%; transform: translateY(-50%); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .stage .danger { color: var(--anor); }

@@ -1,9 +1,11 @@
 // Qo'shsa bo'ladigan buyumlar. O'lchamlar metrda: w - eni, d - chuqurligi, h - balandligi.
 // place: floor - polga, flat - polga yoyiladi, wall - devorga, ceiling - shiftga,
 //        window va door - devor ichiga, yard - hovliga.
+// trend - hozir urfda, alohida ro'yxatda ham chiqadi.
 // fixed - skaner qilingan, rangi o'zgarmaydi. over - rom ustiga osiladi.
 
 export const GROUPS = [
+  { id: 'trend', name: 'Trenddagilar' },
   { id: 'living', name: 'Mehmonxona' },
   { id: 'bedroom', name: 'Yotoqxona' },
   { id: 'kitchen', name: 'Oshxona' },
@@ -27,6 +29,19 @@ export const ITEMS = {
   tortma: { name: 'Javon va tortmalar', group: 'living', place: 'floor', w: 1.1, d: 0.48, h: 1.81, color: '#b08a60', fixed: true },
   ovqatStoli: { name: "Stol va 6 stul", group: 'living', place: 'floor', w: 2, d: 2, h: 0.95, color: '#8d6844' },
   xontaxta: { name: "Xontaxta va ko'rpacha", group: 'living', place: 'floor', w: 2.4, d: 2, h: 0.38, color: '#8e2231' },
+  velyurDivan: { name: 'Velyur divan, tilla oyoqli', group: 'living', trend: true, place: 'floor', w: 2.3, d: 0.95, h: 0.86, color: '#2f5a50' },
+  velyurKreslo: { name: 'Velyur kreslo', group: 'living', trend: true, place: 'floor', w: 0.86, d: 0.84, h: 0.86, color: '#2f5a50' },
+  bukleDivan: { name: 'Yumaloq bukle divan', group: 'living', trend: true, place: 'floor', w: 2.55, d: 1.3, h: 0.8, color: '#e2dccf' },
+  modulDivan: { name: 'Katta modulli divan', group: 'living', trend: true, place: 'floor', w: 3.2, d: 2.1, h: 0.86, color: '#a79f92' },
+  chesterfild: { name: 'Chesterfild divan', group: 'living', trend: true, place: 'floor', w: 2, d: 0.9, h: 0.8, color: '#26282a', fixed: true },
+  klassikKreslo: { name: "O'ymakor kreslo", group: 'living', trend: true, place: 'floor', w: 0.71, d: 0.7, h: 1.12, color: '#5d6b5c', fixed: true },
+  loungeKreslo: { name: 'Aylanma kreslo', group: 'living', trend: true, place: 'floor', w: 0.88, d: 1.04, h: 1.02, color: '#6b4a38', fixed: true },
+  puf: { name: 'Charm puf', group: 'living', trend: true, place: 'floor', w: 0.72, d: 0.51, h: 0.51, color: '#33261f', fixed: true },
+  marmarStol: { name: 'Marmar jurnal stoli', group: 'living', trend: true, place: 'floor', w: 1, d: 1, h: 0.6, color: '#dedede', fixed: true },
+  dizaynStol: { name: 'Dizayner stol', group: 'living', trend: true, place: 'floor', w: 1.1, d: 1.1, h: 0.34, color: '#2b2a29', fixed: true },
+  tvReyka: { name: 'Reykali TV zona', group: 'living', trend: true, place: 'floor', w: 3, d: 0.42, h: 2.5, color: '#9a7750' },
+  vitrina: { name: 'Oynali vitrina', group: 'living', trend: true, place: 'floor', w: 1, d: 0.42, h: 2.15, color: '#efece4' },
+  katakJavon: { name: 'Katakli javon', group: 'living', trend: true, place: 'floor', w: 1.11, d: 0.38, h: 1.9, color: '#c2a37c', fixed: true },
 
   kravat: { name: 'Ikki kishilik kravat', group: 'bedroom', place: 'floor', w: 1.75, d: 2.1, h: 1.1, color: '#7d8a99' },
   birKravat: { name: 'Bir kishilik kravat', group: 'bedroom', place: 'floor', w: 1, d: 2.05, h: 1, color: '#7f927f' },
@@ -34,6 +49,12 @@ export const ITEMS = {
   shkaf: { name: 'Shkaf', group: 'bedroom', place: 'floor', w: 1.8, d: 0.6, h: 2.2, color: '#c2ad90' },
   tryumo: { name: "Pardoz stoli va ko'zgu", group: 'bedroom', place: 'floor', w: 1, d: 0.45, h: 1.6, color: '#b0906a' },
   ishStoli: { name: 'Ish stoli va stul', group: 'bedroom', place: 'floor', w: 1.3, d: 1.1, h: 1.2, color: '#a07a52' },
+  karetkaKravat: { name: 'Karetka kravat', group: 'bedroom', trend: true, place: 'floor', w: 2, d: 2.2, h: 1.5, color: '#8a7f78' },
+  bukleKravat: { name: 'Bukle kravat', group: 'bedroom', trend: true, place: 'floor', w: 2, d: 2.25, h: 1, color: '#ded6c8' },
+  kupeShkaf: { name: "Kupe shkaf, ko'zguli", group: 'bedroom', trend: true, place: 'floor', w: 2.4, d: 0.65, h: 2.4, color: '#a98a66' },
+  neoKomod: { name: 'Neoklassik komod', group: 'bedroom', trend: true, place: 'floor', w: 1.2, d: 0.46, h: 0.84, color: '#efece4' },
+  ledTryumo: { name: "Chiroqli ko'zgu va pardoz stoli", group: 'bedroom', trend: true, place: 'floor', w: 1.2, d: 0.85, h: 1.65, color: '#f1efe9' },
+  beshik: { name: 'Bolalar karavoti', group: 'bedroom', trend: true, place: 'floor', w: 1.25, d: 0.68, h: 0.92, color: '#f3f1ec' },
 
   garnitur: { name: 'Oshxona garnituri', group: 'kitchen', place: 'floor', w: 2.4, d: 0.62, h: 2.2, color: '#d5d8d3' },
   muzlatgich: { name: 'Muzlatgich', group: 'kitchen', place: 'floor', w: 0.65, d: 0.66, h: 1.9, color: '#b4b8bb' },
@@ -41,12 +62,20 @@ export const ITEMS = {
   kichikStol: { name: 'Stol va 4 stul', group: 'kitchen', place: 'floor', w: 1.2, d: 1.8, h: 0.95, color: '#a37b52' },
   davraStol: { name: 'Davra stol va 4 stul', group: 'kitchen', place: 'floor', w: 1.8, d: 1.8, h: 0.97, color: '#4a2418', fixed: true },
   plita: { name: 'Plita', group: 'kitchen', place: 'floor', w: 0.56, d: 0.72, h: 0.94, color: '#e8e8e4', fixed: true },
+  neoGarnitur: { name: 'Neoklassik garnitur', group: 'kitchen', trend: true, place: 'floor', w: 3, d: 0.62, h: 2.4, color: '#efebe0' },
+  mattGarnitur: { name: 'Tutqichsiz mat garnitur', group: 'kitchen', trend: true, place: 'floor', w: 3, d: 0.62, h: 2.3, color: '#3c4440' },
+  marmarOrol: { name: 'Marmar orol va 3 kursi', group: 'kitchen', trend: true, place: 'floor', w: 2.2, d: 1.35, h: 0.95, color: '#dedbd4' },
+  marmarOvqat: { name: 'Marmar stol va 6 velyur stul', group: 'kitchen', trend: true, place: 'floor', w: 2, d: 2, h: 0.88, color: '#6f7f78' },
+  ikkiMuzlatgich: { name: 'Ikki eshikli muzlatgich', group: 'kitchen', trend: true, place: 'floor', w: 0.92, d: 0.74, h: 1.8, color: '#6d7175' },
 
   vanna: { name: 'Vanna', group: 'bath', place: 'floor', w: 1.65, d: 0.72, h: 0.6, color: '#ffffff' },
   dush: { name: 'Dush kabinasi', group: 'bath', place: 'floor', w: 0.9, d: 0.9, h: 2.05, color: '#dfe8ea' },
   unitaz: { name: 'Unitaz', group: 'bath', place: 'floor', w: 0.4, d: 0.66, h: 0.8, color: '#ffffff' },
   rakovina: { name: "Rakovina va ko'zgu", group: 'bath', place: 'floor', w: 0.6, d: 0.45, h: 1.85, color: '#8a6a49' },
   kirMashina: { name: 'Kir yuvish mashinasi', group: 'bath', place: 'floor', w: 0.6, d: 0.55, h: 0.85, color: '#f2f4f5' },
+  erkinVanna: { name: 'Erkin turadigan vanna', group: 'bath', trend: true, place: 'floor', w: 1.7, d: 0.8, h: 0.9, color: '#ffffff' },
+  osmaUnitaz: { name: 'Osma unitaz', group: 'bath', trend: true, place: 'floor', w: 0.56, d: 0.72, h: 1.1, color: '#ffffff' },
+  osmaRakovina: { name: "Osma rakovina, chiroqli ko'zgu", group: 'bath', trend: true, place: 'floor', w: 0.9, d: 0.48, h: 1.9, color: '#8a6a49' },
 
   gilam: { name: 'Gilam', group: 'decor', place: 'flat', w: 3, d: 2, h: 0.02, color: '#8a2530' },
   kichikGilam: { name: 'Kichik gilam', group: 'decor', place: 'flat', w: 1.6, d: 1, h: 0.02, color: '#2f5560' },
@@ -57,6 +86,11 @@ export const ITEMS = {
   osmaChiroq: { name: 'Osma chiroq', group: 'decor', place: 'ceiling', w: 0.43, d: 0.43, h: 0.95, color: '#e8e6e0', fixed: true },
   ventilyator: { name: 'Shift ventilyatori', group: 'decor', place: 'ceiling', w: 1.3, d: 1.3, h: 0.46, color: '#30302f', fixed: true },
   poyabzal: { name: 'Poyabzal javoni', group: 'decor', place: 'floor', w: 0.9, d: 0.35, h: 0.9, color: '#a07a52' },
+  halqaLyustra: { name: 'LED halqa lyustra', group: 'decor', trend: true, place: 'ceiling', w: 0.85, d: 0.85, h: 0.75, color: '#c79f58' },
+  klassikLyustra: { name: 'Klassik lyustra', group: 'decor', trend: true, place: 'ceiling', w: 0.8, d: 0.87, h: 0.85, color: '#b08d45', fixed: true },
+  liniyaChiroq: { name: 'Uzun LED chiroq', group: 'decor', trend: true, place: 'ceiling', w: 1.3, d: 0.06, h: 1.05, color: '#1f2226' },
+  yoyTorsher: { name: 'Yoysimon torsher', group: 'decor', trend: true, place: 'floor', w: 1.3, d: 0.4, h: 2, color: '#efe6d2' },
+  oqGilam: { name: 'Paxmoq gilam', group: 'decor', trend: true, place: 'flat', w: 2.8, d: 2, h: 0.03, color: '#e6e0d3' },
 
   oyna: { name: "Katta ko'zgu", group: 'wall', place: 'wall', w: 1, d: 0.05, h: 1.5, z: 0.45, color: '#c5a05a', fixed: true },
   yumaloqOyna: { name: "Yumaloq ko'zgu", group: 'wall', place: 'wall', w: 0.8, d: 0.05, h: 0.8, z: 1.15, color: '#30343a' },
@@ -67,6 +101,9 @@ export const ITEMS = {
   javon: { name: 'Devor javoni', group: 'wall', place: 'wall', w: 1, d: 0.24, h: 0.4, z: 1.45, color: '#9a6b42' },
   konditsioner: { name: 'Konditsioner', group: 'wall', place: 'wall', w: 0.9, d: 0.22, h: 0.3, z: 2.3, color: '#f7f8f8' },
   bra: { name: 'Devor chirogi', group: 'wall', place: 'wall', w: 0.2, d: 0.2, h: 0.35, z: 1.6, color: '#e6d9bd' },
+  ledOyna: { name: "Arkali chiroqli ko'zgu", group: 'wall', trend: true, place: 'wall', w: 0.8, d: 0.05, h: 1.8, z: 0.3, color: '#c79f58' },
+  reykaPanel: { name: 'Reykali panel', group: 'wall', trend: true, place: 'wall', w: 1.2, d: 0.05, h: 2.6, z: 0.08, color: '#9a7750' },
+  abstraktRasm: { name: 'Uch bo\'lakli rasm', group: 'wall', trend: true, place: 'wall', w: 1.5, d: 0.04, h: 0.8, z: 1.3, color: '#b5674a' },
 
   fortochka: { name: 'Kichik rom', group: 'opening', place: 'window', w: 0.6, h: 0.7, z: 1.5 },
   rom1: { name: 'Bir tavaqali rom', group: 'opening', place: 'window', w: 0.8, h: 1.4, z: 0.9 },
@@ -88,7 +125,61 @@ export const ITEMS = {
   skameyka: { name: 'Skameyka', group: 'yard', place: 'yard', w: 1.3, d: 0.56, h: 1, color: '#6b2f2c' },
   bogStoli: { name: "Bog' stoli va 2 stul", group: 'yard', place: 'yard', w: 0.8, d: 1.85, h: 0.86, color: '#a5703f', fixed: true },
   hovliChiroq: { name: "Hovli chirog'i", group: 'yard', place: 'yard', w: 0.4, d: 0.4, h: 2.4, color: '#30343a' },
+  tandir: { name: 'Tandir', group: 'yard', trend: true, place: 'yard', w: 1.3, d: 1.1, h: 1.08, color: '#c39a6b' },
+  belanchak: { name: 'Belanchak', group: 'yard', trend: true, place: 'yard', w: 2, d: 1.25, h: 1.95, color: '#b9b09c' },
+  rotang: { name: "Rotang to'plam", group: 'yard', trend: true, place: 'yard', w: 2.7, d: 2, h: 0.75, color: '#e3dccb' },
 };
+
+// Bir-birining o'rniga qo'yiladigan buyumlar.
+const KINDS = [
+  ['divan', 'velyurDivan', 'bukleDivan', 'modulDivan', 'burchakDivan', 'charmDivan', 'chesterfild', 'xontaxta'],
+  ['kreslo', 'velyurKreslo', 'klassikKreslo', 'zamonaviyKreslo', 'loungeKreslo', 'puf'],
+  ['jurnalStoli', 'marmarStol', 'dizaynStol'],
+  ['tvTumba', 'tvReyka', 'stenka'],
+  ['kitobJavon', 'katakJavon', 'tortma', 'vitrina', 'poyabzal'],
+  ['ovqatStoli', 'marmarOvqat', 'davraStol', 'kichikStol', 'orolcha', 'marmarOrol', 'xontaxta'],
+  ['kravat', 'karetkaKravat', 'bukleKravat', 'birKravat', 'beshik'],
+  ['shkaf', 'kupeShkaf', 'stenka'],
+  ['tryumo', 'ledTryumo', 'neoKomod', 'ishStoli', 'tumba'],
+  ['garnitur', 'neoGarnitur', 'mattGarnitur'],
+  ['muzlatgich', 'ikkiMuzlatgich'],
+  ['vanna', 'erkinVanna', 'dush'],
+  ['unitaz', 'osmaUnitaz'],
+  ['rakovina', 'osmaRakovina'],
+  ['gilam', 'oqGilam', 'kichikGilam'],
+  ['lyustra', 'halqaLyustra', 'klassikLyustra', 'liniyaChiroq', 'osmaChiroq', 'ventilyator'],
+  ['torsher', 'yoyTorsher'],
+  ['gul', 'bargliGul'],
+  ['oyna', 'ledOyna', 'yumaloqOyna'],
+  ['rasm', 'abstraktRasm', 'soat', 'javon', 'devorTv', 'reykaPanel'],
+  ['fortochka', 'rom1', 'rom2', 'rom3', 'vitraj'],
+  ['eshik', 'ikkiEshik'],
+  ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor'],
+  ['sori', 'rotang', 'bogStoli', 'belanchak', 'skameyka', 'ishkom'],
+];
+
+/** Shu buyum o'rniga qo'ysa bo'ladigan boshqa turlar. */
+export const alternatives = (type) => {
+  const found = KINDS.filter((k) => k.includes(type)).flat();
+  const same = Object.keys(ITEMS).filter((t) => ITEMS[t].place === ITEMS[type].place && ITEMS[t].group === ITEMS[type].group);
+  return [...new Set(found.length ? found : same)].filter((t) => t !== type);
+};
+
+// ---------- Zina ----------
+
+export const STEPS = {
+  eman: { name: "To'q eman", color: '#8d6844', texture: 'yogoch' },
+  ochEman: { name: 'Och eman', color: '#c9a878', texture: 'yogoch' },
+  yongoq: { name: "Yong'oq", color: '#5d402b', texture: 'yongoq' },
+  oqMarmar: { name: 'Oq marmar', color: '#dedbd4', texture: 'marmar', rough: 0.25 },
+  granit: { name: 'Qora granit', color: '#3b3b3d', texture: 'marmar', rough: 0.2 },
+  beton: { name: 'Beton', color: '#a3a19c', texture: 'beton' },
+};
+export const RAILS = {
+  yogoch: "Yog'och panjara", shisha: 'Shisha', temir: 'Qora temir', oltin: 'Tilla naqshli',
+};
+export const RUNNERS = { yoq: "Yo'q", qizil: "Qizil yo'lakcha", kulrang: "Kulrang yo'lakcha", yashil: "Yashil yo'lakcha" };
+export const STAIRS = { step: 'eman', rail: 'yogoch', runner: 'yoq' };
 
 export const FLOORS = {
   laminat: { name: 'Laminat', color: '#a9825a', texture: 'laminat' },
