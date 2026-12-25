@@ -3,7 +3,7 @@ import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, PlaneG
 import { FLOORS } from './catalog.js';
 import { WALL_H, STOREY } from './geometry.js';
 import { mat, wood, chrome } from './materials.js';
-import { kit, merge } from './models.js';
+import { kit, merge, buildWindow } from './models.js';
 import { tileMat, wallMat } from './tiles.js';
 import { WALLS } from './blocks.js';
 import { heating, isWarm } from './heating.js';
@@ -103,19 +103,68 @@ const props = {
     for (let i = 0; i < 4; i++) k.slab(1.4, 0.075, 0.24, 0, i * 0.078, (i % 2) * 0.02, mat(i % 2 ? '#e9e6df' : '#dad5ca', { rough: 0.5 }), 0.006);
     for (let i = 0; i < 3; i++) k.box(1.28, 0.009, 0.19, 0.06, 0.313 + i * 0.01, i * 0.03, m);
   },
+  // Bosim nasosi va manometri
+  pump(k) {
+    const m = mat('#c0392b', { rough: 0.45 });
+    k.slab(0.5, 0.2, 0.2, 0, 0, 0, m, 0.02);
+    rod(k, [0.15, 0.2, 0], [0.42, 0.62, 0], 0.012, chrome());
+    rod(k, [-0.15, 0.2, 0], [-0.15, 0.36, 0], 0.012, chrome());
+    rod(k, [-0.15, 0.42, -0.015], [-0.15, 0.42, 0.015], 0.07, chrome(), 28);
+    rod(k, [-0.15, 0.42, 0.015], [-0.15, 0.42, 0.018], 0.062, mat('#f7f7f4'), 28);
+    k.box(0.006, 0.05, 0.003, -0.135, 0.41, 0.021, m).rotation.z = -0.6;
+    rod(k, [-0.25, 0.08, 0], [-0.9, 0.02, 0.2], 0.014, mat('#17181a'));
+  },
+  // Mebel qutilari va kesilgan plitalar
+  cartons(k) {
+    const m = mat('#b58a58', { map: 'suvoq' });
+    const tape = mat('#d8c39a', { rough: 0.4 });
+    for (const [w, h, d, x, y, z, a] of [[1.9, 0.12, 0.5, 0, 0, 0, 0.05], [1.8, 0.1, 0.45, 0.05, 0.12, 0, -0.04], [0.7, 0.45, 0.5, -0.3, 0.22, 0, 0.2]]) {
+      const g = put(k, x, y, z, a);
+      g.slab(w, h, d, 0, 0, 0, m, 0.006);
+      g.box(w + 0.002, 0.002, 0.06, 0, h, 0, tape);
+    }
+    for (let i = 0; i < 4; i++) k.box(0.6, 1.3, 0.018, 1.5, 0.02, -0.1 + i * 0.03, mat(['#e9e6df', '#86684c'][i % 2], { rough: 0.5 })).rotation.x = -0.12;
+  },
+  // Dumaloq tag qatlami
+  roll(k) {
+    rod(k, [-0.5, 0.13, 0], [0.5, 0.13, 0], 0.13, mat('#cfd8d2', { rough: 0.9 }), 28);
+    rod(k, [-0.505, 0.13, 0], [0.505, 0.13, 0], 0.03, mat('#8a6a45'), 16);
+  },
+  // Sathlagich (vaterpas) va o'lchov lentasi
+  level(k) {
+    k.slab(1, 0.06, 0.025, 0, 0, 0, mat('#e0b23a', { rough: 0.4 }), 0.005);
+    k.box(0.06, 0.03, 0.028, 0, 0.018, 0, mat('#a8e05a', { glow: 0.3 }));
+    k.slab(0.08, 0.075, 0.045, 0.3, 0, 0.25, mat('#26282b'), 0.015);
+    k.box(0.6, 0.002, 0.02, 0.62, 0.002, 0.25, mat('#f0c93a'));
+  },
   pipes(k) {
     for (const [i, [c, r]] of [['#e9ecee', 0.013], ['#e9ecee', 0.013], ['#8d9296', 0.055], ['#8d9296', 0.025]].entries()) rod(k, [-0.9, r, i * 0.12], [0.9, r, i * 0.12], r, mat(c, { rough: 0.4 }), 16);
   },
 };
 
 /** Xona o'rtasidagi asboblar: usta hozir shu yerda ishlayotgandek. */
-function tools(k, stage, room, style) {
+function tools(k, stage, room, style, step = null) {
   if (Math.min(room.w, room.d) < 2.1 || room.type === 'stairs' || room.type === 'closet') return;
   const small = room.w * room.d < 8;
   const [x, z] = [room.x + room.w * 0.5, room.y + room.d * 0.5];
-  const color = style.wall;
+  const color = ['shpak', 'jilvir', 'shift'].includes(step) ? '#f3f1ec' : style.wall;
   const at = (name, dx, dz, turn, ...rest) => props[name](put(k, x + dx, 0, z + dz, turn), ...rest);
-  if (stage === STEP.elektrik) {
+  if (step && stage === STEP.elektrik && step === 'chizma') at('level', 0, 0.2, 0.4);
+  else if (step === 'sinov') {
+    if (room.type === 'bathroom') at('pump', 0, 0.1, 0.5);
+  } else if (stage === STEP.mebel) {
+    if (step === 'razmer') at('level', 0, 0, 0.3);
+    else if (!small) at('cartons', 0, 0, 0.3);
+    else at('toolbox', 0, 0, 0.3);
+  } else if (step === 'grunt') {
+    at('bucket', -0.3, 0.2, 0, '#7fa7b8');
+    if (!small) at('roller', 0.3, 0, 2.2, '#c9d8dc');
+  } else if (step === 'gidro') {
+    if (room.type === 'bathroom' || FLOORS[style.floor].wet) at('bucket', 0, 0.2, 0, '#3c6f8c');
+  } else if (step === 'styajka') {
+    if (!small) at('level', 0, 0, 1.2);
+  } else if (step === 'podlojka' && !FLOORS[style.floor].wet) at('roll', room.w * 0.12, 0, Math.PI / 2);
+  else if (stage === STEP.elektrik) {
     if (!small) at('ladder', 0.3, -0.2, 0.5);
     at('spool', -0.5, 0.35, 0.8, '#d97a2c');
     at('spool', -0.85, 0.1, 0.3, '#8f969b');
@@ -154,19 +203,34 @@ export const tileOf = (room, style) => (room.type !== 'bathroom' ? floorMat(styl
 
 // ---------- Simlar va quvurlar ----------
 
-function electric(plan, design, floor) {
+function electric(plan, design, floor, step = null) {
   const k = kit();
   const net = wiring(plan, design)[floor];
   const tone = { kuch: mat('#d97a2c', { rough: 0.6 }), chiroq: mat('#e8e9e6', { rough: 0.6 }) };
-  for (const l of net.lines) l.points.slice(1).forEach((b, i) => rod(k, l.points[i], b, l.kind === 'kuch' ? 0.013 : 0.01, tone[l.kind], 8));
-  const box = mat('#2c6fb0', { rough: 0.5 });
+  const each = (r, m, lines = net.lines) => { for (const l of lines) l.points.slice(1).forEach((b, i) => rod(k, l.points[i], b, r, typeof m === 'function' ? m(l) : m, 6)); };
+  const cut = net.lines.filter((l) => l.kind === 'kuch' || l.points[0][1] < 1).map((l) => (l.kind === 'kuch' ? l : { ...l, points: l.points.slice(0, 2) }));
+  if (step === 'chizma') each(0.007, mat('#2456c4', { rough: 0.9 }));
+  else if (step === 'shtroba') each(0.024, mat('#4a443c', { rough: 1 }), cut);
+  else for (const l of net.lines) l.points.slice(1).forEach((b, i) => rod(k, l.points[i], b, l.kind === 'kuch' ? 0.013 : 0.01, tone[l.kind], 8));
+  if (step === 'chizma') {
+    const mark = mat('#c6352f', { rough: 0.9 });
+    for (const p of [...net.sockets, ...net.switches]) {
+      for (const [a, b] of [[-0.05, -0.05], [-0.05, 0.05]]) {
+        const [dx, dz] = p.side === 'n' || p.side === 's' ? [a, 0] : [0, a];
+        rod(k, [p.x + dx, p.h + b, p.y + dz], [p.x - dx, p.h - b, p.y - dz], 0.006, mark, 6);
+      }
+    }
+    return merge(k.group);
+  }
+  if (step === 'kabel') return merge(k.group);
+  const box = step === 'shtroba' ? mat('#4a443c', { rough: 1 }) : mat('#2c6fb0', { rough: 0.5 });
   const turned = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
   for (const p of [...net.sockets, ...net.switches]) {
     const [nx, nz] = turned[p.side];
     rod(k, [p.x - nx * 0.018, p.h, p.y - nz * 0.018], [p.x + nx * 0.012, p.h, p.y + nz * 0.012], 0.036, box, 20);
     rod(k, [p.x + nx * 0.012, p.h, p.y + nz * 0.012], [p.x + nx * 0.014, p.h, p.y + nz * 0.014], 0.03, mat('#14202c'), 20);
   }
-  if (net.panel) {
+  if (net.panel && step === null) {
     const { x, y, side } = net.panel;
     const [nx, nz] = turned[side];
     const g = put(k, x + nx * 0.03, 1.45, y + nz * 0.03, Math.atan2(nx, nz));
@@ -182,12 +246,14 @@ function electric(plan, design, floor) {
   return merge(k.group);
 }
 
-function plumbing(plan, design, floor) {
+function plumbing(plan, design, floor, step = null) {
   const k = kit();
   const net = piping(plan, design)[floor];
   const tone = { sovuq: mat('#2b6fc2', { rough: 0.4 }), issiq: mat('#c6352f', { rough: 0.4 }), oqova: mat('#8d9296', { rough: 0.45 }) };
   const brass = mat('#c5a052', { rough: 0.3, metal: 1 });
+  const water = step !== 'oqova';
   for (const l of net.lines) {
+    if (!water && l.kind !== 'oqova') continue;
     const r = l.thick || 0.0125;
     l.points.slice(1).forEach((b, i) => rod(k, l.points[i], b, r, tone[l.kind], 14));
     for (const p of l.points) k.ball(r * 1.25, p[0], p[1], p[2], l.kind === 'oqova' ? tone.oqova : brass);
@@ -197,7 +263,7 @@ function plumbing(plan, design, floor) {
     const [sx, sz] = [x < r.x + r.w / 2 ? 1 : -1, y < r.y + r.d / 2 ? 1 : -1];
     rod(k, [x + sx * 0.05, 0, y + sz * 0.05], [x + sx * 0.05, WALL_H, y + sz * 0.05], 0.055, tone.oqova, 24);
     for (const h of [0.35, 1.6]) rod(k, [x + sx * 0.05, h, y + sz * 0.05], [x + sx * 0.05, h + 0.07, y + sz * 0.05], 0.064, tone.oqova, 24);
-    for (const [i, kind] of ['sovuq', 'issiq'].entries()) {
+    if (water) for (const [i, kind] of ['sovuq', 'issiq'].entries()) {
       const px = x + sx * (0.17 + i * 0.08);
       rod(k, [px, 0, y], [px, WALL_H, y], 0.016, tone[kind], 14);
       k.ball(0.03, px, 1.05, y, brass);
@@ -293,29 +359,42 @@ function warmFloor(plan, design, floor) {
 }
 
 /** Bir qavatning shu bosqichdagi ishlari va asboblari. */
-export function siteFloor(plan, design, floor, stage) {
+export function siteFloor(plan, design, floor, stage, step = null) {
   const g = new Group();
-  if (Math.floor(stage) === STEP.elektrik) g.add(electric(plan, design, floor));
-  if (Math.floor(stage) === STEP.santexnik) g.add(plumbing(plan, design, floor), warmFloor(plan, design, floor));
+  if (Math.floor(stage) === STEP.elektrik) g.add(electric(plan, design, floor, step));
+  if (Math.floor(stage) === STEP.santexnik) {
+    g.add(plumbing(plan, design, floor, step));
+    if (step === null || step === 'isitish') g.add(warmFloor(plan, design, floor));
+  }
+  if (stage === STEP.suvoq && step) g.add(warmFloor(plan, design, floor)); // styajka ostida qoladi
   const k = kit();
-  if (stage >= STEP.gisht && stage < STEP.suvoq) {
+  if (stage >= STEP.gisht && stage < STEP.suvoq && !['qator', 'tokcha'].includes(step)) {
     // Rom va eshik ustidagi beton to'sinlar
     for (const o of design.openings.filter((v) => v.floor === floor)) {
       const [w, d] = o.dir === 'h' ? [o.width + 0.4, o.thick + 0.012] : [o.thick + 0.012, o.width + 0.4];
       k.box(w, 0.16, d, o.x, o.sill + o.height + 0.002, o.y, raw.concrete(true));
     }
   }
-  if (stage === STEP.suvoq) {
+  if (step === 'kopik') {
+    // Rom atrofidagi montaj ko'pigi
+    const foam = mat('#e6cf8a', { map: 'suvoq', yard: true });
+    for (const o of design.openings.filter((v) => v.floor === floor && v.kind === 'window')) {
+      const bit = (t, y, a, b) => k.box(o.dir === 'h' ? a : 0.1, b, o.dir === 'h' ? 0.1 : a, o.x + (o.dir === 'h' ? t : 0), o.sill + y, o.y + (o.dir === 'h' ? 0 : t), foam);
+      for (let t = -o.width / 2; t < o.width / 2; t += 0.18) for (const y of [-0.025, o.height - 0.03]) bit(t + 0.09, y, 0.17, 0.05);
+      for (let y = 0; y < o.height; y += 0.18) for (const s of [-1, 1]) bit(s * (o.width / 2), y, 0.05, 0.17);
+    }
+  }
+  if (stage === STEP.suvoq && step !== 'grunt') {
     // Mayoqlar: suvoqchi shular bo'ylab tekislaydi
     const steel = mat('#d2d6d8', { rough: 0.3, metal: 1 });
     for (const r of plan.floors[floor].rooms) {
       if (r.type === 'stairs') continue;
-      for (let x = r.x + r.w * 0.6; x < r.x + r.w - 0.1; x += 1.2) for (const z of [r.y + 0.008, r.y + r.d - 0.008]) {
+      for (let x = r.x + (step === 'mayoq' ? 0.35 : r.w * 0.6); x < r.x + r.w - 0.1; x += 1.2) for (const z of [r.y + 0.008, r.y + r.d - 0.008]) {
         if (!design.openings.some((o) => o.floor === floor && Math.abs(o.x - x) < o.width / 2 + 0.05 && Math.abs(o.y - z) < 0.5)) k.box(0.02, WALL_H - 0.1, 0.012, x, 0.05, z, steel);
       }
     }
   }
-  for (const r of plan.floors[floor].rooms) tools(k, stage, r, design.rooms[r.id]);
+  for (const r of plan.floors[floor].rooms) tools(k, stage, r, design.rooms[r.id], step);
   g.add(merge(k.group));
   return g;
 }
@@ -349,11 +428,15 @@ function scaffold(k, w, d, height) {
 }
 
 /** Uy tashqarisidagi qurilish ko'rinishi. lot - yer o'lchami. */
-export function siteYard(plan, design, stage, lot) {
+export function siteYard(plan, design, stage, lot, step = null) {
   const k = kit();
   const { w, d, x: hx, y: hz } = plan.house;
   const height = 0.3 + STOREY * (plan.floors.length - 1) + WALL_H;
-  if (stage === STEP.gisht || stage === STEP.fasad) scaffold(k, w, d, height);
+  if (stage === STEP.hovli) {
+    gardenWork(k, plan, lot, step);
+    return merge(k.group);
+  }
+  if ((stage === STEP.gisht && !['qator', 'tokcha'].includes(step)) || stage === STEP.fasad) scaffold(k, w, d, step === 'tosin' ? Math.min(height, 3.1) : height);
   // Bo'sh joyi eng keng tomonga material qo'yiladi
   const free = { s: lot.d - hz - d, n: hz, e: lot.w - hx - w, w: hx };
   const side = Object.entries(free).filter(([key]) => key !== 's' || ![STEP.gisht, STEP.fasad].includes(stage) || free.s > 4).sort((a, b) => b[1] - a[1])[0][0];
@@ -369,10 +452,32 @@ export function siteYard(plan, design, stage, lot) {
       at('mixer', 0.72);
       at('sand', 0.9);
     }
+    if (step === 'armatura' || step === 'xandaq') at('sand', 0.3);
+    if (step === 'stropila' || step === 'reyka') {
+      const [x, z] = spot(long * 0.35);
+      const g = put(k, x, 0, z, side === 'n' || side === 's' ? 0 : Math.PI / 2);
+      for (let i = 0; i < 12; i++) g.box(3.6, 0.09, 0.09, 0, Math.floor(i / 4) * 0.1, (i % 4) * 0.12, raw.pine());
+    }
     if (stage === STEP.gisht) for (const q of [0.12, 0.26, 0.4]) at('bricks', q, design.house.wallKind);
   }
-  if (stage === STEP.poydevor) foundation(k, plan);
-  if (stage < STEP.poydevor) stakes(k, plan);
+  if (stage === STEP.akfa && step === 'ornatish') {
+    // Navbat kutayotgan romlar devorga suyab qo'yilgan
+    const waiting = design.openings.filter((o) => o.kind === 'window').filter((_, i) => i % 2).slice(0, 4);
+    let t = 0.8;
+    for (const o of waiting) {
+      if (t + o.width > w - 0.3) break;
+      const g = buildWindow(o, design.house.frame);
+      const holder = new Group();
+      holder.add(g);
+      holder.position.set(t + o.width / 2, 0.05, d + 0.42);
+      holder.rotation.x = -0.16;
+      k.group.add(holder);
+      t += o.width + 0.3;
+    }
+  }
+  if (stage === STEP.poydevor && step === 'xandaq') trench(k, plan);
+  else if (stage === STEP.poydevor && step !== 'belgi') foundation(k, plan, step);
+  if (stage < STEP.poydevor || step === 'belgi') stakes(k, plan);
   return merge(k.group);
 }
 
@@ -395,7 +500,68 @@ function stakes(k, plan) {
   }
 }
 
-function foundation(k, plan) {
+/** Qazilgan xandaq: devorlar tagi ochiq, tuprog'i yonida uyulgan. */
+function trench(k, plan) {
+  const { w, d } = plan.house;
+  const pit = mat('#2b2119', { rough: 1, yard: true });
+  const soil = mat('#6d5641', { map: 'suvoq', yard: true, grain: false });
+  const run = (x0, z0, x1, z1, wide) => {
+    const flat = z0 === z1;
+    const long = Math.max(x1 - x0, z1 - z0);
+    k.box(flat ? long + wide : wide, 0.012, flat ? wide : long + wide, (x0 + x1) / 2, 0, (z0 + z1) / 2, pit);
+  };
+  const o = 0.2;
+  for (const z of [o, d - o]) run(o, z, w - o, z, 0.6);
+  for (const x of [o, w - o]) run(x, o, x, d - o, 0.6);
+  for (const r of plan.floors[0].rooms) {
+    if (r.y + r.d < d - 0.45) run(r.x, r.y + r.d + 0.1, r.x + r.w, r.y + r.d + 0.1, 0.45);
+    if (r.x + r.w < w - 0.45) run(r.x + r.w + 0.1, r.y, r.x + r.w + 0.1, r.y + r.d, 0.45);
+  }
+  // Tashqarida uzun tuproq uyumi
+  const heap = (x, z, i) => k.lathe([[0.62, 0], [0.5, 0.1], [0.28, 0.27], [0, 0.36 + (i % 3) * 0.05]], x, 0, z, soil);
+  let i = 0;
+  for (let x = 0.2; x < w; x += 0.62) heap(x, d + 0.85 + (i % 2) * 0.1, i++);
+  for (let z = 0.2; z < d; z += 0.62) heap(w + 0.85 + (i % 2) * 0.1, z, i++);
+  // Belkurak
+  rod(k, [w * 0.3, 0.3, d + 0.8], [w * 0.3 + 0.35, 1.35, d + 0.6], 0.018, raw.pine());
+  k.slab(0.22, 0.28, 0.012, w * 0.3 - 0.03, 0.12, d + 0.82, mat('#8d9296', { rough: 0.4, metal: 0.8, yard: true }), 0.004);
+}
+
+/** Hovli ishlari: arqon va qoziqlar, keyin ariqchaga yotqizilgan quvur va kabel. */
+function gardenWork(k, plan, lot, step) {
+  const { x: hx, y: hz, w, d } = plan.house;
+  const [x0, z0, x1, z1] = [-hx + 0.7, -hz + 0.7, lot.w - hx - 0.7, lot.d - hz - 0.7];
+  if (step === 'tekislash') {
+    const rope = mat('#d9d2c0', { rough: 0.9, yard: true });
+    const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    pts.forEach(([x, z], i) => {
+      const [a, b] = pts[(i + 1) % 4];
+      k.box(0.05, 0.5, 0.05, x, 0, z, raw.pine());
+      rod(k, [x, 0.38, z], [a, 0.38, b], 0.006, rope, 6);
+    });
+    props.sand(put(k, x1 - 1.4, 0, z1 - 1.4));
+    return;
+  }
+  if (step !== 'quvur') return;
+  const [ditch, pipe, cable] = [mat('#33271d', { rough: 1, yard: true }), mat('#1d3f6e', { rough: 0.5, yard: true }), mat('#c6352f', { rough: 0.5, yard: true })];
+  const line = (a, b, u, v) => {
+    const flat = a[1] === b[1];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    k.box(flat ? long : 0.32, 0.008, flat ? 0.32 : long, (a[0] + b[0]) / 2, 0.006, (a[1] + b[1]) / 2, ditch);
+    for (const [q, m] of [[-0.06, pipe], [0.07, cable]]) rod(k, [a[0] + (flat ? 0 : q), 0.035, a[1] + (flat ? q : 0)], [b[0] + (flat ? 0 : q), 0.035, b[1] + (flat ? q : 0)], m === pipe ? 0.022 : 0.011, m, 8);
+  };
+  line([x0, z0], [x1, z0]);
+  line([x0, z0], [x0, z1]);
+  line([x1, z0], [x1, z1]);
+  if (lot.d - hz - d > 2) line([x0, d + 1.2], [x1, d + 1.2]);
+  // Sug'orish boshchalari
+  for (let z = z0 + 1; z < z1; z += 2.6) for (const x of [x0, x1]) {
+    rod(k, [x, 0.03, z], [x, 0.2, z], 0.018, mat('#17181a', { yard: true }), 12);
+    rod(k, [x, 0.2, z], [x, 0.23, z], 0.03, mat('#3f7a3a', { yard: true }), 14);
+  }
+}
+
+function foundation(k, plan, step = null) {
   const { w, d } = plan.house;
   const bar = mat('#7a4a35', { rough: 0.7, metal: 0.4, yard: true });
   const soil = new PlaneGeometry(w + 1, d + 1);
@@ -415,6 +581,11 @@ function foundation(k, plan) {
     line(o, o, o, d - o);
     line(w - o, o, w - o, d - o);
   }
+  if (step === 'qotish') {
+    // Qolip olingan, ustiga plyonka yopilib suv sepiladi
+    props.bucket(put(k, w * 0.4, 0, d + 0.7), '#6fa3c4');
+    return;
+  }
   // Qolip taxtalari
   const board = raw.pine();
   for (const [x, z, a, b] of [[w / 2, d + 0.03, w + 0.1, 0.03], [w + 0.03, d / 2, 0.03, d + 0.1], [-0.03, d / 2, 0.03, d + 0.1]]) {
@@ -427,16 +598,33 @@ function foundation(k, plan) {
   }
 }
 
-/** Tomning ochiq turgan yog'ochi: old nishabning o'ng yarmi. at(l, s, y) - tom o'qlari. */
-export function rafters(k, { L, S, h, y0, hip, at }) {
+/**
+ * Tomning ochiq turgan yog'ochi. at(l, s, y) - tom o'qlari.
+ * near - ko'cha tomondagi nishab ham, whole - butun uzunligi (aks holda old nishabning o'ng yarmi).
+ */
+export function rafters(k, { L, S, h, y0, hip, at, whole = false, battens = true }) {
   const m = raw.pine();
-  for (let l = L / 2 + 0.1; l < L - 0.1; l += 0.75) {
-    const run = hip ? Math.min(S / 2, L - l) : S / 2;
-    if (run < 0.3) continue;
-    rod(k, at(l, S - 0.05, y0 + 0.03), at(l, S - run, y0 + (h * run) / (S / 2) - 0.08), 0.055, m, 4);
+  for (const near of whole ? [0, 1] : [1]) {
+    const to = (l, s, y) => at(l, near ? s : S - s, y);
+    for (let l = whole ? 0.1 : L / 2 + 0.1; l < L - 0.05; l += 0.75) {
+      const run = hip ? Math.min(S / 2, L - l, l) : S / 2;
+      if (run < 0.3) continue;
+      rod(k, to(l, S - 0.05, y0 + 0.03), to(l, S - run, y0 + (h * run) / (S / 2) - 0.08), 0.055, m, 4);
+    }
+    if (battens) for (let q = 0.03; q < 0.97; q += 0.09) {
+      const end = hip ? L - (S / 2) * q : L;
+      rod(k, to(whole ? L - end : L / 2, S - (S / 2) * q, y0 + h * q + 0.015), to(end, S - (S / 2) * q, y0 + h * q + 0.015), 0.024, m, 4);
+    }
   }
-  for (let q = 0.03; q < 0.97; q += 0.09) {
-    const end = hip ? L - (S / 2) * q : L;
-    rod(k, at(L / 2, S - (S / 2) * q, y0 + h * q + 0.015), at(end, S - (S / 2) * q, y0 + h * q + 0.015), 0.024, m, 4);
+  if (!whole) return;
+  // Tepa to'sin va qiya burchaklar
+  const inset = hip ? S / 2 : 0.05;
+  rod(k, at(inset, S / 2, y0 + h - 0.06), at(L - inset, S / 2, y0 + h - 0.06), 0.07, m, 4);
+  if (hip) {
+    for (const [l, s] of [[0.05, 0.05], [0.05, S - 0.05], [L - 0.05, 0.05], [L - 0.05, S - 0.05]]) rod(k, at(l, s, y0 + 0.02), at(l < L / 2 ? inset : L - inset, S / 2, y0 + h - 0.06), 0.07, m, 4);
+    for (let s = 0.75; s < S - 0.3; s += 0.75) {
+      const run = Math.min(s, S - s);
+      for (const e of [0, 1]) rod(k, at(e ? L - 0.05 : 0.05, s, y0 + 0.03), at(e ? L - run : run, s, y0 + (h * run) / (S / 2) - 0.08), 0.055, m, 4);
+    }
   }
 }

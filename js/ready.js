@@ -1,5 +1,5 @@
 // "Nima yetishmaydi?": uyda bo'lishi kerak narsalar ro'yxati, bor-yo'qligi va bir bosishda qo'shish.
-import { ITEMS } from './catalog.js';
+import { ITEMS, RADIATORS } from './catalog.js';
 import { roomAt } from './geometry.js';
 import { USES } from './layout.js';
 
@@ -46,7 +46,7 @@ export function audit(plan, input, design) {
       ...each(wet, 'Rakovina', "Har hammomda bittadan.", SINKS),
       row('Dush yoki vanna', "Uyda kamida bittasi kerak.", any(inside, WASH), { add: { types: WASH, room: (wet.find((r) => r.room.area > 3.4) ?? wet[0]).room.id } }),
       row('Issiq suv', "Qozon yoki boyler.", gas || inside.includes('boyler'), { add: { types: boiler.length ? ['polKotyol', 'kotyol', 'boyler'] : ['boyler', 'kotyol'], room: boiler.length ? spot.room.id : wet[0].room.id } }),
-      row('Isitish', "Tyopliy pol yoki radiator.", design.house.heat === 'suvli' || design.house.heat === 'elektr' || inside.includes('radiator'), { heat: true }),
+      row('Isitish', "Tyopliy pol yoki radiator.", design.house.heat === 'suvli' || design.house.heat === 'elektr' || RADIATORS.some((t) => inside.includes(t)), { heat: true }),
       ...(gas ? [row('Gaz datchigi', "Gaz sizsa ovoz chiqaradi.", inside.includes('gazDatchik'), { add: { types: ['gazDatchik'], room: spot.room.id } })] : []),
       row('Suv filtri', "Qum va zang kran hamda mashinalarni buzmasin.", inside.includes('suvFilter'), { add: { types: ['suvFilter'], room: spot.room.id } }),
       ...each(wet, "Havo so'rgich", "Namlik va mog'orga qarshi.", ['sorgich']),

@@ -89,6 +89,11 @@ export const ITEMS = {
   boyler: { name: 'Boyler (suv isitgich)', group: 'bath', place: 'wall', w: 0.46, d: 0.47, h: 0.85, z: 1.6, color: '#f1f2f2' },
   kotyol: { name: 'Gaz kotyol', group: 'bath', place: 'wall', w: 0.42, d: 0.3, h: 0.72, z: 1.35, color: '#f1f2f2' },
   radiator: { name: 'Isitish radiatori', group: 'bath', place: 'wall', w: 0.9, d: 0.1, h: 0.56, z: 0.12, color: '#f1f2f2' },
+  chugunBatareya: { name: "Cho'yan batareya", group: 'bath', place: 'wall', w: 0.72, d: 0.14, h: 0.58, z: 0.12, color: '#e9e6de' },
+  panelBatareya: { name: 'Temir panel batareya', group: 'bath', place: 'wall', w: 1, d: 0.1, h: 0.5, z: 0.14, color: '#f1f2f2' },
+  tikBatareya: { name: 'Tik (baland) batareya', group: 'bath', trend: true, place: 'wall', w: 0.46, d: 0.08, h: 1.8, z: 0.2, color: '#26282b' },
+  quvurBatareya: { name: 'Quvurli dizayn batareya', group: 'bath', trend: true, place: 'wall', w: 1, d: 0.12, h: 0.56, z: 0.12, color: '#2b2d30' },
+  elektrBatareya: { name: 'Elektr konvektor', group: 'bath', place: 'wall', w: 0.8, d: 0.09, h: 0.42, z: 0.12, color: '#f4f4f2' },
   gigienikDush: { name: 'Gigiyenik dush', group: 'bath', place: 'wall', w: 0.14, d: 0.08, h: 0.32, z: 0.6, color: '#c9ccce', tap: true },
   hammomTokcha: { name: 'Hammom tokchasi', group: 'bath', place: 'wall', w: 0.5, d: 0.15, h: 0.42, z: 1.2, color: '#5e3f28' },
   sorgich: { name: "Havo so'rgich", group: 'bath', place: 'wall', w: 0.2, d: 0.05, h: 0.2, z: 2.35, color: '#f1f2f2' },
@@ -145,8 +150,20 @@ export const ITEMS = {
   rom2: { name: 'Ikki tavaqali rom', group: 'opening', place: 'window', w: 1.4, h: 1.4, z: 0.9 },
   rom3: { name: 'Uch tavaqali rom', group: 'opening', place: 'window', w: 2, h: 1.4, z: 0.9 },
   vitraj: { name: 'Poldan shiftgacha rom', group: 'opening', place: 'window', w: 2.4, h: 2.3, z: 0.1 },
+  shprosRom: { name: 'Katakli rom (shpros)', group: 'opening', place: 'window', w: 1.6, h: 1.6, z: 0.8 },
+  tepaRom: { name: 'Tepadagi uzun rom', group: 'opening', place: 'window', w: 1.8, h: 0.5, z: 2 },
+  surmaRom: { name: 'Surma rom', group: 'opening', trend: true, place: 'window', w: 2.4, h: 2.2, z: 0.1 },
+  panorama: { name: 'Panorama oyna', group: 'opening', trend: true, place: 'window', w: 3, h: 2.5, z: 0.1 },
   eshik: { name: 'Xona eshigi', group: 'opening', place: 'door', w: 0.9, h: 2.1, z: 0 },
   ikkiEshik: { name: 'Ikki tavaqali eshik', group: 'opening', place: 'door', w: 1.4, h: 2.1, z: 0 },
+  tekisEshik: { name: 'Tekis zamonaviy eshik', group: 'opening', trend: true, place: 'door', w: 0.9, h: 2.1, z: 0 },
+  klassikEshik: { name: 'Klassik naqshli eshik', group: 'opening', place: 'door', w: 0.9, h: 2.1, z: 0 },
+  shishaEshik: { name: 'Shishali eshik', group: 'opening', place: 'door', w: 0.9, h: 2.1, z: 0 },
+  loftEshik: { name: 'Loft eshik, qora temir va shisha', group: 'opening', trend: true, place: 'door', w: 0.9, h: 2.1, z: 0 },
+  surmaEshik: { name: 'Surma eshik', group: 'opening', trend: true, place: 'door', w: 0.9, h: 2.1, z: 0 },
+  temirEshik: { name: 'Temir kirish eshigi', group: 'opening', place: 'door', w: 1, h: 2.1, z: 0 },
+  balkonEshik: { name: 'Akfa shisha eshik', group: 'opening', place: 'door', w: 0.9, h: 2.2, z: 0 },
+  arka: { name: "Eshiksiz o'tish joyi", group: 'opening', place: 'door', w: 1.2, h: 2.2, z: 0 },
 
   daraxt: { name: 'Mevali daraxt', group: 'yard', place: 'yard', w: 2.4, d: 2.4, h: 4.3, color: '#5d8f3f', fixed: true },
   keksaDaraxt: { name: 'Eman daraxti', group: 'yard', place: 'yard', w: 2.6, d: 2.6, h: 4.6, color: '#4f7a35', fixed: true },
@@ -205,15 +222,16 @@ const KINDS = [
   ['polKotyol', 'bak', 'nasosStansiya'],
   ['kollektor', 'kengaytmaBak', 'suvFilter', 'gazDatchik'],
   ['yugurish', 'trenajyor', 'shved'],
-  ['sochiqQuritgich', 'radiator', 'hammomTokcha', 'gigienikDush', 'sorgich'],
+  ['radiator', 'chugunBatareya', 'panelBatareya', 'tikBatareya', 'quvurBatareya', 'elektrBatareya'],
+  ['sochiqQuritgich', 'hammomTokcha', 'gigienikDush', 'sorgich'],
   ['gilam', 'oqGilam', 'kichikGilam', 'joynamoz'],
   ['lyustra', 'halqaLyustra', 'klassikLyustra', 'liniyaChiroq', 'osmaChiroq', 'ventilyator'],
   ['torsher', 'yoyTorsher'],
   ['gul', 'bargliGul'],
   ['oyna', 'ledOyna', 'yumaloqOyna'],
   ['rasm', 'abstraktRasm', 'soat', 'javon', 'devorTv', 'reykaPanel'],
-  ['fortochka', 'rom1', 'rom2', 'rom3', 'vitraj'],
-  ['eshik', 'ikkiEshik'],
+  ['fortochka', 'rom1', 'rom2', 'rom3', 'shprosRom', 'tepaRom', 'surmaRom', 'vitraj', 'panorama'],
+  ['eshik', 'tekisEshik', 'klassikEshik', 'shishaEshik', 'loftEshik', 'surmaEshik', 'ikkiEshik', 'temirEshik', 'balkonEshik', 'arka'],
   ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor', 'yashilDevor', 'toshBog', 'gulVaza'],
   ['sori', 'pergola', 'rotang', 'bogStoli', 'belanchak', 'skameyka', 'ishkom', 'shezlong'],
   ['garaj', 'ikkiGaraj', 'navis', 'mashina'],
@@ -229,6 +247,19 @@ export const alternatives = (type) => {
   const found = KINDS.filter((k) => k.includes(type)).flat();
   const same = Object.keys(ITEMS).filter((t) => ITEMS[t].place === ITEMS[type].place && ITEMS[t].group === ITEMS[type].group);
   return [...new Set(found.length ? found : same)].filter((t) => t !== type);
+};
+
+/** Isitish batareyalari. */
+export const RADIATORS = ['radiator', 'chugunBatareya', 'panelBatareya', 'tikBatareya', 'quvurBatareya', 'elektrBatareya'];
+/** Rom va eshikning mumkin bo'lgan o'lchamlari, metr. top - shift ostida to'singa joy qoladi. */
+export const SIZES = {
+  window: { width: [0.4, 5], height: [0.4, 2.6], sill: [0.05, 2.2], top: 2.7 },
+  door: { width: [0.6, 3], height: [1.9, 2.6], sill: [0, 0], top: 2.7 },
+};
+/** Tayyor o'lchamlar: eni, bo'yi. */
+export const SIZE_LIST = {
+  window: [[0.6, 0.6], [0.8, 1.4], [1.4, 1.4], [2, 1.4], [2, 2], [3, 1.4], [3, 2], [4, 2], [3, 2.6], [4, 2.6]],
+  door: [[0.7, 2], [0.8, 2], [0.9, 2.1], [1, 2.1], [1.2, 2.1], [1.4, 2.1], [1.6, 2.4], [2, 2.4]],
 };
 
 /** Santexnik o'rnatadigan jihozmi. */

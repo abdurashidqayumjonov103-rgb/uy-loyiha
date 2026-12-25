@@ -191,7 +191,7 @@ test("rom va eshik almashganda joyi va xonalari o'zgarmaydi", () => {
     for (const other of alternatives(o.type)) if (replaceItem(plan, base, design, o.id, other)) assert.equal(o.type, other);
     assert.deepEqual([o.a, o.b, o.dir, o.base], [a, b, dir, fixed]);
   }
-  assert.ok(design.openings.some((o) => o.type === 'vitraj'));
+  assert.ok(design.openings.some((o) => ['vitraj', 'panorama'].includes(o.type)));
   assert.ok(checkDesign(plan, base, structuredClone(design)));
 });
 

@@ -676,7 +676,7 @@ function remember(key, build) {
 
 export const buildModel = (type, color) => remember(`${type}|${color}`, () => makeModel(type, color));
 export const buildWindow = (o, color) => remember(`rom|${o.type}|${o.width}|${o.height}|${o.thick}|${color}`, () => makeWindow(o, color));
-export const buildDoor = (o, color, open, cutAt = null) => remember(`eshik|${o.width}|${o.height}|${o.thick}|${o.a === 'outside'}|${color}|${open}|${cutAt}`, () => makeDoor(o, color, open, cutAt));
+export const buildDoor = (o, color, open, cutAt = null) => remember(`eshik|${o.type}|${o.width}|${o.height}|${o.thick}|${o.a === 'outside'}|${color}|${open}|${cutAt}`, () => makeDoor(o, color, open, cutAt));
 
 function makeModel(type, color) {
   const k = kit();
@@ -713,7 +713,25 @@ function makeWindow({ width: w, height: h, thick, type }, color) {
   bar(w, f, depth, 0, 0);
   bar(w, f, depth, 0, h - f);
   for (const s of [-1, 1]) bar(f, h, depth, s * (w / 2 - f / 2), 0);
-  const panes = type === 'vitraj' ? 3 : w < 1 ? 1 : w < 1.75 ? 2 : 3;
+  if (type === 'panorama' || type === 'surmaRom') {
+    // Katta oynalar: panorama ochilmaydi, surma romning tavaqalari ikki yo'lakda yuradi
+    const slide = type === 'surmaRom';
+    const n = Math.max(slide ? 2 : 1, Math.round(w / (slide ? 1.15 : 1.5)));
+    const one = (w - 2 * f) / n;
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + f + one * (i + 0.5);
+      const z = slide ? (i % 2 ? 0.02 : -0.02) : 0;
+      const s = slide ? 0.05 : 0.018;
+      const [lw, lh] = [one + (slide ? 0.03 : 0), h - 2 * f];
+      for (const y of [f, h - f - s]) bar(lw, s, 0.034, x, y, z);
+      for (const q of [-1, 1]) bar(s, lh, 0.034, x + q * (lw / 2 - s / 2), f, z);
+      k.box(lw - 2 * s, lh - 2 * s, 0.014, x, f + s, z, glass());
+      if (slide && h > 1) k.slab(0.018, 0.32, 0.03, x + (i % 2 ? -1 : 1) * (lw / 2 - 0.026), h * 0.42, z + 0.03, chrome(true), 0.006);
+    }
+    if (slide) bar(w, 0.018, 0.13, 0, 0);
+    return merge(k.group);
+  }
+  const panes = type === 'vitraj' ? Math.max(2, Math.round(w / 0.8)) : type === 'tepaRom' ? Math.max(1, Math.round(w / 0.9)) : w < 1 ? 1 : w < 1.75 ? 2 : Math.max(3, Math.round(w / 0.8));
   const pw = (w - 2 * f) / panes;
   const levels = type === 'vitraj' ? [[f, h * 0.28], [h * 0.28 + 0.03, h - f]] : [[f, h - f]];
   for (let i = 0; i < panes; i++) {
@@ -728,6 +746,12 @@ function makeWindow({ width: w, height: h, thick, type }, color) {
       for (const q of [-1, 1]) bar(s, sh, 0.06, x + q * (sw / 2 - s / 2), y0 + 0.002, 0.012);
       for (const q of [-1, 1]) k.box(0.006, sh - 2 * s, 0.03, x + q * (sw / 2 - s - 0.002), y0 + s, 0.01, seal);
       k.box(sw - 2 * s, sh - 2 * s, 0.012, x, y0 + s, 0.01, glass());
+      if (type === 'shprosRom') {
+        const [gw, gh] = [sw - 2 * s, sh - 2 * s];
+        const [nx, ny] = [Math.max(2, Math.round(gw / 0.3)), Math.max(2, Math.round(gh / 0.36))];
+        for (let q = 1; q < nx; q++) k.box(0.02, gh, 0.026, x - gw / 2 + (gw * q) / nx, y0 + s, 0.01, m);
+        for (let q = 1; q < ny; q++) k.box(gw, 0.02, 0.026, x, y0 + s - 0.01 + (gh * q) / ny, 0.01, m);
+      }
     }
   }
   if (type !== 'vitraj') {
@@ -737,12 +761,87 @@ function makeWindow({ width: w, height: h, thick, type }, color) {
   return merge(k.group);
 }
 
+const LEAVES = ['tekisEshik', 'klassikEshik', 'shishaEshik', 'loftEshik', 'surmaEshik', 'temirEshik', 'balkonEshik'];
+/** Turli eshiklarning tavaqasi. x - tavaqa o'rtasi, s - oshiq qaysi tomonda. */
+function leafOf(type, k, { x, lw, lh, s, m, dark, out, cut }) {
+  if (!LEAVES.includes(type)) return;
+  const handle = (metal, long = 0) => {
+    if (lh < 1.1) return;
+    for (const z of [-1, 1]) {
+      if (long) {
+        k.slab(0.02, long, 0.02, x + s * (lw / 2 - 0.07), 1.05 - long / 2, z * 0.06, metal, 0.008);
+        for (const y of [-1, 1]) k.slab(0.014, 0.014, 0.05, x + s * (lw / 2 - 0.07), 1.05 + y * long * 0.4, z * 0.04, metal, 0.005);
+      } else {
+        k.slab(0.045, 0.045, 0.008, x + s * (lw / 2 - 0.06), 1, z * 0.024, metal);
+        k.slab(0.12, 0.016, 0.016, x + s * (lw / 2 - 0.1), 1.015, z * 0.056, metal, 0.007);
+        k.slab(0.016, 0.016, 0.04, x + s * (lw / 2 - 0.055), 1.015, z * 0.038, metal, 0.007);
+      }
+    }
+  };
+  const black = mat('#1b1c1e', { rough: 0.4, metal: 0.6, yard: out });
+  /** Tavaqa ramkasi: rail - eni. */
+  const frame = (rail, deep, low = rail) => {
+    for (const q of [-1, 1]) k.slab(rail, lh, deep, x + q * (lw / 2 - rail / 2 - 0.003), 0.005, 0, m, 0.004);
+    k.slab(lw - 2 * rail, low, deep, x, 0.005, 0, m, 0.004);
+    if (!cut) k.slab(lw - 2 * rail, rail, deep, x, lh - rail, 0, m, 0.004);
+  };
+  if (type === 'tekisEshik') {
+    k.slab(lw - 0.006, lh, 0.042, x, 0.005, 0, m, 0.003);
+    for (const z of [-1, 1]) k.box(0.006, lh, 0.002, x - s * (lw / 2 - 0.12), 0.005, z * 0.0215, black);
+    handle(black);
+  } else if (type === 'klassikEshik') {
+    k.slab(lw - 0.006, lh, 0.04, x, 0.005, 0, m, 0.003);
+    // Bo'rtma ramkalar: pastda kichik, tepada baland
+    const panel = (y0, y1) => {
+      if (y1 - y0 < 0.15) return;
+      const [pw, ph] = [lw - 0.24, y1 - y0];
+      for (const z of [-1, 1]) {
+        for (const q of [-1, 1]) k.slab(0.028, ph, 0.02, x + q * (pw / 2 - 0.014), y0, z * 0.024, dark, 0.008);
+        for (const y of [y0, y1 - 0.028]) k.slab(pw, 0.028, 0.02, x, y, z * 0.024, dark, 0.008);
+        k.slab(pw - 0.12, ph - 0.12, 0.014, x, y0 + 0.06, z * 0.022, m, 0.006);
+      }
+    };
+    panel(0.14, Math.min(lh - 0.05, 0.78));
+    panel(0.92, lh - 0.13);
+    handle(mat('#b08d45', { rough: 0.3, metal: 1, yard: out }));
+  } else if (type === 'shishaEshik') {
+    frame(0.11, 0.04, 0.24);
+    k.box(lw - 0.22, lh - (cut ? 0.24 : 0.35), 0.01, x, 0.24, 0, glass());
+    for (let y = 0.72; y < lh - 0.2; y += 0.48) k.slab(lw - 0.22, 0.022, 0.03, x, y, 0, m, 0.004);
+    handle(chrome(out));
+  } else if (type === 'loftEshik') {
+    frame(0.035, 0.035);
+    k.box(lw - 0.07, lh - 0.05, 0.008, x, 0.03, 0, glass());
+    k.box(0.018, lh - 0.05, 0.026, x, 0.03, 0, m);
+    for (let i = 1; i < 5; i++) if (0.42 * i < lh - 0.1) k.box(lw - 0.07, 0.018, 0.026, x, 0.42 * i, 0, m);
+    handle(black, 0.4);
+  } else if (type === 'surmaEshik') {
+    // Tik taxtalar, ustidan Z shaklidagi reyka
+    const n = Math.max(4, Math.round(lw / 0.14));
+    for (let i = 0; i < n; i++) k.slab(lw / n - 0.004, lh, 0.03, x - lw / 2 + (lw * (i + 0.5)) / n, 0.02, 0, i % 2 ? m : dark, 0.003);
+    for (const y of [0.1, 0.98, lh - 0.18]) if (y + 0.12 < lh) k.slab(lw, 0.12, 0.018, x, y, 0.022, dark, 0.003);
+    handle(black, 0.3);
+  } else if (type === 'temirEshik') {
+    k.slab(lw - 0.006, lh, 0.06, x, 0.005, 0, m, 0.005);
+    for (const z of [-1, 1]) for (let i = 0; i < 6; i++) if (0.3 + i * 0.3 < lh - 0.1) k.slab(lw - 0.2, 0.012, 0.008, x, 0.3 + i * 0.3, z * 0.032, black, 0.003);
+    if (lh > 1.6) k.ball(0.012, x, 1.55, 0.034, chrome(out));
+    if (lh > 1.3) for (const z of [-1, 1]) k.slab(0.05, 0.05, 0.01, x + s * (lw / 2 - 0.06), 1.22, z * 0.033, chrome(out), 0.004);
+    handle(chrome(out));
+  } else {
+    frame(0.075, 0.06);
+    k.box(lw - 0.15, lh - 0.12, 0.014, x, 0.07, 0, glass());
+    if (lh > 0.9) k.slab(lw - 0.15, 0.06, 0.05, x, 0.78, 0, m, 0.004);
+    handle(chrome(out));
+  }
+}
+
 /** Eshik: kesaki va tavaqa. `open` ochilish burchagi, +z tomonga ochiladi. */
-function makeDoor({ width: w, height: h, thick, a }, color, open, cutAt = null) {
+function makeDoor({ width: w, height: h, thick, a, type = 'eshik' }, color, open, cutAt = null) {
   const k = kit();
   const out = a === 'outside';
-  const m = wood(color, { yard: out });
-  const dark = wood(shade(color, 0.86), { yard: out });
+  const steel = { loftEshik: ['#1b1c1e', 0.45, 0.5], temirEshik: ['#3a3029', 0.5, 0.35], balkonEshik: ['#efefec', 0.32, 0] }[type];
+  const m = steel ? mat(steel[0], { rough: steel[1], metal: steel[2], yard: out }) : type === 'tekisEshik' ? mat(shade(color, 1), { rough: 0.42, yard: out }) : wood(color, { yard: out });
+  const dark = steel ? m : wood(shade(color, 0.86), { yard: out });
   const f = 0.045;
   const top = cutAt ?? h;
   for (const s of [-1, 1]) {
@@ -753,17 +852,30 @@ function makeDoor({ width: w, height: h, thick, a }, color, open, cutAt = null) 
     k.slab(w, f, thick + 0.02, 0, h - f, 0, m);
     for (const z of [-1, 1]) k.slab(w + 0.12, 0.07, 0.014, 0, h - 0.02, z * (thick / 2 + 0.013), m);
   }
+  if (type === 'arka') return merge(k.group); // faqat atrofi bezatilgan
   const count = w > 1.25 ? 2 : 1;
   const lw = (w - 2 * f) / count;
   const lh = cutAt ? cutAt - 0.005 : h - f - 0.01;
   for (let i = 0; i < count; i++) {
     const s = i === 0 ? 1 : -1;
     const hinge = new Group();
+    const slide = type === 'surmaEshik' && !out;
     hinge.position.set(-s * (w / 2 - f), 0, thick / 2 - 0.02);
-    hinge.rotation.y = -s * open;
+    if (slide) hinge.position.set(-s * (w / 2 - f) - s * lw * (open ? 0.8 : 0), 0, thick / 2 + 0.05);
+    else hinge.rotation.y = -s * open;
     const leaf = kit(hinge);
     const x = (s * lw) / 2;
     const rail = 0.12;
+    leafOf(type, leaf, { x, lw, lh, s, m, dark, out, cut: Boolean(cutAt) });
+    if (slide && !cutAt && i === 0) {
+      const steelRail = mat('#1b1c1e', { rough: 0.45, metal: 0.6 });
+      k.slab(w * 1.95, 0.045, 0.012, -s * w * 0.45, h + 0.09, thick / 2 + 0.035, steelRail);
+      for (const q of [0.2, 0.8]) leaf.slab(0.035, 0.24, 0.012, x - lw / 2 + lw * q, h - 0.12, 0.028, steelRail);
+    }
+    if (LEAVES.includes(type)) {
+      k.group.add(hinge);
+      continue;
+    }
     // Ramka va ichiga botgan ikkita panel
     for (const q of [-1, 1]) leaf.slab(rail, lh, 0.04, x + q * (lw / 2 - rail / 2 - 0.003), 0.005, 0, m);
     leaf.box(lw - 2 * rail, lh - 0.04, 0.018, x, 0.02, 0, dark);

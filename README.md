@@ -11,6 +11,10 @@ Mebel, ko'zgu, rom, eshik va hovli jihozlarini qo'shsa, sursa, bursa bo'ladi. De
 
 Yangi loyiha bo'sh yerdan boshlanadi. Odam uyni 14 bosqichda o'zi quradi: poydevor, devor, tom, romlar, sim, santexnika, suvoq, kafel, bo'yoq, pol, eshik, fasad, mebel, hovli. Har bosqichda tanlovlar, taxminiy material hisobi va ishni qabul qilishda nimaga qarash kerakligi bor. Xohlasa, qolganini sayt tayyor qilib beradi. "Noldan qurish" tugmasi yerni qaytadan bo'shatadi.
 
+Har ustaning ishi 3-6 qadamga bo'lingan va 3D da ketma-ket ko'rsatiladi: qadamni bosib ko'rish yoki o'zi yurishini kutish mumkin.
+
+Rom va eshiklarning turi va o'lchami tanlanadi: rom 0,4-5 m keng, 2,6 m gacha baland (shift 2,8 m). Batareyaning 6 turi bor, isitish "Radiator" bo'lsa rom tagiga o'zi osiladi, xona maydoniga qarab seksiya soni hisoblanadi.
+
 Qo'shimcha xonalar formada belgilanadi: qozonxona, kirxona, kabinet, bolalar, mehmon, kiyinish, sport, namoz va kino xonasi. Hovliga garaj, basseyn va 5 xil tayyor landshaft qo'yiladi, yo'lak va maysa turi tanlanadi. "Nima yetishmaydi?" oynasi uyda nima kamligini ko'rsatadi.
 
 Kafelning 16 turi bor, rangi, choki va yuzasi alohida tanlanadi. Santexnika mollarining har biriga joyi, ulanishi, yaxshi va yomon tomoni yozilgan.

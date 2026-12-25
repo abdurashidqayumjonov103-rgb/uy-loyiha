@@ -135,6 +135,55 @@ export function bathModels({ cabinet, prism, rounded, oval, faucet }) {
       for (const y of [0.04, t.h - 0.04]) bar(k, t.w - 0.02, 0, y, 0, m, 0.02);
       for (const [y, h] of [[0.04, 0.12], [t.h - 0.04, 0.12]]) bar(k, h, t.w / 2 + 0.02, y, 0, chrome(), 0.012);
     },
+    chugunBatareya(k, c, t) {
+      // Eski uylardagi cho'yan seksiya: har biri ikki ustunli, yumaloq
+      const m = mat(c, { rough: 0.4 });
+      const n = Math.round(t.w / 0.08);
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * 0.08;
+        for (const z of [-0.034, 0.034]) {
+          k.soft(0.062, t.h - 0.02, 0.05, x, 0.01, z, m, 0.022);
+        }
+        for (const y of [0.03, t.h * 0.5 - 0.02, t.h - 0.075]) k.soft(0.05, 0.045, 0.1, x, y, 0, m, 0.018);
+      }
+      for (const y of [0.055, t.h - 0.055]) {
+        bar(k, t.w, 0, y, 0, m, 0.026);
+        bar(k, 0.1, t.w / 2 + 0.03, y, 0, mat('#a9a69e', { rough: 0.5, metal: 0.4 }), 0.014);
+      }
+    },
+    panelBatareya(k, c, t) {
+      const m = plastic(c);
+      for (const z of [-0.028, 0.03]) k.slab(t.w, t.h - 0.02, 0.014, 0, 0, z, m, 0.005);
+      const n = Math.round(t.w / 0.05);
+      for (let i = 0; i < n; i++) k.slab(0.026, t.h - 0.08, 0.008, (i - (n - 1) / 2) * 0.05, 0.03, 0.039, m, 0.004);
+      k.slab(t.w + 0.006, 0.014, 0.084, 0, t.h - 0.02, 0, m, 0.004);
+      for (let i = 0; i < n; i++) k.box(0.03, 0.003, 0.05, (i - (n - 1) / 2) * 0.05, t.h - 0.006, 0, mat('#6f7376', { rough: 0.6 }));
+      for (const s of [-1, 1]) k.slab(0.01, t.h - 0.02, 0.078, s * (t.w / 2 - 0.004), 0, 0, m, 0.003);
+      bar(k, 0.07, t.w / 2 - 0.06, -0.03, 0, chrome(), 0.01, 'y');
+      bar(k, 0.07, t.w / 2 - 0.12, -0.03, 0, chrome(), 0.01, 'y');
+      bar(k, 0.06, t.w / 2 + 0.03, t.h - 0.07, 0.01, plastic('#f4f4f2'), 0.022);
+    },
+    tikBatareya(k, c, t) {
+      const m = mat(c, { rough: 0.45, metal: 0.2 });
+      const n = Math.round(t.w / 0.065);
+      for (let i = 0; i < n; i++) k.slab(0.045, t.h, 0.028, (i - (n - 1) / 2) * 0.065, 0, 0.018, m, 0.006);
+      for (const y of [0.14, t.h - 0.18]) k.slab(t.w - 0.03, 0.04, 0.03, 0, y, -0.012, m, 0.004);
+      for (const s of [-1, 1]) bar(k, 0.12, s * 0.04, -0.05, 0.01, chrome(), 0.011, 'y');
+    },
+    quvurBatareya(k, c, t) {
+      const m = mat(c, { rough: 0.42, metal: 0.25 });
+      const n = Math.round(t.w / 0.05);
+      for (let i = 0; i < n; i++) for (const z of [-0.03, 0.03]) bar(k, t.h - 0.05, (i - (n - 1) / 2) * 0.05, t.h / 2, z, m, 0.0125, 'y');
+      for (const y of [0.025, t.h - 0.025]) k.soft(t.w, 0.045, 0.09, 0, y - 0.022, 0, m, 0.02);
+      for (const y of [0.03, t.h - 0.03]) bar(k, 0.08, t.w / 2 + 0.03, y, 0, chrome(), 0.011);
+    },
+    elektrBatareya(k, c, t) {
+      k.slab(t.w, t.h, t.d - 0.03, 0, 0, 0, plastic(c), 0.012);
+      for (let i = 0; i < 5; i++) k.box(t.w - 0.12, 0.006, 0.004, 0, t.h - 0.05 - i * 0.014, t.d / 2 - 0.014, mat('#5b5f62', { rough: 0.6 }));
+      k.slab(0.1, 0.045, 0.006, t.w / 2 - 0.09, 0.05, t.d / 2 - 0.013, mat('#17191b', { rough: 0.2 }), 0.004);
+      k.box(0.045, 0.018, 0.002, t.w / 2 - 0.09, 0.064, t.d / 2 - 0.008, mat('#ff8a4a', { glow: 1.2 }));
+      for (const s of [-1, 1]) k.box(0.03, 0.08, 0.02, s * (t.w / 2 - 0.12), t.h / 2, -t.d / 2 + 0.01, mat('#8d9296'));
+    },
     gigienikDush(k) {
       const m = tap();
       bar(k, 0.02, 0, 0.2, -0.03, m, 0.03, 'z');

@@ -127,6 +127,8 @@ const envChunk = ShaderChunk.envmap_physical_pars_fragment.replace(
 );
 
 const done = new WeakSet();
+/** Nusxa olingan materialga nur ikkinchi marta o'rgatilmaydi. */
+export const sameLight = (from, to) => { if (done.has(from)) done.add(to); };
 /** Ichkaridagi materialga xona nurini o'qishni o'rgatadi. */
 export function lit(m) {
   if (done.has(m) || !m.isMeshStandardMaterial) return;

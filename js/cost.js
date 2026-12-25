@@ -1,5 +1,5 @@
 // Hisobot: har bosqichga qancha material ketadi, necha pul va necha kun. Narxlar taxminiy, odam o'zinikini yozadi.
-import { ITEMS, FLOORS, FINISHES, FACADES, isPlumbing } from './catalog.js';
+import { ITEMS, FLOORS, FINISHES, FACADES, isPlumbing, RADIATORS } from './catalog.js';
 import { WALLS } from './blocks.js';
 import { heating, isWarm } from './heating.js';
 import { WALL_H, STOREY, SIDES, openingsOn, footprint } from './geometry.js';
@@ -99,6 +99,15 @@ export const PRICES = {
 
   eshikKirish: ['Kirish eshigi', 'dona', 3 * M, 8 * M],
   eshikIchki: ['Ichki eshik, qutisi bilan', 'dona', 1.2 * M, 3.5 * M],
+  e_tekisEshik: ["Tekis zamonaviy eshik, qutisi bilan", 'dona', 1.5 * M, 4 * M],
+  e_klassikEshik: ['Klassik naqshli eshik, qutisi bilan', 'dona', 2 * M, 6 * M],
+  e_shishaEshik: ['Shishali eshik, qutisi bilan', 'dona', 1.6 * M, 4.5 * M],
+  e_loftEshik: ['Loft eshik, temir va shisha', 'dona', 4 * M, 10 * M],
+  e_surmaEshik: ['Surma eshik, relsi bilan', 'dona', 2.5 * M, 6 * M],
+  e_ikkiEshik: ['Ikki tavaqali eshik, qutisi bilan', 'dona', 2.5 * M, 7 * M],
+  e_temirEshik: ['Temir eshik', 'dona', 3 * M, 10 * M],
+  e_balkonEshik: ['Akfa shisha eshik', 'dona', 2 * M, 5 * M],
+  e_arka: ["O'tish joyi bezagi", 'dona', 0.4 * M, 1.5 * M],
   eshikIsh: ["Eshik o'rnatish ishi", 'dona', 200 * T, 450 * T],
   zinapoya: ['Zinapoya qoplamasi, ishi bilan', 'dona', 350 * T, 900 * T],
   panjara: ["Zina panjarasi, ishi bilan", 'm', 600 * T, 1.8 * M],
@@ -134,7 +143,7 @@ export const PRICES = {
 // Tayyor buyumlar, million so'm. Hammasi taxminiy: do'kon va modelga qarab o'zgaradi.
 const GOODS = {
   unitaz: [0.8, 1.8], osmaUnitaz: [2.2, 4.5], bide: [0.9, 2], gigienikDush: [0.2, 0.6], tulipRakovina: [0.4, 0.9], rakovina: [1, 2.5], osmaRakovina: [1.8, 4],
-  ikkiRakovina: [3, 7], vanna: [1.8, 4], erkinVanna: [5, 12], dush: [2.5, 5.5], shishaDush: [2.5, 6], boyler: [1.3, 2.8], kotyol: [5, 11], radiator: [0.7, 1.4],
+  ikkiRakovina: [3, 7], vanna: [1.8, 4], erkinVanna: [5, 12], dush: [2.5, 5.5], shishaDush: [2.5, 6], boyler: [1.3, 2.8], kotyol: [5, 11], radiator: [0.7, 1.4], chugunBatareya: [1, 2.5], panelBatareya: [0.6, 1.6], tikBatareya: [2, 6], quvurBatareya: [2, 5.5], elektrBatareya: [0.5, 1.8],
   sochiqQuritgich: [0.4, 1.2], kirMashina: [3, 6.5], kirKolonna: [7, 15], penal: [0.8, 2], hammomTokcha: [0.1, 0.4], sorgich: [0.15, 0.5],
   divan: [3, 8], charmDivan: [8, 20], burchakDivan: [5, 13], kreslo: [1, 3], zamonaviyKreslo: [1.5, 4], jurnalStoli: [0.6, 2], tvTumba: [4, 11], kitobJavon: [1, 3], tortma: [1.2, 3.5],
   ovqatStoli: [3, 8], xontaxta: [1, 3], velyurDivan: [5, 12], velyurKreslo: [1.5, 4], bukleDivan: [6, 15], modulDivan: [9, 22], chesterfild: [6, 15], klassikKreslo: [2, 6],
@@ -331,9 +340,11 @@ export function bill(plan, design, id, input = null) {
     ]);
   }
   if (id === 'eshik') {
-    const main = doors.filter((o) => o.a === 'outside').length;
+    const main = doors.filter((o) => o.a === 'outside' && o.type === 'eshik').length;
+    const plain = doors.filter((o) => o.a !== 'outside' && o.type === 'eshik').length;
+    const special = [...new Set(doors.map((o) => o.type))].filter((t) => t !== 'eshik');
     return some([
-      material('eshikKirish', main), material('eshikIchki', doors.length - main), work('eshikIsh', doors.length),
+      material('eshikKirish', main), material('eshikIchki', plain), ...special.map((t) => material(`e_${t}`, doors.filter((o) => o.type === t).length)), work('eshikIsh', doors.length),
       ...(plan.floors.length > 1 ? [material('zinapoya', 18), material('panjara', 8)] : []),
     ]);
   }
@@ -401,7 +412,7 @@ function heatRows(plan, design, flat) {
   const boiler = design.items.some((i) => ['kotyol', 'polKotyol'].includes(i.type)) || heat === 'elektr' ? 0 : 1;
   const area = add(flat, (r) => r.area);
   if (heat === 'radiator') {
-    const placed = design.items.filter((i) => i.type === 'radiator').length;
+    const placed = design.items.filter((i) => i.floor >= 0 && RADIATORS.includes(i.type)).length;
     const units = Math.max(0, flat.filter((r) => r.room.type !== 'closet').length - placed);
     return [
       info('Isitiladigan joy', area, 'm²'), material('seksiya', units ? up((area * 100) / 180) : 0, 'Radiator seksiyasi, 180 W dan'), material('ppr', up(add(flat, (r) => 2 * (r.room.w + r.room.d)) * 1.1), 'Isitish quvuri'),

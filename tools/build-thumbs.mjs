@@ -41,7 +41,7 @@ const thumbs = await page.evaluate(async (only) => {
   const make = async (type) => {
     const { place, w, h, color } = ITEMS[type];
     const m = place === 'window' ? buildWindow({ width: w, height: h, thick: 0.2, type }, '#f4f4f1')
-      : place === 'door' ? buildDoor({ width: w, height: h, thick: 0.2, a: 'x' }, '#86684c', 0) : buildModel(type, color);
+      : place === 'door' ? buildDoor({ width: w, height: h, thick: 0.2, a: 'x', type }, type === 'tekisEshik' ? '#d8d2c6' : '#86684c', 0) : buildModel(type, color);
     scene.add(m);
     const box = new T.Box3().setFromObject(m);
     const mid = box.getCenter(new T.Vector3());

@@ -98,7 +98,8 @@ export function createViewer(box, hooks) {
   let house = null;
   let route = null; // zina yo'li
   let work = null; // qurilish bosqichi, null - uy bitgan
-  const here = (type) => present(type, work);
+  let workStep = null; // shu ishning ichidagi qadam, null - oddiy ko'rinish
+  const here = (type) => present(type, work, workStep);
   let climb = null; // zinada: {s, up, auto}
   const speed = { go: 0, turn: 0 };
   let items = new Map();
@@ -574,9 +575,16 @@ export function createViewer(box, hooks) {
 
   // ---------- Sahna ----------
 
+  /** Hovlining qaysi qismi ko'rinadi: gazon va yo'lak hovli ishlarida navbat bilan paydo bo'ladi. */
+  function around() {
+    const yard = work === STEP.hovli && workStep;
+    // Bog'bon kelguncha hovli - ochiq tuproq
+    const bare = (work !== null && work < STEP.hovli) || ['tekislash', 'qurilish', 'quvur'].includes(yard || '');
+    return { porch: work === null || work > 0, roads: work === null || (work >= STEP.hovli && !bare), soil: bare || yard === 'yolak', grass: !(bare || yard === 'yolak') };
+  }
   /** Uy atrofidagi beton yo'lak va zinapoya bo'sh yerda ko'rinmaydi. */
   function showPorch() {
-    const on = { porch: work === null || work > 0, roads: work === null || work >= STEP.hovli };
+    const on = around();
     landRoot.traverse((o) => {
       if (Object.hasOwn(on, o.name)) o.visible = on[o.name];
     });
@@ -584,7 +592,8 @@ export function createViewer(box, hooks) {
   }
   let mowed = '';
   /** Maysa basseyn, garaj va yo'lak ustidan chiqib turmaydi. */
-  function mow(on = { porch: work === null || work > 0, roads: work === null || work >= STEP.hovli }) {
+  function mow({ porch, roads } = around()) {
+    const on = { porch, roads };
     const lawn = plants().find((o) => o.userData.grass);
     if (!lawn) return;
     const mine = design.items.filter((i) => i.floor < 0 && here(i.type));
@@ -594,7 +603,7 @@ export function createViewer(box, hooks) {
     trimGrass(lawn, plan, input, mine, on);
   }
 
-  function rebuildHouse() {
+  function rebuildHouse(quiet = false) {
     if (house) {
       home.remove(house.group);
       disposeTree(house.group);
@@ -602,11 +611,14 @@ export function createViewer(box, hooks) {
     wallsNew = true;
     setTap(TAPS[design.house.tap]);
     showPorch();
-    house = buildHouse(plan, design, work !== null && { stage: work, lot: { w: input.lotW, d: input.lotD } });
+    house = buildHouse(plan, design, work !== null && { stage: work, step: workStep, lot: { w: input.lotW, d: input.lotD } });
     home.add(house.group);
     home.updateMatrixWorld(true); // tanlov ramkasi va kamera yangi o'rinni darrov ko'rsin
-    indoorLight();
-    rebake(true);
+    // Ish qadamlari ketayotganda nur qayta hisoblanmaydi: ko'rinish to'xtab qolmaydi
+    if (!quiet) {
+      indoorLight();
+      rebake(true);
+    }
     applyMode();
   }
 
@@ -684,7 +696,7 @@ export function createViewer(box, hooks) {
       } else if (def.over) g.visible = true; // parda ko'chadan ham ko'rinadi
       else g.visible = Boolean(room) && it.floor === floor && near.has(roomAt(plan.floors[floor], it.x, it.y)?.id);
     }
-    for (const o of plants()) if (o.userData.grass) o.visible = !room && LEVELS[quality.level].grass;
+    for (const o of plants()) if (o.userData.grass) o.visible = !room && LEVELS[quality.level].grass && around().grass;
   }
 
   function mark() {
@@ -721,6 +733,7 @@ export function createViewer(box, hooks) {
   function load(next, stage = null) {
     ({ plan, input, design } = next);
     work = stage;
+    workStep = null;
     route = stairRoute(plan);
     climb = null;
     preload(['daraxt', 'keksaDaraxt', 'archa', ...design.items.map((i) => i.type)]);
@@ -808,7 +821,7 @@ export function createViewer(box, hooks) {
       orbit.target.set(cx * 0.5, 1.6 * plan.floors.length, cz * 0.5);
       const entry = plan.floors[0].doors.find((d) => d.a === 'outside');
       const side = entry.dir === 'h' || entry.x < h.w / 2 ? -1 : 1;
-      camera.position.copy(orbit.target).add(new Vector3(side * 0.62, 0.3, 0.85).normalize().multiplyScalar(dist));
+      camera.position.copy(orbit.target).add(new Vector3(side * 0.62, work === null ? 0.3 : work <= STEP.tom ? 0.55 : work === STEP.hovli ? 0.8 : 0.3, 0.85).normalize().multiplyScalar(dist));
       orbit.maxPolarAngle = 1.5;
       orbit.minDistance = 4;
       orbit.maxDistance = dist * 2;
@@ -1200,7 +1213,7 @@ export function createViewer(box, hooks) {
       const o = target.opening;
       const p = view.mode === 'top' ? groundPoint(floorY(o.floor) + 0.6) : null;
       const w = view.mode === 'top' ? p && nearestWall(o.floor, p) : wallHit(o.floor);
-      const fit = w && fitOpening(plan, design.openings, { type: o.type, floor: o.floor, ...w, ignore: o.id });
+      const fit = w && fitOpening(plan, design.openings, { type: o.type, floor: o.floor, ...w, ignore: o.id, size: o });
       if (!fit || (fit.x === o.x && fit.y === o.y && fit.dir === o.dir)) return;
       Object.assign(o, fit);
       rebuildHouse();
@@ -1284,11 +1297,16 @@ export function createViewer(box, hooks) {
     takeStairs,
     resize,
     /** Qurilishning shu bosqichini ko'rsatadi. null - uy bitgan. */
-    setWork(stage) {
-      if (work === stage) return;
+    setWork(stage, step = null, quiet = false) {
+      if (work === stage && workStep === step) return;
       work = stage;
+      workStep = step;
       select(null);
-      rebuildHouse();
+      rebuildHouse(quiet);
+      if (quiet) {
+        draw();
+        return;
+      }
       relight();
       if (loading()) settled().then(relight);
     },
@@ -1319,6 +1337,20 @@ export function createViewer(box, hooks) {
       return { wall: w, hint, room: view.mode === 'walk' ? roomNow() ?? null : null };
     },
     /** Tanlangan buyum ko'rinadigan qilib qaraydi (yurish rejimida). */
+    /** Zina ustasi ishlayotganda zinaga qaraladi. */
+    faceStairs() {
+      if (!route || climb || view.mode !== 'walk' || view.floor) return;
+      const [a, b] = [route.point(0), route.point(0.9)];
+      const far = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const back = [1.6, 1.1, 0.6, 0.2].find((q) => free(a.x - ((b.x - a.x) / far) * q, a.y - ((b.y - a.y) / far) * q));
+      if (!back) return;
+      walk.x = a.x - ((b.x - a.x) / far) * back;
+      walk.y = a.y - ((b.y - a.y) / far) * back;
+      walk.yaw = Math.atan2(b.x - a.x, -(b.y - a.y));
+      walk.pitch = -0.05;
+      applyMode();
+      placeWalker();
+    },
     lookAt(id) {
       const t = find(id);
       if (!t || view.mode !== 'walk') return;

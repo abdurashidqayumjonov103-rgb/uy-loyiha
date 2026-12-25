@@ -85,10 +85,11 @@ export function openingsOn(openings, floorIndex, house, room, side) {
 
 /**
  * Rom yoki eshik uchun devordan `t` ga eng yaqin bo'sh joyni topadi.
- * Topilmasa null. Rom faqat tashqi devorga, eshik xonalar orasiga qo'yiladi.
+ * size - o'zgartirilgan {width, height, sill}. Topilmasa null. Rom faqat tashqi devorga, eshik xonalar orasiga qo'yiladi.
  */
-export function fitOpening(plan, openings, { type, floor, room, side, t, ignore = null }) {
-  const def = ITEMS[type];
+export function fitOpening(plan, openings, { type, floor, room, side, t, ignore = null, size = null }) {
+  const { place, w, h, z } = ITEMS[type];
+  const def = { place, w: size?.width ?? w, h: size?.height ?? h, z: size?.sill ?? z };
   const { house } = plan;
   const { rooms } = plan.floors[floor];
   const info = wallInfo(house, room, side);

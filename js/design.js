@@ -1,6 +1,6 @@
 // Tanlangan dizayn: buyumlar, romlar, ranglar. Saqlash va qayta o'qish ham shu yerda.
 import {
-  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, alternatives, isPlumbing,
+  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, alternatives, isPlumbing, RADIATORS, SIZES,
 } from './catalog.js';
 import {
   clampToRoom, roomAt, fitOpening, SIDES, wallPoint, sideSpan, openingsOn, footprint, overlaps,
@@ -328,7 +328,7 @@ export function removeItem(design, id) {
  * Buyum, rom yoki eshikni shu joyida boshqasiga almashtiradi. Id o'zgarmaydi.
  * Sig'masa false, hech narsa o'zgarmaydi.
  */
-export function replaceItem(plan, input, design, id, type) {
+export function replaceItem(plan, input, design, id, type, size = null) {
   const def = ITEMS[type];
   const opening = design.openings.find((o) => o.id === id);
   if (opening) {
@@ -338,7 +338,9 @@ export function replaceItem(plan, input, design, id, type) {
     for (const room of rooms.filter((r) => r.id === opening.b || r.id === opening.a)) {
       for (const side of Object.keys(SIDES)) {
         if (!openingsOn([opening], opening.floor, plan.house, room, side).length) continue;
-        const found = fitOpening(plan, design.openings, { type, floor: opening.floor, room, side, t: at, ignore: id });
+        // Eshik turi almashsa, o'lchami qoladi: devorni buzish shart emas. Romning o'z o'lchami bor.
+        const same = opening.kind === 'door' && Math.abs(def.w - ITEMS[opening.type].w) < 0.25;
+        const found = fitOpening(plan, design.openings, { type, floor: opening.floor, room, side, t: at, ignore: id, size: size ?? (same ? opening : null) });
         if (!found) continue;
         if (opening.base && ![found.a, found.b].includes(opening.a === room.id ? opening.b : opening.a)) continue;
         // Eshikning qaysi xonaga ochilishi o'zgarmaydi.
@@ -377,6 +379,86 @@ export function replaceItem(plan, input, design, id, type) {
   const f = footprint(next);
   if (!room || f.w > room.w || f.d > room.d) return false;
   return apply(clampToRoom(next, room));
+}
+
+/**
+ * Rom yoki eshik o'lchamini o'zgartiradi. Devorga sig'masa, sig'adigan eng kengi qo'yiladi.
+ * Qo'yilgan o'lchamni qaytaradi, umuman bo'lmasa null.
+ */
+export function resizeOpening(plan, input, design, id, want) {
+  const o = design.openings.find((v) => v.id === id);
+  const lim = SIZES[o.kind];
+  const fit = (v, [lo, hi]) => Math.round(Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo)) * 100) / 100;
+  const height = fit(want.height ?? o.height, lim.height);
+  const sill = Math.min(fit(want.sill ?? o.sill, lim.sill), Math.round((lim.top - height) * 100) / 100);
+  for (let width = fit(want.width ?? o.width, lim.width); width >= lim.width[0] - 1e-6; width = Math.round((width - 0.05) * 100) / 100) {
+    if (!replaceItem(plan, input, design, id, o.type, { width, height, sill })) continue;
+    clearWall(plan, design, o);
+    return { width, height, sill };
+  }
+  return null;
+}
+/** Kattalashgan rom ustida qolgan rasm, soat va shunga o'xshash narsalar suriladi, parda romga moslanadi. */
+function clearWall(plan, design, o) {
+  for (const room of plan.floors[o.floor].rooms.filter((r) => r.id === o.a || r.id === o.b)) {
+    const side = Object.keys(SIDES).find((s) => openingsOn([o], o.floor, plan.house, room, s).length);
+    if (!side) continue;
+    const { dir, rot } = SIDES[side];
+    const at = dir === 'h' ? o.x : o.y;
+    for (const i of design.items.filter((v) => v.floor === o.floor && ITEMS[v.type].place === 'wall' && v.rot === rot && roomAt(plan.floors[o.floor], v.x, v.y) === room)) {
+      const def = ITEMS[i.type];
+      const t = dir === 'h' ? i.x : i.y;
+      if (def.over) {
+        if (o.kind !== 'window' || Math.abs(t - at) > (o.width + def.w) / 2) continue;
+        const [lo, hi] = sideSpan(room, side);
+        i.wide = Math.round(Math.max(1, Math.min(o.width + 0.5, 2 * (at - lo), 2 * (hi - at))) * 100) / 100;
+        i[dir === 'h' ? 'x' : 'y'] = at;
+      } else if (Math.abs(t - at) < (o.width + def.w) / 2 && o.sill < def.z + def.h && o.sill + o.height > def.z) {
+        const spot = fitOnWall(plan, design, { type: i.type, floor: o.floor, room, side, t, ignore: i.id });
+        if (spot) Object.assign(i, spot);
+      }
+    }
+  }
+}
+/** Hamma ichki eshik yoki hamma rom bir xil bo'ladi. Nechtasi o'zgarganini qaytaradi. */
+export function matchOpenings(plan, input, design, kind, type, size = null, entrance = false) {
+  // Hammomning kichik romi o'zicha qoladi, zina yo'lida eshik yo'q
+  const skip = kind === 'window' ? ['stairs', 'bathroom', 'closet', 'boiler', 'laundry'] : ['stairs'];
+  return design.openings.filter((o) => o.kind === kind && (kind === 'window' || (o.a === 'outside') === entrance)
+    && ![o.a, o.b].some((id) => skip.includes(plan.floors[o.floor].rooms.find((r) => r.id === id)?.type)))
+    .filter((o) => replaceItem(plan, input, design, o.id, type, size) && (clearWall(plan, design, o), true)).length;
+}
+/** Har isitiladigan xonaga batareya qo'yadi: avval rom tagiga, joy bo'lmasa boshqa devorga. */
+export function placeRadiators(plan, input, design, type) {
+  design.items = design.items.filter((i) => !RADIATORS.includes(i.type));
+  let n = 0;
+  plan.floors.forEach((f, floor) => {
+    for (const room of f.rooms) {
+      if (['stairs', 'closet', 'boiler'].includes(room.type)) continue;
+      const want = Math.max(1, Math.min(3, Math.round((room.w * room.d) / 14))); // bir batareya taxminan 14 m² ga
+      // Divan yoki shkaf turgan joyga qo'yilmaydi
+      const furniture = design.items.filter((i) => i.floor === floor && ITEMS[i.type].place === 'floor').map(footprint);
+      const put = (at) => {
+        const made = addItem(plan, input, design, type, { floor, room, ...at });
+        if (!made) return false;
+        if (!furniture.some((f) => overlaps(f, footprint(made)))) return true;
+        design.items = design.items.filter((i) => i !== made);
+        return false;
+      };
+      const spots = Object.keys(SIDES).flatMap((side) => openingsOn(design.openings, floor, plan.house, room, side)
+        .filter((o) => o.kind === 'window').map((o) => ({ side, t: SIDES[side].dir === 'h' ? o.x : o.y })));
+      let here = 0;
+      for (const s of spots) if (here < want && put(s)) here++;
+      // Rom tagi band bo'lsa, boshqa devorlarning bo'sh joyi qidiriladi
+      for (const side of Object.keys(SIDES)) {
+        const [lo, hi] = sideSpan(room, side);
+        for (let t = lo + 0.5; !here && t < hi - 0.3; t += 0.5) if (put({ side, t })) here++;
+      }
+      if (!here && addItem(plan, input, design, type, { floor, room })) here++;
+      n += here;
+    }
+  });
+  return n;
 }
 
 /** Buyumni 90 gradusga buradi va xona ichida qoldiradi. */
@@ -422,7 +504,7 @@ export function checkDesign(plan, input, raw) {
     const levels = plan.floors.length;
     const okItem = (i) => Object.hasOwn(ITEMS, i.type) && !['window', 'door'].includes(ITEMS[i.type].place)
       && typeof i.id === 'string' && /^\w+$/.test(i.id) && isNum(i.x) && isNum(i.y)
-      && [0, 90, 180, 270].includes(i.rot) && isColor(i.color)
+      && [0, 90, 180, 270].includes(i.rot) && isColor(i.color) && (i.wide === undefined || (isNum(i.wide) && i.wide > 0.5 && i.wide < 7))
       && (i.floor === -1 ? ITEMS[i.type].place === 'yard' : i.floor >= 0 && i.floor < levels && Boolean(roomAt(plan.floors[i.floor], i.x, i.y)));
     const okOpening = (o) => ['window', 'door'].includes(o.kind) && Object.hasOwn(ITEMS, o.type) && ITEMS[o.type].place === o.kind
       && typeof o.id === 'string' && /^\w+$/.test(o.id) && [o.x, o.y, o.width, o.sill, o.height, o.thick].every(isNum)

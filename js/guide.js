@@ -5,7 +5,8 @@ export const PLUMBING = [
   { name: 'Unitaz va bide', items: ['unitaz', 'osmaUnitaz', 'bide', 'gigienikDush'] },
   { name: 'Rakovina va kran', items: ['tulipRakovina', 'rakovina', 'osmaRakovina', 'ikkiRakovina'] },
   { name: 'Vanna va dush', items: ['vanna', 'erkinVanna', 'dush', 'shishaDush'] },
-  { name: 'Issiq suv va isitish', items: ['boyler', 'kotyol', 'radiator', 'sochiqQuritgich'] },
+  { name: 'Batareyalar', items: ['radiator', 'chugunBatareya', 'panelBatareya', 'tikBatareya', 'quvurBatareya', 'elektrBatareya'] },
+  { name: 'Issiq suv va isitish', items: ['boyler', 'kotyol', 'sochiqQuritgich'] },
   { name: 'Qozonxona jihozlari', items: ['polKotyol', 'bak', 'kollektor', 'kengaytmaBak', 'nasosStansiya', 'suvFilter', 'gazDatchik'] },
   { name: 'Kir yuvish va saqlash', items: ['kirMashina', 'kirKolonna', 'kirTumba', 'penal', 'hammomTokcha', 'sorgich'] },
 ];
@@ -80,6 +81,31 @@ export const PRODUCTS = {
     what: "Alyuminiy yoki bimetall seksiyali batareya.", where: "Deraza tagida: poldan 10-12 sm, tokchadan 10 sm, devordan 3-5 sm.",
     need: "Ikki quvur, jo'mraklar va havo chiqargich. Taxminan har 1,5-2 m² ga bitta seksiya.",
     good: "Alyuminiy tez isiydi. Bimetall yuqori bosimga chidaydi.", bad: "Ustiga qalin parda yoki mebel yopilsa, issiqlik kamayadi.",
+  },
+  chugunBatareya: {
+    what: "Eski uylardan tanish og'ir cho'yan seksiyalar. Hozir yangi, chiroyli turlari ham bor.", where: "Deraza tagida, mustahkam g'isht devorda. Gazoblokka maxsus anker yoki oyoqli turi kerak.",
+    need: "Baquvvat ilgaklar: bitta seksiyasi 5-7 kg. Ikki quvur va jo'mraklar.",
+    good: "Uzoq xizmat qiladi, isitish o'chsa ham ancha iliq turadi.", bad: "Og'ir, sekin isiydi, termostat bilan tez boshqarib bo'lmaydi.",
+  },
+  panelBatareya: {
+    what: "Yaxlit temir panel, ichida suv yo'li va issiqlik qanotlari bor. Uzunligi 40 sm dan 3 m gacha bo'ladi.", where: "Keng deraza tagida, poldan 10-12 sm.",
+    need: "Yopiq isitish tizimi va kotyol. Quvurni pastidan ulasa ham bo'ladi.",
+    good: "Quvvatiga nisbatan arzon, tez isiydi, tekis ko'rinadi.", bad: "Suvi tez-tez bo'shatilsa, ichidan zanglaydi. Seksiya qo'shib bo'lmaydi.",
+  },
+  tikBatareya: {
+    what: "Tor va baland batareya, poldan shiftga yaqin cho'ziladi.", where: "Rom poldan boshlangan xonada, eshik yonida yoki rom orasidagi tor devorda.",
+    need: "Balandligi 1,8-2 m bo'sh devor, pastidan ulanadigan quvurlar.",
+    good: "Kam joy oladi, chiroyli ko'rinadi.", bad: "Qimmatroq. Issig'i tepada ko'proq yig'iladi, polga kamroq tushadi.",
+  },
+  quvurBatareya: {
+    what: "Tik quvurchalardan yig'ilgan dizayn batareya, istalgan rangga bo'yaladi.", where: "Ko'rinib turadigan joyda: zal, yo'lak, hammom.",
+    need: "Ikki quvur, chiroyli jo'mrak. Rangi buyurtma bilan bo'ladi.",
+    good: "Changi oson artiladi, o'tkir qirrasi yo'q, bolalar uchun xavfsizroq.", bad: "Bir xil quvvatda alyuminiydan qimmat.",
+  },
+  elektrBatareya: {
+    what: "Quvursiz, rozetkadan ishlaydigan devor isitkichi.", where: "Quvur yetib bormagan xona yoki qo'shimcha isitish uchun, deraza tagida.",
+    need: "Alohida rozetka va avtomat. 10 m² ga taxminan 1 kVt.",
+    good: "O'rnatishi eng oson, har xona alohida boshqariladi.", bad: "Butun uyni shu bilan isitsangiz, tok ko'p ketadi. Ustiga kiyim osib bo'lmaydi.",
   },
   sochiqQuritgich: {
     what: "Sochiq quritadigan qizdirgich: suvli, elektrli yoki aralash.", where: "Vanna yoki dushdan chiqqanda qo'l yetadigan joyda. Pastki cheti poldan 90-120 sm.",

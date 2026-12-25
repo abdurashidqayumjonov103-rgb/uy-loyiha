@@ -1,5 +1,6 @@
 // Ustalar: ish tartibi, har birining vazifasi, simlar va quvurlar yo'li, taxminiy hisob.
-import { ITEMS, isPlumbing } from './catalog.js';
+import { ITEMS, RADIATORS, isPlumbing } from './catalog.js';
+import { WALLS } from './blocks.js';
 import {
   WALL_H, SIDES, sideSpan, openingsOn, roomAt,
 } from './geometry.js';
@@ -80,10 +81,137 @@ export const WORKS = [
 export const STEP = Object.fromEntries(WORKS.map((w, i) => [w.id, i]));
 export const PLANTS = ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor', 'yashilDevor'];
 
-/** Shu bosqichda buyum uyda bormi. stage null - uy bitgan, 5.5 - 5-bosqich tugagan, keyingisi boshlanmagan. */
-export function present(type, exact) {
+/**
+ * Har bir ish qadamma-qadam: [id, nomi, tushuntirishi, qachon kerak]. id null - ish bitgan holat.
+ * id ga qarab 3D sahna o'zgaradi (house3d.js va site3d.js).
+ */
+export const STEPS_OF = {
+  poydevor: [
+    ["belgi", "O'rnini belgilash", "Qoziq qoqib, arqon tortadi. Xonalar o'rnini ohak bilan chizadi, diagonallarni o'lchab burchakni tekshiradi."],
+    ["xandaq", "Xandaq qazish", "Devorlar tagini 1 m atrofida qazib, tubiga qum va shag'al to'kib zichlaydi."],
+    ["armatura", "Qolip va armatura", "Taxtadan qolip quradi, ichiga temir karkas to'qib qo'yadi. Temir yerga tegmasligi uchun tagiga tirgak qo'yiladi."],
+    ["beton", "Beton quyish", "Betonni to'xtamasdan, qatlam-qatlam quyadi va vibrator bilan havosini chiqaradi."],
+    ["qotish", "Qotishi", "Qolipni oladi. Beton bir hafta davomida suv sepib nam saqlanadi, to'liq quvvatini 28 kunda oladi."],
+  ],
+  gisht: [
+    ["qator", "Birinchi qatorlar", "Poydevor ustiga suv o'tkazmaydigan qora qatlam yotqizib, burchakdan boshlab birinchi qatorlarni teradi."],
+    ["tokcha", "Rom tokchasigacha", "Devorni arqon bo'ylab ko'taradi. Rom o'rinlari shu balandlikdan boshlanadi."],
+    ["tosin", "To'sin va havoza", "Havoza quradi, rom va eshik ustiga beton to'sin qo'yib, devorni davom ettiradi."],
+    ["plita", "Belbog' va plita", "Devor tepasiga beton belbog' quyib, plita yotqizadi."],
+    [null, "Devor tayyor", "Hamma qavatning devori va plitasi bitdi, endi tomchi keladi."],
+  ],
+  tom: [
+    ["stropila", "Stropila", "Yog'och oyoqlarni har 60-80 sm ga o'rnatib, tepada bir-biriga ulaydi.", "nishab"],
+    ["reyka", "Plyonka va reyka", "Suv o'tkazmaydigan plyonka tortadi, ustidan ko'ndalang reyka qoqadi.", "nishab"],
+    ["qoplama", "Qoplama yopish", "Qoplamani pastdan tepaga, ustma-ust qilib burab chiqadi.", "nishab"],
+    ["bug", "Bug' to'siq", "Plita ustiga bug' o'tkazmaydigan qatlam yopishtiradi, chetini devorchaga chiqaradi.", "tekis"],
+    ["issiq", "Issiq saqlagich", "Qattiq plitalarni choklarini siljitib teradi, suv ketishi uchun nishab beradi.", "tekis"],
+    ["rulon", "Rulon qoplama", "Ikki qavat rulon qoplamani qizdirib yopishtiradi, choklari ustma-ust tushadi.", "tekis"],
+    [null, "Tom yopildi", "Qirra, mo'ri atrofi va chetlari yopiladi. Endi yomg'ir ichkariga kirmaydi."],
+  ],
+  akfa: [
+    ["olchash", "O'lchash", "Har bir o'rinni uch joyidan o'lchaydi: devor tayyor bo'lmasdan rom buyurtma qilinmaydi."],
+    ["ornatish", "Romni o'rnatish", "Romni o'rniga qo'yib, sathlagich bilan tekislaydi va devorga ankerlar bilan mahkamlaydi."],
+    ["kopik", "Ko'pik urish", "Rom bilan devor orasiga ko'pik uradi. U bir sutkada qotadi, ortiqchasi kesiladi."],
+    [null, "Tokcha va sozlash", "Tokcha va suv otgichni qo'yadi, tavaqalarni sozlab, rezinasini tekshiradi."],
+  ],
+  elektrik: [
+    ["chizma", "Belgilash", "Rozetka, o'chirgich va sim yo'llarini devorga chizib chiqadi. Joyini o'zgartirishning eng arzon payti shu."],
+    ["shtroba", "Shtroba ochish", "Devorda chizilgan yo'l bo'ylab ariqcha va quticha o'rinlarini kesadi."],
+    ["kabel", "Kabel tortish", "Rozetkaga 2,5 mm², chiroqqa 1,5 mm² mis kabel tortib, ariqchaga mahkamlaydi."],
+    ["rozetka", "Qutichalar", "Rozetka va o'chirgich qutichalarini gipsga o'tqazadi, uchlarini ulaydi."],
+    [null, "Shchit va tekshirish", "Shchitga avtomat va UZO qo'yib, har bir liniyani tekshiradi. Suvashdan oldin simlarni rasmga oling."],
+  ],
+  santexnik: [
+    ["oqova", "Kanalizatsiya", "Avval kulrang oqova quvurlarini 1 metrda 2-3 sm qiya qilib yotqizadi."],
+    ["suv", "Suv quvurlari", "Sovuq (ko'k) va issiq (qizil) suv quvurini har bir jihozgacha olib boradi."],
+    ["sinov", "Bosim bilan sinash", "Quvurlarga ish bosimidan yuqori bosim beradi. Manometr tushmasa, yopishga ruxsat."],
+    ["isitish", "Isitish", "Tyopliy pol quvurini yotqizadi yoki batareyalarni osadi va kollektorga ulaydi.", "isitish"],
+    [null, "Jihozlarni ulash", "Bu qismi kafeldan keyin bo'ladi: unitaz, rakovina, vanna va kranlarni o'rnatib ulaydi."],
+  ],
+  suvoq: [
+    ["grunt", "Gruntovka", "Changni tozalab, devorni gruntlaydi: suvoq yaxshi yopishadi."],
+    ["mayoq", "Mayoq reykalar", "Temir reykalarni bir tekislikda tik o'rnatadi. Devor shularga qarab tekislanadi."],
+    ["suvash", "Suvash", "Qorishmani tashlab, uzun reyka bilan mayoq bo'ylab tortib tekislaydi."],
+    ["styajka", "Pol styajkasi", "Quvur va simlar ustidan polga qorishma quyib, tekis qilib tortadi."],
+    [null, "Silliqlash", "Oxirgi marta silliqlaydi. Bo'yoqqa o'tishdan oldin 2-4 hafta quriydi."],
+  ],
+  kafel: [
+    ["gidro", "Gidroizolyatsiya", "Pol va devorga suv o'tkazmaydigan rezinasimon qatlamni ikki marta suradi."],
+    ["past", "Birinchi qatorlar", "Yelimni tishli shpatel bilan surtib, tekis reykadan boshlab pastki qatorlarni teradi."],
+    ["devor", "Devor", "Krestiklar bilan bir xil chokda tepaga chiqadi, chetlarini kesib moslaydi."],
+    ["pol", "Pol", "Devordan keyin polni teradi, trapga qarab nishab beradi."],
+    [null, "Zatirka", "Bir kundan keyin choklarni to'ldiradi, burchak va vanna chetini silikonlaydi."],
+  ],
+  malyar: [
+    ["shpak", "Shpaklyovka", "Devorga oq shpaklyovkani ikki qavat surib, mayda chuqurchalarni yopadi."],
+    ["jilvir", "Jilvirlash", "Qurigach yonidan chiroq tushirib jilvirlaydi, changini artib gruntlaydi."],
+    ["shift", "Shiftni bo'yash", "Avval shift bo'yaladi: tomchisi tayyor devorga tushmaydi."],
+    ["rang", "Devorga rang", "Birinchi qavatni valik bilan bir tomonga bo'yaydi yoki gulqog'oz yopishtiradi."],
+    [null, "Ikkinchi qavat", "Birinchisi qurigach ikkinchi qavat beriladi, rang tekis va to'q chiqadi."],
+  ],
+  pol: [
+    ["podlojka", "Tag qatlami", "Polni supurib, ustiga yumshoq podlojka yozadi, choklarini skotch qiladi."],
+    ["lam1", "Birinchi qatorlar", "Deraza tomondan boshlaydi, devordan 1 sm qochirib, taxtalarni qulfiga urib kiritadi."],
+    ["lam2", "Terish", "Har qatorni kesilgan bo'lakdan boshlaydi, choklar yonma-yon tushmaydi."],
+    [null, "Plintus", "Chetidagi bo'sh joyni plintus bilan yopadi, eshik tagiga ulagich qo'yadi."],
+  ],
+  eshik: [
+    ["quti", "Quti o'rnatish", "Eshik qutisini tik qilib o'rnatadi, orasini ko'pik bilan to'ldiradi."],
+    ["tavaqa", "Tavaqa va qulf", "Tavaqani oshiqqa osadi, qulf va tutqichni o'yib o'rnatadi."],
+    ["zina", "Zinapoyani qoplash", "Beton zinani tanlangan material bilan qoplaydi, pastdan tepaga qarab.", "qavat"],
+    [null, "Yakunlash", "Nalichnik qoqadi, tirqishlarni tekshiradi. Zina bo'lsa, tutqich va panjarasini o'rnatadi."],
+  ],
+  fasad: [
+    ["havoza", "Havoza va tozalash", "Havoza qurib, devorni tozalaydi va gruntlaydi."],
+    ["penoplast", "Issiq saqlagich", "Plitalarni pastdan tepaga yelimlab, dyubel bilan mahkamlaydi.", "issiqlik"],
+    ["asos", "To'r va asos qatlami", "Yelim ichiga setka botirib, tekis asos qatlam qiladi."],
+    ["pardoz", "Qoplama", "Oxirgi qoplamani tepadan pastga qarab qiladi, tayyor joyi iflos bo'lmaydi."],
+    [null, "Havoza olinadi", "Suv quvuri va chetlari o'rnatiladi, havoza yig'ishtiriladi."],
+  ],
+  mebel: [
+    ["razmer", "O'lchash va loyiha", "Tayyor xonani o'lchab, rozetka va quvur joyini belgilaydi."],
+    ["karkas", "Detallarni kesish", "Plitalar sexda kesilib, qirralari yopishtiriladi va qutilarda keltiriladi."],
+    ["ornatma", "O'rnatma mebel", "Oshxona, shkaf va stenkani devorga mahkamlab, eshikchalarini tekislaydi."],
+    [null, "Qolgan mebel", "Divan, kravat, stol, gilam va bezaklar joyiga qo'yiladi."],
+  ],
+  hovli: [
+    ["tekislash", "Tekislash va belgilash", "Yerni tekislab, yo'lak, garaj va basseyn o'rnini belgilaydi. Suv uydan tashqariga oqsin."],
+    ["qurilish", "Garaj va basseyn", "Garajni quradi, basseyn kosasini quyib, gidroizolyatsiya va mozaika qiladi.", "katta"],
+    ["quvur", "Quvur va kabel", "Sug'orish quvuri va chiroq kabelini yo'lak va gazondan oldin ko'madi."],
+    ["yolak", "Yo'lak terish", "Shag'al va qumni zichlab, ustidan yo'lak va mashina yo'lini teradi."],
+    ["gazon", "Gazon", "Unumdor tuproq to'kib, gazon yozadi yoki urug' sepadi."],
+    [null, "Daraxt va bezak", "Daraxt, buta va gul ekadi, chiroq va o'tirish joylarini o'rnatadi."],
+  ],
+};
+const BIG = ['garaj', 'ikkiGaraj', 'navis', 'kattaHovuz', 'hovuz', 'spa'];
+const BUILT_IN = /garnitur|shkaf|stenka|tvReyka|vitrina|orol/i;
+/** Shu uyda usta bosib o'tadigan qadamlar: [{id, name, text}]. */
+export function stepsOf(plan, design, index) {
+  const h = design.house;
+  const need = {
+    nishab: h.roof !== 'tekis', tekis: h.roof === 'tekis', qavat: plan.floors.length > 1, issiqlik: WALLS[h.wallKind].lambda > 0.3,
+    isitish: h.heat !== 'yoq', katta: design.items.some((i) => BIG.includes(i.type)),
+  };
+  return STEPS_OF[WORKS[index].id].filter((s) => !s[3] || need[s[3]]).map(([id, name, text]) => ({ id, name, text }));
+}
+/** Yarim qolgan ishda buyum ko'rinadimi: elektrikda chiroq yo'q, hovlida avval garaj, oxirida gul. */
+function placed(type, stage, step) {
+  const { place } = ITEMS[type];
+  if (stage === STEP.hovli) return place !== 'yard' || (step !== 'tekislash' && BIG.includes(type)) || (type === 'toshYolak' && ['yolak', 'gazon'].includes(step));
+  if (place === 'yard') return PLANTS.includes(type);
+  if (stage === STEP.elektrik) return false;
+  if (stage === STEP.santexnik) return step === 'isitish' && RADIATORS.includes(type);
+  if (stage === STEP.mebel) return isPlumbing(type) || place === 'ceiling' || (step === 'ornatma' && BUILT_IN.test(type));
+  return null;
+}
+
+/** Shu bosqichda buyum uyda bormi. stage null - uy bitgan, 5.5 - 5-bosqich tugagan, keyingisi boshlanmagan. step - ish ichidagi qadam. */
+export function present(type, exact, step = null) {
   const { place } = ITEMS[type];
   if (exact === null) return true;
+  const half = step === null ? null : placed(type, exact, step);
+  if (half !== null) return half;
   if (place === 'yard') return PLANTS.includes(type) || exact >= STEP.hovli;
   if (exact >= STEP.mebel) return true;
   const stage = Math.floor(exact);
