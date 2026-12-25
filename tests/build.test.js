@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatePlans } from '../js/layout.js';
 import { createDesign, scratchDesign, autoFurnish, checkDesign } from '../js/design.js';
-import { ITEMS, TILES, FLOORS, GROUPS, toneOf } from '../js/catalog.js';
+import { ITEMS, TILES, FLOORS, GROUPS, toneOf, isPlumbing } from '../js/catalog.js';
 import { PLUMBING, PRODUCTS, TILE_NOTES } from '../js/guide.js';
 import { WORKS, present, STEP } from '../js/works.js';
 import { roomTone, lightness } from '../js/tone.js';
@@ -65,7 +65,7 @@ test("har bir kafelning rangi va tushuntirishi bor", () => {
 
 test("santexnika mollarining hammasi tushuntirilgan va o'z bosqichida o'rnatiladi", () => {
   const listed = PLUMBING.flatMap((g) => g.items).sort();
-  assert.deepEqual(listed, Object.keys(ITEMS).filter((t) => ITEMS[t].group === 'bath').sort());
+  assert.deepEqual(listed, Object.keys(ITEMS).filter(isPlumbing).sort());
   for (const t of listed) {
     assert.ok(['what', 'where', 'need', 'good', 'bad'].every((k) => PRODUCTS[t][k]), t);
     assert.ok(present(t, STEP.santexnik) && !present(t, STEP.elektrik), t);

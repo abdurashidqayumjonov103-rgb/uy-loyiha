@@ -158,11 +158,64 @@ const RULES = {
   hall(space) {
     space.wall('poyabzal', { prefer: 'corner' });
   },
-  extra(space) {
+  boiler(space) {
+    space.wall('polKotyol', { prefer: 'corner' });
+    space.wall('bak', { prefer: 'corner' });
+    space.wall('nasosStansiya', { prefer: 'corner' });
+  },
+  laundry(space) {
+    if (!space.wall('kirTumba')) space.wall('tulipRakovina');
+    if (!space.wall('kirKolonna', { prefer: 'corner' })) space.wall('kirMashina', { prefer: 'corner' });
+    space.wall('dazmol', { prefer: 'corner' });
+  },
+  extra: (space, room) => (BY_USE[room.use] ?? BY_USE.kabinet)(space, room),
+};
+
+/** Qo'shimcha xona vazifasiga qarab jihozlanadi. */
+const BY_USE = {
+  kabinet(space, room) {
     space.wall('ishStoli');
     space.wall('kitobJavon', { prefer: 'corner' });
     space.wall('divan');
     space.wall('gul', { prefer: 'corner' });
+    hang(space, room, null, 'osmaChiroq');
+  },
+  bolalar(space, room) {
+    space.wall('ikkiQavat', { prefer: 'corner' });
+    space.wall('oyinJavon');
+    space.wall('ishStoli', { prefer: 'corner' });
+    space.wall('chodir', { prefer: 'corner' });
+    if (room.w * room.d > 11) space.middle('bolaStoli');
+    space.put('kichikGilam', room.x + room.w / 2, room.y + room.d / 2, 0);
+    hang(space, room, null, 'osmaChiroq');
+  },
+  mehmon: (space, room) => bedroom(space, room),
+  kiyim(space, room) {
+    if (!space.wall('kupeShkaf')) space.wall('shkaf');
+    space.wall('shkaf', { prefer: 'corner' });
+    space.wall('ledTryumo');
+    space.wall('poyabzal', { prefer: 'corner' });
+    space.middle('puf');
+    hang(space, room, null, 'osmaChiroq');
+  },
+  sport(space, room) {
+    space.wall('yugurish', { prefer: 'corner' });
+    space.wall('shved', { prefer: 'corner' });
+    if (!space.middle('trenajyor')) space.wall('trenajyor');
+    hang(space, room, null, 'ventilyator');
+  },
+  namoz(space, room) {
+    space.wall('kitobJavon', { prefer: 'corner' });
+    // Joynamozlar yonma-yon
+    const n = Math.min(3, Math.floor((room.w - 0.6) / 0.95));
+    for (let i = 0; i < n; i++) space.put('joynamoz', room.x + room.w / 2 + (i - (n - 1) / 2) * 0.95, room.y + room.d / 2, 0);
+    hang(space, room, null, 'halqaLyustra');
+  },
+  kino(space, room) {
+    const sofa = space.wall('burchakDivan') ?? space.wall('divan');
+    if (sofa) space.wall('tvReyka', { sides: [OPPOSITE[sofa.side]], at: sofa.t }) ?? space.wall('tvTumba');
+    space.wall('kreslo', { prefer: 'corner' });
+    hang(space, room, null, 'liniyaChiroq');
   },
 };
 
@@ -178,7 +231,7 @@ export function furnishRoom(plan, openings, floorIndex, room) {
     space.put('rasm', x, y, SIDES[side].rot);
   };
   rule(space, room);
-  if (room.type === 'living' || room.type === 'bedroom') {
+  if (room.type === 'living' || room.type === 'bedroom' || ['mehmon', 'kino'].includes(room.use)) {
     const half = ITEMS.parda.w / 2;
     const used = [];
     for (const { side, t } of windows) {
@@ -198,106 +251,11 @@ export function furnishRoom(plan, openings, floorIndex, room) {
   });
 }
 
-// ---------- Hovli ----------
+/** Devorga osiladigan jihozlar: bularni design.js bo'sh joy topib osadi. */
+export const HUNG = {
+  bathroom: ['sochiqQuritgich', 'sorgich', 'hammomTokcha'],
+  boiler: ['kollektor', 'kengaytmaBak', 'suvFilter', 'gazDatchik', 'sorgich'],
+  laundry: ['sorgich'],
+};
 
-/**
- * Darvozalar, yo'laklar va mashina joyi. Koordinatalar uy burchagidan.
- * gates: ko'cha devoridagi [x0, x1] ochiq joylar.
- */
-export function yardPaths(plan, { lotW, lotD }) {
-  const { house } = plan;
-  const entry = plan.floors[0].doors.find((d) => d.a === 'outside');
-  const streetY = lotD - house.y;
-  const left = house.x;
-  const right = lotW - house.x - house.w;
-
-  if (entry.dir === 'v') {
-    const west = entry.x < house.w / 2;
-    const room = west ? left : right;
-    // Yon hovli keng bo'lsa, yo'lakdan mashina ham o'tadi va eshikdan nariroqda turadi.
-    const drive = room >= 3.2;
-    const w = drive ? 2.5 : Math.min(1.5, room);
-    const off = Math.min(room - w, 0.6);
-    const x = west ? -off - w : house.w + off;
-    const top = entry.y - 0.75;
-    const paths = [{ x, y: top, w, d: streetY - top }];
-    if (off > 0.05) paths.push({ x: west ? -off : house.w, y: top, w: off, d: 1.5 });
-    const inset = Math.max(0, 0.7 - w / 2);
-    return {
-      paths,
-      gates: [[x + inset, x + w - inset]],
-      car: drive ? { x: x + w / 2, y: top - 2.4 } : null,
-    };
-  }
-
-  const w = 1.5;
-  const paths = [{ x: entry.x - w / 2, y: house.d, w, d: streetY - house.d }];
-  const gates = [[entry.x - 0.65, entry.x + 0.65]];
-  const front = streetY - house.d;
-  const lanes = [];
-  if (left >= 3) lanes.push(-left / 2 - 0.25);
-  if (right >= 3) lanes.push(house.w + right / 2 + 0.25);
-  if (front >= 6.2) lanes.push(entry.x + 3.2, entry.x - 3.2);
-  const lane = lanes.find((x) => x - 1.4 > -house.x && x + 1.4 < lotW - house.x);
-  if (lane === undefined) return { paths, gates, car: null };
-  paths.push({ x: lane - 1.25, y: streetY - 1, w: 2.5, d: 1 });
-  gates.push([lane - 1.25, lane + 1.25]);
-  return { paths, gates, car: { x: lane, y: streetY - 3.4 } };
-}
-
-export function furnishYard(plan, input) {
-  const { house } = plan;
-  const { paths, car } = yardPaths(plan, input);
-  const lot = { x: -house.x + 0.3, y: -house.y + 0.3, w: input.lotW - 0.6, d: input.lotD - 0.6 };
-  const blocked = [
-    { x: -0.5, y: -0.5, w: house.w + 1, d: house.d + 1 },
-    ...paths,
-  ];
-  const items = [];
-  const tryPut = (type, x, y, rot = 0) => {
-    const item = { type, floor: -1, x, y, rot };
-    const f = footprint(item);
-    if (!inside(f, lot) || blocked.some((b) => overlaps(f, b, 0.15))) return false;
-    blocked.push(f);
-    items.push(item);
-    return true;
-  };
-  /** Hovli bo'ylab birinchi bo'sh joyga. order: burchakdan boshlash tartibi. */
-  const search = (type, fromStreet, rot = 0) => {
-    const f = footprint({ type, x: 0, y: 0, rot });
-    for (let j = 0; j <= (lot.d - f.d) / 0.5; j++) {
-      const y = fromStreet ? lot.y + lot.d - f.d / 2 - j * 0.5 : lot.y + f.d / 2 + j * 0.5;
-      for (let x = lot.x + f.w / 2; x <= lot.x + lot.w - f.w / 2 + 1e-6; x += 0.5) {
-        if (tryPut(type, x, y, rot)) return true;
-      }
-    }
-    return false;
-  };
-
-  if (car) tryPut('mashina', car.x, car.y);
-  search('ishkom', false);
-  search('sori', false);
-  // Daraxtlar yer chegarasi bo'ylab.
-  let count = 0;
-  for (let x = lot.x + 1.3; x < lot.x + lot.w && count < 6; x += 3.4) {
-    if (tryPut(['daraxt', 'keksaDaraxt', 'archa'][count % 3], x, lot.y + 1.35)) count++;
-  }
-  for (let y = lot.y + 1.3; y < lot.y + lot.d && count < 12; y += 3.4) {
-    for (const x of [lot.x + 1.35, lot.x + lot.w - 1.35]) {
-      if (tryPut(['daraxt', 'archa', 'keksaDaraxt'][count % 3], x, y)) count++;
-    }
-  }
-  for (let k = 0; k < 3; k++) search('gulzor', true);
-  for (let k = 0; k < 3; k++) search('buta', true);
-  return items;
-}
-
-/** Hovlida buyum uy ichiga kirmaydi va yerdan chiqmaydi. */
-export function clampToYard(item, plan, { lotW, lotD }) {
-  const { house } = plan;
-  const f = footprint(item);
-  const x = clamp(item.x, -house.x + f.w / 2, lotW - house.x - f.w / 2);
-  const y = clamp(item.y, -house.y + f.d / 2, lotD - house.y - f.d / 2);
-  const moved = footprint({ ...item, x, y });
-  return overlaps(moved, { x: 0, y: 0, w: house.w, d: house.d }) ? null : { x, y };
-}
+export { yardPaths, furnishYard, clampToYard, GARDENS } from './garden.js';

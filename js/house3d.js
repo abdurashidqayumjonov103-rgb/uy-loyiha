@@ -2,8 +2,8 @@
 import {
   Group, Mesh, InstancedMesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3, Matrix4, Quaternion, Color, DoubleSide,
 } from '../vendor/three.js';
-import { ITEMS, FLOORS, FACADES, STEPS, FINISHES } from './catalog.js';
-import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn, stairShape } from './geometry.js';
+import { ITEMS, FLOORS, FACADES, STEPS, FINISHES, PATHS } from './catalog.js';
+import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn, stairShape, footprint } from './geometry.js';
 import { yardPaths } from './furnish.js';
 import { mat, wood, chrome, glass, random, scanned } from './materials.js';
 import { buildModel, buildWindow, buildDoor, kit, merge } from './models.js';
@@ -125,7 +125,8 @@ function buildWalls(plan, design, k, cut, stage = DONE) {
     return `${edge ? 'e' : 'i'}${hole ? hole.o.id : ''}`;
   };
   // Yonida yaxlit devor tursa, orasidagi yuz chizilmaydi: qirrasi xonaga ingichka chiziq bo'lib chiqadi.
-  const solid = (x, z) => x > 0 && x < W && z > 0 && z < D && kind(x, z)?.length === 1;
+  const at = (x, z) => (x > 0 && x < W && z > 0 && z < D && kind(x, z)) || '';
+  const solid = (x, z) => at(x, z).length === 1;
   const gaps = (marks, a, b, blocked) => {
     const out = [];
     for (let i = 0; i < marks.length - 1; i++) {
@@ -142,11 +143,12 @@ function buildWalls(plan, design, k, cut, stage = DONE) {
     const faces = key[0] === 'e' ? outer : inner;
     const o = byId.get(key.slice(1));
     const near = 1e-3;
-    const free = {
-      n: gaps(xs, x0, x1, (t) => solid(t, z0 - near)), s: gaps(xs, x0, x1, (t) => solid(t, z1 + near)),
-      w: gaps(zs, z0, z1, (t) => solid(x0 - near, t)), e: gaps(zs, z0, z1, (t) => solid(x1 + near, t)),
-    };
-    const put = (y0, y1) => {
+    const around = (blocked) => ({
+      n: gaps(xs, x0, x1, (t) => blocked(t, z0 - near)), s: gaps(xs, x0, x1, (t) => blocked(t, z1 + near)),
+      w: gaps(zs, z0, z1, (t) => blocked(x0 - near, t)), e: gaps(zs, z0, z1, (t) => blocked(x1 + near, t)),
+    });
+    const open = around(o ? solid : (x, z) => at(x, z).length > 0);
+    const put = (y0, y1, free = open, sides = false) => {
       const t = Math.min(y1, top);
       if (t - y0 < 1e-4) return;
       // Xona tomonga qaragan yuzlar ichki materialda, ko'cha tomoni fasadda.
@@ -155,11 +157,14 @@ function buildWalls(plan, design, k, cut, stage = DONE) {
       for (const [a, b] of free.s) face(z1 > D - 1e-3).wall('h', z1, a, b, y0, t, 1);
       for (const [a, b] of free.w) face(x0 < 1e-3).wall('v', x0, a, b, y0, t, -1);
       for (const [a, b] of free.e) face(x1 > W - 1e-3).wall('v', x1, a, b, y0, t, 1);
+      if (sides) return;
       (cut ? cap : faces).flat(x0, z0, x1, z1, t, 1);
       faces.flat(x0, z0, x1, z1, y0, -1);
     };
     if (!o) {
       put(0, full);
+      // Teshikning yon yuzi faqat teshik balandligida: tepasidagi devor ichida yashirin yuz qolmaydi
+      for (const { o: hole } of openings) put(hole.sill, hole.sill + hole.height, around((x, z) => at(x, z).slice(1) !== hole.id), true);
       return;
     }
     if (o.sill > 0) put(0, o.sill);
@@ -444,8 +449,7 @@ function buildRoof(plan, design, stage) {
 }
 
 /** Hovlidagi haqiqiy maysa: minglab mayda o't barglari. */
-function grass(plan, { lotW: W, lotD: D }, paths) {
-  const { house } = plan;
+function grass({ lotW: W, lotD: D }, lawn) {
   const rnd = random(77);
   const pos = [];
   const nor = [];
@@ -462,10 +466,7 @@ function grass(plan, { lotW: W, lotD: D }, paths) {
   g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
   const want = Math.min(small ? 7000 : 24000, Math.round(W * D * (small ? 25 : 80)));
-  const blocked = [
-    { x: house.x - 0.55, y: house.y - 0.55, w: house.w + 1.1, d: house.d + 1.1 },
-    ...paths.map((p) => ({ x: house.x + p.x - 0.05, y: house.y + p.y - 0.05, w: p.w + 0.1, d: p.d + 0.1 })),
-  ];
+  const [hue, wide, light] = { rulon: [0.225, 0.05, 0.17], urug: [0.215, 0.07, 0.18], oddiy: [0.17, 0.09, 0.2] }[lawn];
   const mesh = new InstancedMesh(g, mat('#ffffff', { rough: 0.75, double: true, yard: true }), want);
   const m = new Matrix4();
   const q = new Quaternion();
@@ -476,18 +477,39 @@ function grass(plan, { lotW: W, lotD: D }, paths) {
     const x = 0.12 + rnd() * (W - 0.24);
     const z = 0.12 + rnd() * (D - 0.24);
     const tall = 0.7 + rnd() * 0.7;
-    if (blocked.some((b) => x > b.x && x < b.x + b.w && z > b.y && z < b.y + b.d)) continue;
     m.compose(new Vector3(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.28), new Vector3(1.2, tall, 1.2));
     mesh.setMatrixAt(n, m);
-    c.setHSL(0.225 + rnd() * 0.05, 0.42 + rnd() * 0.15, 0.17 + rnd() * 0.12);
+    c.setHSL(hue + rnd() * wide, 0.42 + rnd() * 0.15, light + rnd() * 0.12);
     mesh.setColorAt(n, c);
     n++;
   }
   mesh.count = n;
-  mesh.userData.grass = true;
+  mesh.userData.grass = { all: mesh.instanceMatrix.array.slice(0, n * 16), colors: mesh.instanceColor.array.slice(0, n * 3), n };
   mesh.receiveShadow = true;
   mesh.raycast = () => {};
   return mesh;
+}
+
+// Tagida maysa o'smaydigan buyumlar: suv, pol yoki tosh yotadi
+const HARD = ['garaj', 'ikkiGaraj', 'navis', 'kattaHovuz', 'hovuz', 'spa', 'favvora', 'pergola', 'issiqxona', 'tomorqa', 'toshBog', 'mangal', 'mashina', 'yashilDevor'];
+/** Maysani uy, yo'lak va og'ir buyumlar o'rnidan olib tashlaydi. */
+export function trimGrass(mesh, plan, input, items, { porch, roads }) {
+  const { house } = plan;
+  const cut = items.filter((i) => HARD.includes(i.type)).map(footprint);
+  if (porch) cut.push({ x: -0.55, y: -0.55, w: house.w + 1.1, d: house.d + 1.1 });
+  if (roads) cut.push(...yardPaths(plan, input).paths.map((p) => ({ x: p.x - 0.05, y: p.y - 0.05, w: p.w + 0.1, d: p.d + 0.1 })));
+  const { all, colors, n } = mesh.userData.grass;
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const [x, z] = [all[i * 16 + 12] - house.x, all[i * 16 + 14] - house.y];
+    if (cut.some((b) => x > b.x && x < b.x + b.w && z > b.y && z < b.y + b.d)) continue;
+    for (let q = 0; q < 16; q++) mesh.instanceMatrix.array[count * 16 + q] = all[i * 16 + q];
+    for (let q = 0; q < 3; q++) mesh.instanceColor.array[count * 3 + q] = colors[i * 3 + q];
+    count++;
+  }
+  mesh.count = count;
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
 }
 
 /** Atrofdagi mahalla: qo'shni uylar, devorlar va daraxtlar. Ko'cha narigi tomoni faqat ichkaridan ko'rinadi. */
@@ -600,7 +622,7 @@ function around({ lotW: W, lotD: D }) {
 }
 
 /** Yer, ko'cha, yo'laklar va devor. Koordinatalar yer burchagidan. */
-export function buildLand(plan, input) {
+export function buildLand(plan, input, { path = 'tosh', lawn = 'rulon' } = {}) {
   const { lotW: W, lotD: D } = input;
   const { house } = plan;
   const group = new Group();
@@ -616,7 +638,7 @@ export function buildLand(plan, input) {
     return mesh;
   };
   ground(400, 400, W / 2, D / 2, -0.03, mat('#4f5a35', { map: 'maysa', yard: true, vary: true }));
-  ground(W, D, W / 2, D / 2, 0, mat('#43592a', { map: 'maysa', yard: true, vary: true })).userData.pick = { kind: 'yard' };
+  ground(W, D, W / 2, D / 2, 0, mat({ rulon: '#43592a', urug: '#4b6030', oddiy: '#5d6236' }[lawn], { map: 'maysa', yard: true, vary: true })).userData.pick = { kind: 'yard' };
   ground(400, 6, W / 2, D + 5, -0.012, mat('#5c5e60', { map: 'asfalt', yard: true }));
   ground(400, 1.9, W / 2, D + 1.05, 0.004, mat('#a39c90', { map: 'trotuar', yard: true }));
   const k = kit(group);
@@ -625,8 +647,10 @@ export function buildLand(plan, input) {
   k.box(400, 0.13, 0.15, W / 2, -0.03, D + 2.05, mat('#a5a19a', { map: 'beton', yard: true }));
 
   const { gates, paths } = yardPaths(plan, input);
-  const stone = mat('#958c80', { map: 'tosh_yol', yard: true });
-  for (const p of paths) ground(p.w, p.d, house.x + p.x + p.w / 2, house.y + p.y + p.d / 2, 0.012, stone);
+  const stone = mat(PATHS[path].color, { map: PATHS[path].texture, yard: true });
+  const roads = new Group(); // hovli bosqichigacha ko'rinmaydi
+  roads.name = 'roads';
+  for (const p of paths) roads.add(ground(p.w, p.d, house.x + p.x + p.w / 2, house.y + p.y + p.d / 2, 0.012, stone));
   // Uy atrofidagi beton yo'lak
   const rim = 0.5;
   const porch = new Group(); // bo'sh yerda bo'lmaydi
@@ -678,7 +702,7 @@ export function buildLand(plan, input) {
   const picks = group.children.filter((m) => m.userData.pick);
   picks.forEach((m) => group.remove(m));
   porch.add(merge(step.group));
-  land.add(...picks, merge(group), porch, grass(plan, input, paths), ...around(input));
+  land.add(...picks, merge(group), porch, roads, grass(input, lawn), ...around(input));
   return land;
 }
 

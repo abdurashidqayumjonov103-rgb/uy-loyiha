@@ -6,7 +6,8 @@ export const PLUMBING = [
   { name: 'Rakovina va kran', items: ['tulipRakovina', 'rakovina', 'osmaRakovina', 'ikkiRakovina'] },
   { name: 'Vanna va dush', items: ['vanna', 'erkinVanna', 'dush', 'shishaDush'] },
   { name: 'Issiq suv va isitish', items: ['boyler', 'kotyol', 'radiator', 'sochiqQuritgich'] },
-  { name: 'Kir yuvish va saqlash', items: ['kirMashina', 'kirKolonna', 'penal', 'hammomTokcha', 'sorgich'] },
+  { name: 'Qozonxona jihozlari', items: ['polKotyol', 'bak', 'kollektor', 'kengaytmaBak', 'nasosStansiya', 'suvFilter', 'gazDatchik'] },
+  { name: 'Kir yuvish va saqlash', items: ['kirMashina', 'kirKolonna', 'kirTumba', 'penal', 'hammomTokcha', 'sorgich'] },
 ];
 
 export const PRODUCTS = {
@@ -85,6 +86,45 @@ export const PRODUCTS = {
     need: "Suvlisiga isitish quvuri, elektrlisiga himoyalangan rozetka. Suvdan kamida 60 sm narida.",
     good: "Sochiq quruq, hammomda mog'or kamayadi.", bad: "Suvlisi yozda isitish o'chsa, sovuq turadi.",
   },
+  polKotyol: {
+    what: "Polda turadigan gaz qozon. Katta uyni bak bilan birga isitadi.", where: "Alohida qozonxonada, yonmaydigan polda. Oldida kamida 1 m, yonida 10-20 sm bo'sh joy.",
+    need: "Gaz xizmatining loyihasi va ruxsati, mo'ri, tashqariga ochiladigan deraza yoki panjara. Faqat litsenziyali usta ulaydi.",
+    good: "Kuchli, uzoq xizmat qiladi, ba'zisi tok o'chsa ham ishlaydi.", bad: "Alohida xona va mo'ri kerak.",
+  },
+  bak: {
+    what: "Issiq suv zaxirasi (boyler-bak). Qozon uni ichidagi spiral orqali isitadi.", where: "Qozon yonida, tekis mustahkam polda. 200 litrlisi suv bilan 250 kg dan oshadi.",
+    need: "Saqlagich klapan, aylanma nasos va qozondan ikki quvur. 4-6 kishiga 150-200 litr.",
+    good: "Ikki-uch kran birga ochilsa ham issiq suv yetadi.", bad: "Joy oladi, qozonsiz ishlamaydi.",
+  },
+  nasosStansiya: {
+    what: "Quduq yoki bakdan suv olib, bosimni bir xil ushlab turadigan nasos.", where: "Pol yoki tokchada, sovuq tushmaydigan joyda. Tagiga rezina qo'yiladi.",
+    need: "Alohida rozetka, teskari klapan va filtr. Quduq 8 m dan chuqur bo'lsa, chuqurlik nasosi kerak.",
+    good: "Shahar suvi past bo'lsa ham dush kuchli oqadi.", bad: "Ishlaganda shovqini bor.",
+  },
+  kollektor: {
+    what: "Tyopliy pol va radiator quvurlari yig'iladigan taqsimlagich, nasoslari bilan.", where: "Qozonxona yoki yo'lak devorida, poldan 50-100 sm.",
+    need: "Har konturga alohida jo'mrak va oqim o'lchagich, havo chiqargich, aralashtirish uzeli.",
+    good: "Har xonaning issig'i alohida sozlanadi.", bad: "Yomon sozlansa, bir xona issiq, biri sovuq bo'ladi.",
+  },
+  kengaytmaBak: {
+    what: "Suv isiganda ortgan hajmini oladigan qizil bak.", where: "Isitish tizimining qaytish quvurida, nasosdan oldin.",
+    need: "Hajmi tizimdagi suvning 10% i atrofida. Yiliga bir marta havosi tekshiriladi.",
+    good: "Quvur va qozonni ortiqcha bosimdan saqlaydi.", bad: "Kichik tanlansa, klapandan suv tomaveradi.",
+  },
+  suvFilter: {
+    what: "Uyga kirgan suvni qum, zang va hiddan tozalaydigan uch bosqichli filtr.", where: "Suv kirish joyida, hisoblagichdan keyin. Tagida kolba yechiladigan 10-15 sm joy.",
+    need: "Oldi va orqasida jo'mrak, aylanma yo'l. Ichi 3-6 oyda almashtiriladi.",
+    good: "Kran, mashina va qozon uzoqroq yashaydi.", bad: "Vaqtida almashtirilmasa, bosim tushadi.",
+  },
+  gazDatchik: {
+    what: "Gaz sizsa ovoz chiqarib, klapanni yopadigan datchik.", where: "Tabiiy gaz yengil: shiftdan 30 sm pastda. Suyultirilgan gaz og'ir: poldan 30 sm balandda.",
+    need: "Rozetka va gaz quvuridagi elektr klapan. Yoniga is gazi (CO) datchigi ham qo'ying.",
+    good: "Eng arzon va eng muhim himoya.", bad: "Har oyda tugmasi bosib tekshiriladi, 5-7 yilda almashtiriladi.",
+  },
+  kirTumba: {
+    what: "Kir moykasi, stoli va osma shkafi birga.", where: "Kir mashinasi yonida, stol usti 85-90 sm.", need: "Issiq va sovuq suv, 40-50 mm oqova.",
+    good: "Qo'lda yuvish, saralash va kukun saqlash bir joyda.", bad: "Kamida 120 sm devor kerak.",
+  },
   kirMashina: {
     what: "Kir yuvish mashinasi, chuqurligi 40-60 sm.", where: "Tekis, qattiq polda. Orqasida 5-10 sm quvur joyi qoladi.",
     need: "Sovuq suv jo'mragi, 40-50 mm oqova, yerga ulangan alohida rozetka.", good: "Rakovina tagiga sig'adigan pastlari ham bor.", bad: "Pol notekis bo'lsa, silkinadi.",
@@ -161,10 +201,9 @@ export const BEFORE = [
 ];
 export const AFTER = [
   { title: 'Gaz va kotyolni ishga tushirish', who: 'Litsenziyali gaz ustasi', text: "Gazni faqat ruxsati bor usta ulaydi. Mo'ri tortishi va gaz sizishi tekshiriladi." },
-  { title: 'Hovli', who: "Bog'bon, tosh teruvchi, payvandchi", text: "Yo'lak, darvoza, devor-to'siq, sug'orish va daraxtlar. Og'ir texnika chiqib bo'lgach boshlanadi." },
   { title: 'Kadastr', who: 'Kadastr xodimi', text: "Bitgan uy o'lchanib, ro'yxatdan o'tkaziladi va sizning nomingizga yoziladi." },
 ];
-/** Asosiy 13 ustadan tashqari yana kimlar kerak bo'ladi. */
+/** Asosiy 14 ustadan tashqari yana kimlar kerak bo'ladi. */
 export const HELPERS = [
   ['Prorab (ish boshi)', "Ustalarni navbatga qo'yadi, material va sifatni tekshiradi. O'zingiz har kuni borolmasangiz, kerak."],
   ['Texnik nazoratchi', "Beton, armatura va belbog'ni yopilishidan oldin tekshiradi. Ustalardan mustaqil bo'lsin."],
@@ -181,6 +220,24 @@ export const ORDER_RULES = [
   ["Styajka", "To'liq qurishi 4 haftacha. Unga qadar laminat terilmaydi va tyopliy pol yoqilmaydi."],
   ["Mebel o'lchovi", "Oshxona loyihasini elektrik va santexnikdan oldin chizdiring, rozetka va quvur o'z joyida chiqsin."],
   ["Fasad", "Romlar o'rnatilib, devor qurigandan keyin. Aks holda namlik ichida qoladi."],
+];
+/** Hovli ishlarining navbati va o'lchamlari. */
+export const YARD_RULES = [
+  ['Navbati', "Avval basseyn chuquri va garaj (texnika kirib turganda), keyin suv va kabel, yo'lak, oxirida ko'kat."],
+  ['Garaj', "Bir mashinaga ichi kamida 3x5,5 m, qulayi 3,5x6 m. Darvozasi eni 2,5 m, balandligi 2,2 m. Pastida shamollatish teshigi bo'lsin."],
+  ['Basseyn joyi', "Quyoshli, shamoldan pana, daraxtdan uzoq. Uy poydevoridan kamida 3 m, konstruktor bilan kelishing."],
+  ['Basseyn xavfsizligi', "Bola bor uyda atrofiga 1,2 m to'siq yoki qattiq qopqoq. Chiroqlari 12 voltli bo'ladi."],
+  ["Yo'lak", "Piyodaga eni 1,2 m, mashinaga 2,5-3 m. Tagida 10-15 sm shag'al va 5 sm qum. Mashina yuradigan joyga plitka 6-8 sm qalin."],
+  ["Sug'orish", "Gazonga erta tongda purkagich, buta va daraxtga tomchilatib. Suv va kabel yo'lak tagidan quvur ichida o'tadi."],
+  ['Mangal', "Uy va daraxt shoxidan kamida 3-4 m, tutun shamol bilan uyga kirmaydigan tomonda."],
+];
+/** Qozonxonaga qo'yiladigan asosiy talablar. Aniq qoidani gaz xizmati aytadi. */
+export const BOILER_RULES = [
+  ["Xonasi", "Kamida 4-6 m², shifti 2,2-2,5 m dan baland, derazasi ko'chaga ochiladi. Devor va pol yonmaydigan materialdan."],
+  ['Havo', "Pastda havo kiradigan, tepada chiqadigan panjara. Ular hech qachon yopilmaydi."],
+  ["Mo'ri", "Har qozonga alohida, tomdan 0,5 m baland. Yiliga tozalanadi."],
+  ["Poli", "Kafel va trap: quvur yorilsa, suv xonaga yoyilmaydi."],
+  ['Ruxsat', "Loyiha va ulashni faqat gaz xizmati va litsenziyali tashkilot qiladi."],
 ];
 /** Tyopliy pol qatlamlari, pastdan tepaga. */
 export const WARM_FLOOR = [
@@ -200,4 +257,5 @@ export const SOURCES = [
   ['kslux.uz: kafel', 'https://kslux.uz/catalog/keramogranit/'], ['service-eco.uz: usta haqi', 'https://service-eco.uz/elektrik/montazh-elektrosetej/'],
   ['ustabor.uz: uy qurish narxi', 'https://www.ustabor.uz/ru/blog/stroitelstvo-doma-v-tashkente-ceny-za-m-v-2026-godu'], ['zeromaxgroup.ae: loyiha va geologiya', 'https://zeromaxgroup.ae/ru/blog/razreshenie-na-stroitelstvo-doma'],
   ['rynokmetallov.ru: armatura', 'https://rynokmetallov.ru/news/111104'],
+  ['prom.uz: rulon gazon', 'https://www.prom.uz/section/gazony-rulonnye/'], ['glotr.uz: bruschatka', 'https://glotr.uz/plitka-bruschatka-p-1009456/'],
 ];

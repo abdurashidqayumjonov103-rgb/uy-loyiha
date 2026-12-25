@@ -11,9 +11,9 @@ import {
 } from './geometry.js';
 import { clampToYard } from './furnish.js';
 import { fitOnWall } from './design.js';
-import { buildHouse, buildLand, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
+import { buildHouse, buildLand, trimGrass, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
 import { preload } from './models.js';
-import { present } from './works.js';
+import { present, STEP } from './works.js';
 import { SKY_TURN, loadSky, settled, loading, setGpu, whenModel } from './assets.js';
 import { setTap, setSky, glassUniform, isOutdoor } from './materials.js';
 import { createLight, giUniforms, lit as teach } from './gi.js';
@@ -575,7 +575,24 @@ export function createViewer(box, hooks) {
   // ---------- Sahna ----------
 
   /** Uy atrofidagi beton yo'lak va zinapoya bo'sh yerda ko'rinmaydi. */
-  const showPorch = () => landRoot.traverse((o) => { if (o.name === 'porch') o.visible = work === null || work > 0; });
+  function showPorch() {
+    const on = { porch: work === null || work > 0, roads: work === null || work >= STEP.hovli };
+    landRoot.traverse((o) => {
+      if (Object.hasOwn(on, o.name)) o.visible = on[o.name];
+    });
+    mow(on);
+  }
+  let mowed = '';
+  /** Maysa basseyn, garaj va yo'lak ustidan chiqib turmaydi. */
+  function mow(on = { porch: work === null || work > 0, roads: work === null || work >= STEP.hovli }) {
+    const lawn = plants().find((o) => o.userData.grass);
+    if (!lawn) return;
+    const mine = design.items.filter((i) => i.floor < 0 && here(i.type));
+    const key = JSON.stringify([lawn.uuid, on, mine.map((i) => [i.type, i.x, i.y, i.rot])]);
+    if (key === mowed) return;
+    mowed = key;
+    trimGrass(lawn, plan, input, mine, on);
+  }
 
   function rebuildHouse() {
     if (house) {
@@ -615,6 +632,7 @@ export function createViewer(box, hooks) {
       disposeTree(g);
     }
     items = next;
+    mow();
     home.updateMatrixWorld(true);
     indoorLight();
     rebake(false);
@@ -757,13 +775,15 @@ export function createViewer(box, hooks) {
     hooks.onBusy(late ? `${ITEMS[late.userData.item.type].name} yuklanmoqda…` : null);
   }
 
-  const buildYardOnce = () => { if (yardOf !== plan) buildYard(); };
+  const buildYardOnce = () => { if (yardOf !== plan || yardLook !== `${design.house.path}|${design.house.lawn}`) buildYard(); };
+  let yardLook = '';
   let yardOf = null; // hovli qaysi reja uchun chizilgan
   function buildYard() {
     yardOf = plan;
+    yardLook = `${design.house.path}|${design.house.lawn}`;
     disposeTree(landRoot);
     landRoot.clear();
-    landRoot.add(buildLand(plan, input));
+    landRoot.add(buildLand(plan, input, design.house));
     showPorch();
     showStreet();
     // Minglab maysa va daraxt sichqoncha ostida tekshirilmaydi.
@@ -1277,6 +1297,7 @@ export function createViewer(box, hooks) {
       settled().then(() => preload(types));
     },
     refresh(what) {
+      buildYardOnce();
       if (what !== 'items') {
         rebuildHouse();
         relight();

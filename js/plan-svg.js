@@ -1,5 +1,8 @@
 // Rejani SVG matniga aylantiradi. Hamma o'lcham metrda.
 
+import { yardPaths } from './garden.js';
+import { footprint } from './geometry.js';
+
 const n = (v) => String(Math.round(v * 1000) / 1000);
 export const meters = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
@@ -83,7 +86,9 @@ export function renderFloor(plan, floorIndex, { small = false } = {}) {
   return `<svg viewBox="${box}" class="plan" ${a11y}>${body}</svg>`;
 }
 
-export function renderSite(plan, { lotW, lotD }) {
+/** yard: hovlidagi buyumlar, uy burchagidan hisoblangan. */
+export function renderSite(plan, input, yard = []) {
+  const { lotW, lotD } = input;
   const { x, y, w, d } = plan.house;
   const f = Math.max(lotW, lotD) / 18;
   const entry = plan.floors[0].doors.find((v) => v.a === 'outside');
@@ -97,8 +102,23 @@ export function renderSite(plan, { lotW, lotD }) {
   const street = f * 1.7;
   const side = f * 1.6;
   const box = [-side, -side, lotW + side * 1.3, lotD + side + street].map(n).join(' ');
+  const NAMES = { garaj: 'Garaj', ikkiGaraj: 'Garaj', navis: 'Navis', kattaHovuz: 'Basseyn', hovuz: 'Basseyn', spa: '' };
+  const roads = yardPaths(plan, input).paths.map((p) => `<rect x="${n(x + p.x)}" y="${n(y + p.y)}" width="${n(p.w)}" height="${n(p.d)}" class="road"/>`).join('');
+  const extra = yard.map((i) => {
+    const s = footprint(i);
+    const [cx, cy] = [x + s.x + s.w / 2, y + s.y + s.d / 2];
+    if (/^(daraxt|keksaDaraxt|archa|buta|yashilDevor)$/.test(i.type)) {
+      return i.type === 'yashilDevor' ? `<rect x="${n(x + s.x)}" y="${n(y + s.y)}" width="${n(s.w)}" height="${n(s.d)}" class="green"/>` : `<circle cx="${n(cx)}" cy="${n(cy)}" r="${i.type === 'buta' ? 0.45 : 1}" class="green"/>`;
+    }
+    if (NAMES[i.type] === undefined) return '';
+    const label = NAMES[i.type];
+    const size = Math.min(f * 0.8, fit(label || 'x', Math.max(s.w, s.d), f));
+    const turn = s.d > s.w ? ` transform="rotate(-90 ${n(cx)} ${n(cy)})"` : '';
+    return `<rect x="${n(x + s.x)}" y="${n(y + s.y)}" width="${n(s.w)}" height="${n(s.d)}" class="${/garaj|navis/i.test(i.type) ? 'garage' : 'pool'}"/>${label ? `<g${turn}>${text(cx, cy + size * 0.35, size, label, /garaj|navis/i.test(i.type) ? 'house-text' : 'pool-text')}</g>` : ''}`;
+  }).join('');
   return `<svg viewBox="${box}" class="site" role="img" aria-label="Uyning yerdagi o'rni">
     <rect width="${n(lotW)}" height="${n(lotD)}" class="lot"/>
+    ${roads}${extra}
     <rect y="${n(lotD)}" width="${n(lotW)}" height="${n(street)}" class="street"/>
     ${text(lotW / 2, lotD + street * 0.65, f, "Ko'cha", 'street-text')}
     <rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(d)}" class="walls"/>

@@ -55,9 +55,9 @@ test("oqova quvuri eshikni kesib o'tmaydi", () => {
 });
 
 test('har bir usta uchun hisob chiqadi', () => {
-  for (const { plan, design } of cases) {
+  for (const { plan, input, design } of cases) {
     for (const w of WORKS) {
-      const rows = bill(plan, design, w.id);
+      const rows = bill(plan, design, w.id, input);
       assert.ok(rows.length, w.id);
       for (const r of rows) assert.ok(r.name && r.unit && Number.isFinite(r.qty) && r.qty > 0, `${w.id} ${r.name} ${r.qty}`);
     }

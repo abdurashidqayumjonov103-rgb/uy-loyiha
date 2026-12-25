@@ -172,6 +172,11 @@ const MODELS = {
   binafsha: ['periwinkle_plant', { h: 0.36 }, 0, 512, 5000],
   gazaniya: ['flower_gazania', { h: 0.36 }, 0, 512, 4000],
   mashina: ['covered_car', { d: 4.4 }, 0, 1024, 6000],
+  tosh: ['namaqualand_boulder_05', { w: 1.1 }, 0, 512, 2200],
+  tosh2: ['namaqualand_boulder_06', { h: 0.65 }, 0, 512, 2200],
+  temirJavon: ['steel_frame_shelves_01', { h: 1.95 }, 0, 512, 2500],
+  asbobQuti: ['metal_tool_chest', { w: 0.7 }, 0, 512, 3500],
+  shina: ['old_tyre', { w: 0.62 }, 0, 512, 1800],
   // Daraxtlar @dgreenheck/ez-tree bilan yasalgan
   daraxt: ['trees/daraxt.glb', { h: 4.3 }, 0, 512],
   daraxt2: ['trees/daraxt2.glb', { h: 4.6 }, 0, 512],

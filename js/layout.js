@@ -13,6 +13,9 @@ const HALL_W = 2.4;
 const BATH_W = 2.2;
 const BATH_D = 2.6;
 const MAX_EXTRAS = 7; // bir qavatga
+/** Garaj o'lchami, metr. Hovlidagi buyum ham shunday (catalog.js). */
+export const GARAGE = { 1: { w: 3.6, d: 6 }, 2: { w: 6.2, d: 6 } };
+const POOL_STRIP = 4.8; // basseyn va atrofidagi yo'lak uchun eng tor joy
 
 export const LIMITS = {
   lotW: { min: 5, max: 100 },
@@ -22,6 +25,17 @@ export const LIMITS = {
   bedrooms: { min: 1, max: 8, whole: true },
   bathrooms: { min: 1, max: 4, whole: true },
 };
+
+/** Qo'shimcha xonaning vazifasi. size: kattaroq xona kerak bo'lsa, soni katta. */
+export const USES = {
+  kabinet: { name: 'Kabinet', size: 3 }, bolalar: { name: 'Bolalar xonasi', size: 5 }, mehmon: { name: 'Mehmon yotoqxonasi', size: 4 },
+  kiyim: { name: 'Kiyinish xonasi', size: 1 }, sport: { name: 'Sport xonasi', size: 6 }, namoz: { name: 'Namozxona', size: 2 }, kino: { name: 'Kino xonasi', size: 7 },
+};
+/** Odam belgilaydigan qo'shimchalar. Eski loyihada bo'lmasligi mumkin, unda yo'q deb olinadi. */
+export const NO_WANTS = { boiler: false, laundry: false, rooms: [], garage: 0, pool: false };
+export const withWants = (input) => ({ ...NO_WANTS, ...input });
+const okWants = ({ boiler, laundry, rooms, garage, pool }) => [boiler, laundry, pool].every((v) => typeof v === 'boolean')
+  && [0, 1, 2].includes(garage) && Array.isArray(rooms) && rooms.every((u) => Object.hasOwn(USES, u)) && new Set(rooms).size === rooms.length;
 
 const FIELD_NAMES = {
   lotW: 'Yerning eni',
@@ -176,6 +190,18 @@ function bestFloor(L, S, spec, rows) {
 }
 
 /** Joylashuvdan u/v o'qidagi xona, eshik va derazalarni yasaydi. */
+/** Hammom o'rinlaridan qaysi biri qozonxona, qaysi biri kirxona bo'ladi: oshxona yonida va orqa qatorda bo'lgani ma'qul. */
+function service(spec, found) {
+  const role = new Map();
+  const cells = [[found.back, 0], [found.front, 1]].flatMap(([row, front]) => row.cells.map((c, i) => ({
+    c, front, near: [row.cells[i - 1]?.type, row.cells[i + 1]?.type],
+  }))).filter(({ c }) => c.type === 'bathroom');
+  const cost = ({ front, near }) => front + (near.includes('kitchen') ? 0 : 2) + (near.includes('bedroom') ? 1.5 : 0);
+  cells.sort((a, b) => cost(a) - cost(b));
+  for (const type of ['boiler', 'laundry']) if (spec[type]) role.set(cells.shift().c, type);
+  return role;
+}
+
 function buildFloor(L, S, spec, found, level, counters) {
   const r = (S - CORRIDOR) / 2;
   const rowL = L - found.wing;
@@ -196,6 +222,7 @@ function buildFloor(L, S, spec, found, level, counters) {
   const door = (axis, u, v, width, a, b) => doors.push({ axis, u, v, width, a, b });
   const window_ = (axis, u, v, width, room) => windows.push({ axis, u, v, width, room: room.id });
 
+  const role = service(spec, found);
   const corridor = add('corridor', "Yo'lak", 0, r, rowL, CORRIDOR);
 
   for (const [row, isFront] of [[found.back, false], [found.front, true]]) {
@@ -230,9 +257,12 @@ function buildFloor(L, S, spec, found, level, counters) {
       const owner = [next, prev].find((x) => usable(x) && x.type === 'bedroom')
         ?? [next, prev].find(usable);
       const rear = r - BATH_D;
-      const split = owner && rear >= 1.5;
+      // Qozonxonaga deraza shart, shuning uchun u tashqi devorgacha boradi.
+      const split = owner && rear >= 1.5 && role.get(c) !== 'boiler';
       const depth = split ? BATH_D : r;
-      const bath = add('bathroom', 'Hammom', c.u, isFront ? v0 : r - depth, c.len, depth, spec.totalBaths > 1);
+      const type = role.get(c) ?? 'bathroom';
+      const name = { bathroom: 'Hammom', boiler: 'Qozonxona', laundry: 'Kirxona' }[type];
+      const bath = add(type, name, c.u, isFront ? v0 : r - depth, c.len, depth, type === 'bathroom' && spec.totalBaths > 1);
       door('u', mid, corridorWall, 0.8, corridor.id, bath.id);
       if (!split) {
         window_('u', mid, outerWall, 0.6, bath);
@@ -279,8 +309,34 @@ function houseSizes(lotW, lotD, area) {
   return out;
 }
 
+/**
+ * Uyning yerdagi joyi. Garaj yoki basseyn so'ralgan bo'lsa, bo'sh joy bir tomonga yig'iladi.
+ * miss: so'ralganlardan sig'maydiganlari uchun jarima.
+ */
+function settle(variant, { lotW, lotD, garage, pool }, size, turned) {
+  const y = Math.max(MARGIN, lotD - size.d - Math.min(3, lotD - size.d - MARGIN));
+  const west = lotW - MARGIN - size.w;
+  if (!garage && !pool) return { x: turned ? (lotW - size.w) / 2 : west, y, miss: 0 };
+  const hall = variant.id === 'dahliz';
+  // Burilgan dahlizli uyda kirish o'ng tomonda
+  const x = turned && hall ? MARGIN : west;
+  const strip = west; // yon tomondagi bo'sh joy
+  let miss = 0;
+  let long = lotD; // garajdan keyin yon tomonda qolgan uzunlik
+  if (garage) {
+    const { w, d } = GARAGE[garage];
+    const side = turned === hall; // kirish yon devorda
+    const deep = side ? y + size.d / 2 - 0.75 : y + size.d;
+    if (strip < w + 0.8 || deep < d + 0.3) miss += 14;
+    else long = side ? deep - d : Math.max(0, deep - d);
+  }
+  if (pool && y < POOL_STRIP && !(strip >= POOL_STRIP && long >= 7)) miss += 8;
+  return { x, y, miss };
+}
+
 function findVariant(variant, input) {
-  const { lotW, lotD, floors, bedrooms, bathrooms } = input;
+  const { lotW, lotD, floors, bedrooms, bathrooms, boiler, laundry } = input;
+  const wanted = input.rooms.length;
   let best = null;
 
   for (const size of houseSizes(lotW, lotD, input.houseSotix * 100)) {
@@ -289,52 +345,58 @@ function findVariant(variant, input) {
       const S = (turned ? size.w : size.d) - 2 * EDGE;
       const memo = new Map();
       const rows = new Map();
-      const solve = (level, beds, baths) => {
-        const key = `${level}/${beds}/${baths}`;
+      const place = settle(variant, input, size, turned);
+      if (best && best.score <= place.miss) continue;
+      // need: shu qavatda kamida shuncha qo'shimcha xona bo'ladi, ular uchun jarima yo'q
+      const solve = (level, beds, baths, need) => {
+        const key = `${level}/${beds}/${baths}/${need}`;
         if (memo.has(key)) return memo.get(key);
         let top = null;
-        for (const extras of range(MAX_EXTRAS + 1)) {
-          if (top && top.score <= extras * 4) break;
+        for (let extras = need; extras <= MAX_EXTRAS; extras++) {
+          if (top && top.score <= (extras - need) * 4) break;
+          const extra = level === 0 ? { boiler, laundry } : {};
           const spec = {
-            living: level === 0, kitchen: level === 0, bedrooms: beds, bathrooms: baths, extras,
+            ...extra,
+            living: level === 0, kitchen: level === 0, bedrooms: beds, bathrooms: baths + Boolean(extra.boiler) + Boolean(extra.laundry), extras,
             stairs: floors === 2, hall: level === 0 && variant.id === 'dahliz',
             wing: level === 0 && variant.id === 'zal',
           };
           const found = bestFloor(L, S, spec, rows);
-          if (found && (!top || found.score < top.score)) top = { score: found.score, spec, found };
+          const score = found && found.score - need * 4;
+          if (found && (!top || score < top.score)) top = { score, spec, found };
         }
         memo.set(key, top);
         return top;
       };
 
       const splits = [];
-      if (floors === 1) splits.push([[bedrooms, bathrooms]]);
+      if (floors === 1) splits.push([[bedrooms, bathrooms, wanted]]);
       else {
         for (const b of range(bedrooms)) {
           // Hammom bittadan ko'p bo'lsa, har qavatda kamida bittasi turadi.
           const baths = bathrooms === 1 ? [1] : range(bathrooms - 1).map((n) => n + 1);
-          for (const t of baths) splits.push([[b, t], [bedrooms - b, bathrooms - t]]);
+          for (const t of baths) for (const n of range(wanted + 1)) splits.push([[b, t, n], [bedrooms - b, bathrooms - t, wanted - n]]);
         }
       }
       for (const split of splits) {
         const parts = [];
-        for (const [level, [b, t]] of split.entries()) {
-          const part = solve(level, b, t);
+        for (const [level, [b, t, n]] of split.entries()) {
+          const part = solve(level, b, t, n);
           if (!part) break;
           parts.push(part);
           if (best && parts.reduce((sum, p) => sum + p.score, 0) >= best.score) break;
         }
         if (parts.length < split.length) continue;
         // Uzun tomoni ko'chaga qaragan uy biroz afzal.
-        const score = parts.reduce((sum, p) => sum + p.score, turned ? 0.5 : 0);
-        if (!best || score < best.score) best = { score, size, turned, L, S, parts };
+        const score = parts.reduce((sum, p) => sum + p.score, (turned ? 0.5 : 0) + place.miss);
+        if (!best || score < best.score) best = { score, size, turned, L, S, parts, place };
       }
     }
   }
   return best && assemble(variant, input, best);
 }
 
-function assemble(variant, input, { size, turned, L, S, parts }) {
+function assemble(variant, input, { size, turned, L, S, parts, place }) {
   const extras = parts.reduce((sum, p) => sum + p.spec.extras, 0);
   const counters = {};
   // Ko'cha pastda: old qator (yoki burilgan uyda kirish tomoni) pastga qaraydi.
@@ -357,11 +419,17 @@ function assemble(variant, input, { size, turned, L, S, parts }) {
     };
   });
 
-  const { lotW, lotD } = input;
-  // Yon kirish chapda, shuning uchun hovli ham chap tomonda qoladi.
-  const x = turned ? (lotW - size.w) / 2 : lotW - MARGIN - size.w;
-  const y = Math.max(MARGIN, lotD - size.d - Math.min(3, lotD - size.d - MARGIN));
-  return { id: variant.id, name: variant.name, about: variant.about, extras, house: { x, y, ...size }, floors };
+  // Qo'shimcha xonalarga vazifa: kattasi sport yoki kinoga, kichigi kiyinishga
+  const spare = floors.flatMap((f) => f.rooms).filter((r) => r.type === 'extra');
+  const uses = [...input.rooms].sort((a, b) => USES[b].size - USES[a].size);
+  const large = [...spare].sort((a, b) => b.area - a.area);
+  uses.forEach((use, i) => Object.assign(large[i], { use, name: USES[use].name }));
+  const free = spare.filter((r) => !r.use);
+  free.forEach((r, i) => { r.name = free.length > 1 ? `${TYPES.extra.name} ${i + 1}` : TYPES.extra.name; });
+  for (const r of spare) r.base = { use: r.use, name: r.name };
+  return {
+    id: variant.id, name: variant.name, about: variant.about, extras: extras - uses.length, house: { x: place.x, y: place.y, ...size }, floors,
+  };
 }
 
 const findAll = (input) => VARIANTS.map((v) => findVariant(v, input)).filter(Boolean);
@@ -370,7 +438,7 @@ const works = (input) => VARIANTS.some((v) => findVariant(v, input));
 // ---------- Xatolar ----------
 
 function validate(input) {
-  const errors = [];
+  const errors = okWants(input) ? [] : [{ field: 'rooms', message: "Qo'shimcha xonalar noto'g'ri tanlangan." }];
   for (const [field, { min, max, whole }] of Object.entries(LIMITS)) {
     const value = input[field];
     if (!Number.isFinite(value) || value < min || value > max || (whole && !Number.isInteger(value))) {
@@ -383,6 +451,17 @@ function validate(input) {
 
 /** Reja chiqmaganda ishlaydigan eng yaqin o'zgarishni topadi. */
 function explain(input, maxSotix) {
+  if (input.rooms.length || input.boiler || input.laundry) {
+    for (let n = input.rooms.length - 1; n >= 0; n--) {
+      if (works({ ...input, rooms: input.rooms.slice(0, n) })) {
+        const room = n ? `Belgilangan qo'shimcha xonalardan ko'pi bilan ${n} tasi sig'adi` : "Bu uyga belgilangan qo'shimcha xona sig'maydi";
+        return { field: 'rooms', message: `${room}. Keraksizini olib tashlang yoki uyni kattaroq qiling.` };
+      }
+    }
+    if (works({ ...input, rooms: [], boiler: false, laundry: false })) {
+      return { field: 'rooms', message: "Qozonxona yoki kirxonaga joy yetmaydi. Bittasini olib tashlang yoki uyni kattaroq qiling." };
+    }
+  }
   for (let n = input.bedrooms - 1; n >= 1; n--) {
     if (works({ ...input, bedrooms: n })) {
       return { field: 'bedrooms', message: `Bu uyga ko'pi bilan ${n} ta yotoqxona sig'adi. Sonini kamaytiring yoki uyni kattaroq qiling.` };
@@ -405,7 +484,8 @@ function explain(input, maxSotix) {
   return { field: 'houseSotix', message: "Bu o'lchamlarga reja chiqmadi. Uyni kattaroq qiling yoki xonalarni kamaytiring." };
 }
 
-export function generatePlans(input) {
+export function generatePlans(raw) {
+  const input = withWants(raw);
   const errors = validate(input);
   if (errors.length) return { ok: false, errors };
 

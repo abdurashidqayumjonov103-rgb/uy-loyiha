@@ -12,7 +12,7 @@
 <body>
   <header class="top">
     <h1>Uyingizni noldan o'zingiz quring</h1>
-    <p>Yer o'lchamini kiriting, rejani tanlang va poydevordan mebelgacha xohlaganingizdek ko'taring.</p>
+    <p>Yer o'lchamini kiriting, rejani tanlang va poydevordan hovligacha xohlaganingizdek ko'taring.</p>
   </header>
 
   <main class="layout">
@@ -70,6 +70,38 @@
           <p class="error" id="bathrooms-error"></p>
         </div>
         <p class="hint">Mehmonxona, oshxona va yo'lak har bir rejada bor.</p>
+      </fieldset>
+
+      <fieldset data-field="rooms">
+        <legend>Qo'shimcha xonalar</legend>
+        <div class="picks">
+            <label><input type="checkbox" name="boiler" value="1" checked><span>Qozonxona</span></label>
+            <label><input type="checkbox" name="laundry" value="1"><span>Kirxona</span></label>
+            <label><input type="checkbox" name="rooms" value="mehmon"><span>Mehmon yotoqxonasi</span></label>
+            <label><input type="checkbox" name="rooms" value="kabinet"><span>Kabinet</span></label>
+            <label><input type="checkbox" name="rooms" value="bolalar"><span>Bolalar xonasi</span></label>
+            <label><input type="checkbox" name="rooms" value="kiyim"><span>Kiyinish xonasi</span></label>
+            <label><input type="checkbox" name="rooms" value="sport"><span>Sport xonasi</span></label>
+            <label><input type="checkbox" name="rooms" value="namoz"><span>Namozxona</span></label>
+            <label><input type="checkbox" name="rooms" value="kino"><span>Kino xonasi</span></label>
+        </div>
+        <p class="error" id="rooms-error"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Hovli</legend>
+        <div class="field row" role="radiogroup" aria-label="Garaj, nechta mashina">
+          <span class="row-label">Garaj, mashina</span>
+          <span class="switch">
+            <label><input type="radio" name="garage" value="0"><span>Yo'q</span></label>
+            <label><input type="radio" name="garage" value="1" checked><span>1</span></label>
+            <label><input type="radio" name="garage" value="2"><span>2</span></label>
+          </span>
+        </div>
+        <div class="picks">
+            <label><input type="checkbox" name="pool" value="1" checked><span>Basseyn</span></label>
+        </div>
+        <p class="hint">Ko'kat, so'ri, mangal va yo'lakni 3D oynadagi "Hovli" bo'limida tanlaysiz.</p>
       </fieldset>
     </form>
 

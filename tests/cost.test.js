@@ -114,10 +114,10 @@ test("bo'sh yerda ham to'liq hisobot chiqadi va loyiha o'zgarmaydi", () => {
   const before = JSON.stringify(d);
   const r = report(plan, input, d);
   assert.equal(JSON.stringify(d), before);
-  assert.deepEqual(r.guess, { bath: true, mebel: true });
+  assert.deepEqual(r.guess, { yard: true, bath: true, mebel: true });
   assert.ok(r.stages.find((s) => s.id === 'santexnik').rows.some((v) => v.key === 'i_unitaz'));
   autoFurnish(plan, input, d);
-  assert.deepEqual(forecast(plan, input, d).guess, { bath: false, mebel: false });
+  assert.deepEqual(forecast(plan, input, d).guess, { yard: false, bath: false, mebel: false });
 });
 
 test('pul yozuvi', () => {

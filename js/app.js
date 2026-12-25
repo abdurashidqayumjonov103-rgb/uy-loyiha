@@ -1,10 +1,12 @@
-import { generatePlans, LIMITS } from './layout.js';
+import { generatePlans, LIMITS, USES, NO_WANTS } from './layout.js';
 import { renderFloor, renderSite, meters } from './plan-svg.js';
 import {
-  scratchDesign, checkDesign, designKey, loadStore, saveStore, planWithDesign,
+  scratchDesign, checkDesign, applyGarden, moveDesign, designKey, loadStore, saveStore, planWithDesign,
 } from './design.js';
 import { createStudio } from './studio.js';
 import { isPriceKey } from './cost.js';
+import { yardPaths, furnishYard } from './garden.js';
+import { PLANTS, STEP, WORKS } from './works.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -26,7 +28,23 @@ function readNumber(value) {
 }
 
 function readInput() {
-  return Object.fromEntries(Object.keys(LIMITS).map((k) => [k, readNumber(form.elements[k].value)]));
+  return {
+    ...Object.fromEntries(Object.keys(LIMITS).map((k) => [k, readNumber(form.elements[k].value)])),
+    boiler: form.elements.boiler.checked,
+    laundry: form.elements.laundry.checked,
+    pool: form.elements.pool.checked,
+    garage: Number(form.elements.garage.value),
+    rooms: [...form.querySelectorAll('[name="rooms"]:checked')].map((b) => b.value),
+  };
+}
+
+/** Saqlangan tanlovlarni formaga qaytaradi. */
+function fillForm(input) {
+  const all = { ...NO_WANTS, ...input };
+  for (const k of Object.keys(LIMITS)) form.elements[k].value = String(all[k]);
+  for (const k of ['boiler', 'laundry', 'pool']) form.elements[k].checked = all[k];
+  form.elements.garage.value = String(all.garage);
+  for (const b of form.querySelectorAll('[name="rooms"]')) b.checked = all.rooms.includes(b.value);
 }
 
 function showErrors(errors) {
@@ -35,7 +53,7 @@ function showErrors(errors) {
     const slot = box.querySelector('.error');
     if (!slot) continue;
     slot.textContent = error ? error.message : '';
-    box.querySelector('input').setAttribute('aria-invalid', String(Boolean(error)));
+    for (const input of box.querySelectorAll('input')) input.setAttribute('aria-invalid', String(Boolean(error)));
   }
 }
 
@@ -63,9 +81,21 @@ function drawVariants() {
       ${renderFloor(p, 0, { small: true })}<span>${p.name}</span>
     </button>`).join('');
   $('plan-head').innerHTML = `<div><h2>${plan.name}</h2><p>${plan.about}</p></div>`;
-  $('extras').innerHTML = plan.extras
-    ? `<p class="note">Joy ortib qoldi, shuning uchun ${plan.extras} ta qo'shimcha xona chizildi. Ular kabinet yoki bolalar xonasi bo'lishi mumkin. Kerak bo'lmasa, uy maydonini kichraytiring.</p>`
-    : '';
+  const notes = [];
+  if (plan.extras) notes.push(`Joy ortib qoldi, shuning uchun ${plan.extras} ta qo'shimcha xona chizildi. Vazifasini "Qo'shimcha xonalar" dan yoki "Xona ranglari" oynasidan tanlaysiz.`);
+  const yard = furnishYard(plan, state.input, 'oddiy').map((i) => i.type);
+  if (state.input.garage && !yardPaths(plan, state.input).garage) notes.push("Bu rejada garajga joy yetmadi. Boshqa rejani tanlang yoki uyni kichraytiring.");
+  if (state.input.pool && !yard.some((t) => ['kattaHovuz', 'hovuz', 'spa'].includes(t))) notes.push("Hovlida basseynga joy yetmadi. Boshqa rejani tanlang yoki uyni kichraytiring.");
+  else if (state.input.pool && yard.includes('spa')) notes.push("Basseynga joy tor, o'rniga jakuzi qo'yildi.");
+  $('extras').innerHTML = notes.map((t) => `<p class="note">${t}</p>`).join('');
+}
+
+/** Hovli hali qurilmagan bo'lsa, u yerda nima bo'lishi ko'rsatiladi. */
+function sitePlan() {
+  const plan = currentPlan();
+  const { built, garden, items } = state.design;
+  const yard = built < STEP.hovli ? furnishYard(plan, state.input, garden) : items.filter((i) => i.floor < 0);
+  return renderSite(plan, state.input, yard);
 }
 
 function drawDetails() {
@@ -82,7 +112,7 @@ function drawDetails() {
     </div>
     <div>
       <h3>Yerdagi o'rni</h3>
-      ${renderSite(plan, state.input)}
+      <div id="site">${sitePlan()}</div>
       <p class="hint">Uchburchak uyga kirish joyini ko'rsatadi.</p>
     </div>`;
 }
@@ -111,10 +141,20 @@ function showView(view, floor = state.floor) {
   drawDetails();
 }
 
-function openPlan() {
+/** Faqat garaj yoki basseyn almashgan bo'lsa, uy o'z holicha o'tadi, hovli qaytadan joylashadi. */
+function carry(before, plan) {
+  if (!before?.design || JSON.stringify(before.plan.floors) !== JSON.stringify(plan.floors)) return null;
+  const design = JSON.parse(JSON.stringify(before.design));
+  applyGarden(plan, state.input, design, design.garden);
+  if (design.built < STEP.hovli) design.items = design.items.filter((i) => i.floor >= 0 || PLANTS.includes(i.type));
+  return checkDesign(plan, state.input, design);
+}
+
+function openPlan(before = null) {
   const plan = currentPlan();
   const saved = store.designs[designKey(plan, state.input)];
-  state.design = (saved && checkDesign(plan, state.input, saved)) || scratchDesign(plan, state.input);
+  state.design = (saved && checkDesign(plan, state.input, saved)) || carry(before, plan)
+    || (before?.keep && moveDesign(plan, state.input, before.design)) || scratchDesign(plan, state.input);
   drawVariants();
   // Oyna ko'rinib turganda yuklanadi, aks holda o'lchami nol bo'ladi.
   $('studio').hidden = false;
@@ -122,7 +162,7 @@ function openPlan() {
   showView(state.view, state.floor);
 }
 
-function update() {
+function update(keep = false) {
   const input = readInput();
   updateLotTotal(input);
   const res = generatePlans(input);
@@ -135,12 +175,13 @@ function update() {
     state.input = null;
     return;
   }
-  if (state.input && Object.keys(LIMITS).every((k) => state.input[k] === input[k])) return;
+  if (state.input && JSON.stringify(state.input) === JSON.stringify(input)) return;
+  const before = state.input && { plan: currentPlan(), design: state.design, keep };
   state.input = input;
   state.plans = res.plans;
   if (!res.plans.some((p) => p.id === state.planId)) state.planId = res.plans[0].id;
   state.floor = Math.min(state.floor, input.floors - 1);
-  openPlan();
+  openPlan(before);
   save();
   $('status').textContent = `${res.plans.length} xil reja chizildi.`;
 }
@@ -187,13 +228,26 @@ $('result').addEventListener('click', (e) => {
 // ---------- Boshlash ----------
 
 if (store.input && typeof store.input === 'object' && generatePlans(store.input).ok) {
-  for (const k of Object.keys(LIMITS)) form.elements[k].value = String(store.input[k]);
+  fillForm(store.input);
   if (typeof store.planId === 'string') state.planId = store.planId;
 }
 // Rasmlar chizilishi uchun studio ko'rinib turgan bo'lishi kerak.
 try {
   studio = createStudio($('studio'), {
-    onChange: () => save(),
+    onChange: () => {
+      save();
+      if ($('site')) $('site').innerHTML = sitePlan();
+    },
+    onRooms: () => {
+      drawVariants();
+      drawDetails();
+    },
+    onWant: (name, value) => {
+      const box = name === 'rooms' ? form.querySelector(`[name="rooms"][value="${value}"]`) : form.elements[name];
+      box.checked = true;
+      update(state.design.built === WORKS.length);
+      form.querySelector('[data-field="rooms"]').scrollIntoView({ block: 'center' });
+    },
     prices: store.prices,
     onPrices: () => save(),
     onView: showView,

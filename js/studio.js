@@ -1,28 +1,32 @@
 // 3D oyna atrofidagi tugmalar: buyum qo'shish, ranglar, bekor qilish, rasm saqlash.
 import {
-  ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, toneOf, alternatives,
+  ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, toneOf, alternatives, isPlumbing,
 } from './catalog.js';
-import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish, applyStyle,
+import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish, applyStyle, applyGarden, setUse, syncUses,
 } from './design.js';
 import { clampToRoom, roomAt } from './geometry.js';
-import { clampToYard } from './furnish.js';
+import { clampToYard, GARDENS } from './furnish.js';
+import { USES } from './layout.js';
+import { audit, missing } from './ready.js';
 import { createViewer } from './viewer.js';
-import { WORKS } from './works.js';
+import { WORKS, STEP } from './works.js';
 import { WALLS, FRAME_NOTE, warmth } from './blocks.js';
 import { HEATS, HEAT_STEPS, heatTable, warmable, isWarm } from './heating.js';
 import { STYLES } from './styles.js';
 import { bill, total, crewTime, compareWalls, report, asText, asCsv, money, tidy, number } from './cost.js';
 import { reportPanel, costTable, printable } from './report.js';
 import { tileIcon, wallIcon } from './tiles.js';
-import { PLUMBING, PRODUCTS, PIPES, TILE_NOTES, TILE_RULES, WARM_FLOOR } from './guide.js';
+import { PLUMBING, PRODUCTS, PIPES, TILE_NOTES, TILE_RULES, WARM_FLOOR, YARD_RULES, BOILER_RULES } from './guide.js';
 
 const PANELS = [
   { id: 'add', name: "Narsa qo'shish" },
   { id: 'room', name: 'Xona ranglari' },
   { id: 'house', name: "Uy ko'rinishi" },
+  { id: 'yard', name: 'Hovli' },
   { id: 'stairs', name: 'Zina' },
   { id: 'style', name: 'Remont turi' },
   { id: 'crew', name: 'Ustalar' },
+  { id: 'ready', name: 'Nima yetishmaydi?' },
   { id: 'report', name: 'Hisobot' },
 ];
 const ICONS = {
@@ -39,7 +43,7 @@ const choices = (name, options, current) => `
   <div class="chips">${Object.entries(options).map(([id, o]) => `
     <button type="button" data-choice="${name}" data-value="${id}" aria-pressed="${id === current}">${o.name ?? o}</button>`).join('')}</div>`;
 
-/** hooks: onChange(design), onView(mode, floor), onFloor(floor), prices - odam yozgan narxlar, onPrices() */
+/** hooks: onChange(design), onView(mode, floor), onFloor(floor), onRooms() - xona nomi o'zgarganda, onWant(nom, qiymat) - rejaga xona qo'shish, prices - odam yozgan narxlar, onPrices() */
 export function createStudio(root, hooks) {
   root.innerHTML = `
     <div class="stage" id="stage">
@@ -125,6 +129,7 @@ export function createStudio(root, hooks) {
     // Tashqaridagi havola saqlanib qolishi uchun ichi almashtiriladi.
     for (const k of Object.keys(design)) delete design[k];
     Object.assign(design, next);
+    renamed();
     viewer.select(null);
     viewer.refresh('all');
     changed();
@@ -138,6 +143,13 @@ export function createStudio(root, hooks) {
     replaceDesign(back);
     if (!building() && state.panel === 'crew' && state.work < 0) openPanel('add');
     syncUndo();
+  }
+
+  /** Qo'shimcha xona vazifasi almashsa, hamma joydagi nomi yangilanadi. */
+  function renamed() {
+    syncUses(plan, design);
+    drawRooms();
+    hooks.onRooms();
   }
 
   /** O'zgarish bo'lmasa tarixga yozilmaydi. */
@@ -199,7 +211,7 @@ export function createStudio(root, hooks) {
     viewer.select(added.id);
     viewer.lookAt(added.id);
     toast(`${def.name} qo'shildi. Surib, joyini o'zgartiring.`);
-    if (state.panel === 'crew') drawPanel();
+    if (['crew', 'yard'].includes(state.panel)) drawPanel();
   }
 
   // ---------- Tanlangan buyum ----------
@@ -423,6 +435,10 @@ export function createStudio(root, hooks) {
     state.finished = false;
     viewer.setWork(state.work);
     const w = WORKS[state.work];
+    if (building() && state.work === STEP.hovli && autoFurnish(plan, input, design, null, (t) => ITEMS[t].place === 'yard')) {
+      viewer.refresh('items');
+      changed();
+    }
     if (!w || w.view === 'outside') hooks.onView('outside', 0);
     else {
       const { floor, room } = crewRoom();
@@ -449,7 +465,7 @@ export function createStudio(root, hooks) {
   }
   /** Xonani tayyor to'plam bilan jihozlaydi. */
   function furnish(everywhere) {
-    const only = WORKS[state.work]?.id === 'santexnik' ? (t) => ITEMS[t].group === 'bath' : () => true;
+    const only = WORKS[state.work]?.id === 'santexnik' ? isPlumbing : building() ? (t) => ITEMS[t].place !== 'yard' : () => true;
     const rooms = everywhere ? null : state.room;
     if (edit(() => autoFurnish(plan, input, design, rooms, only), 'items')) toast('Jihozlandi. Narsani bosib, surish yoki almashtirish mumkin.');
     else toast("Qo'shadigan joy yoki narsa qolmadi.");
@@ -537,7 +553,8 @@ export function createStudio(root, hooks) {
   }).join('')}</div></div>`).join('')}`;
   /** Ustaga xos qo'shimcha maslahatlar. */
   const EXTRA = {
-    santexnik: [['Quvur turlari', PIPES], ['Tyopliy pol qatlamlari', WARM_FLOOR]],
+    santexnik: [['Quvur turlari', PIPES], ['Qozonxona talablari', BOILER_RULES], ['Tyopliy pol qatlamlari', WARM_FLOOR]],
+    hovli: [['Garaj, basseyn va hovli qoidalari', YARD_RULES]],
     kafel: [['Qayerga qanday kafel', TILE_RULES]],
   };
 
@@ -555,6 +572,70 @@ export function createStudio(root, hooks) {
       toast(`${ITEMS[type].name} qo'yildi.`);
       drawPanel();
     }
+  }
+
+  /** Hovli: tayyor landshaft, yo'lak, gazon va bitta-bitta qo'shiladigan narsalar. */
+  const yardPicks = () => {
+    const h = design.house;
+    const shelf = (group) => `<div class="shelf small">${Object.keys(ITEMS).filter((t) => ITEMS[t].group === group).map((t) => ware(t, 'add')).join('')}</div>`;
+    return `<div class="wide"><h4>Tayyor landshaft</h4><div class="gardens">${Object.entries(GARDENS).map(([id, g]) => `<button type="button" data-garden="${id}" aria-pressed="${id === design.garden}"><b>${g.name}</b>${g.about}</button>`).join('')}</div>
+        <p class="note-line">Tanlasangiz, hovlidagi narsalar shu uslubda qaytadan joylashadi. Garaj va basseyn formada belgilangan bo'lsa, joyida qoladi.</p></div>
+      <div class="wide"><h4>Yo'lak va mashina yo'li</h4><div class="shelf small">${Object.entries(PATHS).map(([id, p]) => `<button type="button" class="ware" data-choice="path" data-value="${id}" aria-pressed="${id === h.path}"><i class="photo" style="background-color:${p.color};background-image:url(assets/textures/${p.texture}.webp)"></i><span>${p.name}</span></button>`).join('')}</div></div>
+      <div class="wide"><h4>Maysa</h4>${choices('lawn', LAWNS, h.lawn)}</div>
+      <div class="wide"><h4>Garaj va basseyn</h4>${shelf('garage')}</div>
+      <div class="wide"><h4>Hovliga qo'shish</h4>${shelf('yard')}<p class="hint">Turgan narsani 3D oynada bosing: surish, burish yoki almashtirish mumkin.</p></div>`;
+  };
+  function setGarden(id) {
+    edit(() => applyGarden(plan, input, design, id), 'items');
+    if (viewer.view.mode !== 'outside') hooks.onView('outside', 0);
+    toast(`${GARDENS[id].name} hovli tayyor.`);
+    drawPanel();
+    root.querySelector(`[data-garden="${id}"]`)?.focus({ preventScroll: true });
+  }
+
+  // ---------- Nima yetishmaydi? ----------
+
+  let lacks = [];
+  function readyPanel() {
+    const groups = audit(plan, input, design);
+    const n = missing(groups);
+    lacks = groups.flatMap((g) => g.rows).filter((r) => !r.ok);
+    const button = (r) => {
+      const i = lacks.indexOf(r);
+      return `<button type="button" data-lack="${i}" aria-label="${r.name}: ${r.want ? "rejaga qo'shish" : "qo'shish"}">${r.want ? "Rejaga qo'shish" : r.heat ? 'Isitishni tanlash' : "Qo'shish"}</button>`;
+    };
+    return `<h3>${n ? `Uyingizga yana ${n} ta narsa kerak` : "Hammasi bor, uyingiz to'liq"}</h3>
+      <p>Yashashga tayyor uyda odatda bo'ladigan narsalar. Keraksizini shundayligicha qoldiring.</p>
+      <div class="ready">${groups.map((g) => {
+    const good = g.rows.filter((r) => r.ok);
+    return `<section><h4>${g.name}</h4><ul>${g.rows.filter((r) => !r.ok).map((r) => `<li><span><b>${r.name}${r.optional ? ', xohlasangiz' : ''}</b>${r.why}</span>${button(r)}</li>`).join('')}</ul>
+        ${good.length ? `<p class="have">Bor: ${good.map((r) => r.name.toLowerCase()).join(', ')}.</p>` : ''}</section>`;
+  }).join('')}</div>`;
+  }
+  function fixLack(i) {
+    const r = lacks[i];
+    if (!r) return;
+    if (r.want) {
+      hooks.onWant(...r.want);
+      return;
+    }
+    if (r.heat) {
+      design.house.heat = 'suvli';
+      edit(() => true, 'house');
+    } else {
+      const at = r.add.room ? allRooms().find((v) => v.room.id === r.add.room) : current();
+      let done = null;
+      edit(() => {
+        for (const t of r.add.types) {
+          done = addItem(plan, input, design, t, { floor: at.floor, room: at.room });
+          if (done) break;
+        }
+        return done;
+      }, 'items');
+      toast(done ? `${ITEMS[done.type].name} qo'yildi.` : `${r.name}: bo'sh joy topilmadi. Avval biror narsani suring yoki olib tashlang.`);
+    }
+    drawPanel();
+    ($('panel-body').querySelector(`[data-lack="${Math.min(i, lacks.length - 1)}"]`) ?? $('panel-body').querySelector('h3')).focus?.({ preventScroll: true });
   }
 
   /** Usta bilan kelishiladigan tanlovlar. */
@@ -581,15 +662,16 @@ export function createStudio(root, hooks) {
         ${plan.floors.length > 1 ? `<div><h4>Zinapoyalar</h4>${choices('step', STEPS, design.stairs.step)}</div><div><h4>Tutqich va panjara</h4>${choices('rail', RAILS, design.stairs.rail)}</div>` : ''}`,
       fasad: () => `<div><h4>Qoplama</h4>${choices('facade', FACADES, h.facade)}</div><div><h4>Rangi</h4>${swatches('facadeColor', COLORS.facade, h.facadeColor, 'Tashqi devor rangi')}</div>`,
       mebel: () => `<div class="wide actions"><button type="button" data-act="furnish">Shu xonani jihozlab ber</button><button type="button" data-act="furnish-all">Butun uyni jihozlab ber</button></div>
-        <div class="wide"><h4>O'zim tanlayman</h4><div class="chips">${GROUPS.filter((g) => !['trend', 'opening', 'bath'].includes(g.id)).map((g) => `<button type="button" data-shelf="${g.id}" aria-pressed="${g.id === state.shelf}">${g.name}</button>`).join('')}</div>${shelf((t) => ITEMS[t].group === state.shelf)}</div>
+        <div class="wide"><h4>O'zim tanlayman</h4><div class="chips">${GROUPS.filter((g) => !['trend', 'opening', 'bath', 'boiler', 'garage', 'yard'].includes(g.id)).map((g) => `<button type="button" data-shelf="${g.id}" aria-pressed="${g.id === state.shelf}">${g.name}</button>`).join('')}</div>${shelf((t) => ITEMS[t].group === state.shelf)}</div>
         ${fittings((t) => /garnitur|shkaf|stenka|tvTumba|tvReyka|vitrina|javon/i.test(t) && ITEMS[t].place === 'floor')}`,
+      hovli: yardPicks,
     }[WORKS[state.work].id]?.() ?? '';
   }
 
   /** Qurilishning eng boshi: bo'sh yer. */
   const startPanel = () => `
     <h3>Yer tayyor, uyni o'zingiz quring</h3>
-    <p>Poydevordan mebelgacha ${WORKS.length} qadam. Har qadamda tomni, romni, kafelni, rangni o'zingiz tanlaysiz va uy ko'z oldingizda ko'tariladi. Oq chiziqlar xonalar o'rni. Boshqa reja kerak bo'lsa, tepadan tanlang.</p>
+    <p>Poydevordan hovligacha ${WORKS.length} qadam. Har qadamda tomni, romni, kafelni, rangni o'zingiz tanlaysiz va uy ko'z oldingizda ko'tariladi. Oq chiziqlar xonalar o'rni. Boshqa reja kerak bo'lsa, tepadan tanlang.</p>
     <div class="actions"><button type="button" class="main" data-act="next-step">Qurishni boshlash</button><button type="button" data-act="skip">Tayyor uyni ko'rsat</button></div>
     <div class="actions"><button type="button" data-panel="style">Remont turini tanlash</button><button type="button" data-page="tartib">Nimadan boshlanadi, qaysi ustalar kerak</button></div>`;
 
@@ -597,7 +679,7 @@ export function createStudio(root, hooks) {
     if (state.work < 0) return startPanel();
     const w = WORKS[state.work];
     const picks = crewChoices();
-    const rows = bill(plan, design, w.id);
+    const rows = bill(plan, design, w.id, input);
     const time = crewTime(w.id, rows);
     const list = (items) => `<ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
     return `
@@ -649,12 +731,17 @@ export function createStudio(root, hooks) {
       body.innerHTML = `
         <h3>${room.name}</h3>
         <div class="options">
+          ${room.type === 'extra' ? `<div class="wide"><h4>Bu qanaqa xona bo'lsin</h4>${choices('use', USES, room.use)}</div>` : ''}
           ${room.type === 'bathroom' ? '' : `<div><h4>Devor rangi</h4>${swatches('wall', COLORS.wall, style.wall, 'Devor rangi')}</div>`}
           ${room.type === 'bathroom' ? '' : `<div><h4>Devor pardozi</h4>${choices('finish', FINISHES, style.finish)}</div>`}
           <div><h4>Quruq pol</h4>${choices('floor', dry, style.floor)}</div>
           ${room.type === 'bathroom' ? wallTiles(style) : ''}${floorTiles(style)}
         </div>
         <div class="actions"><button type="button" data-act="enter">Shu xonaga kirish</button></div>`;
+    } else if (state.panel === 'yard') {
+      body.innerHTML = `<h3>Hovli</h3><div class="options">${yardPicks()}</div>`;
+    } else if (state.panel === 'ready') {
+      body.innerHTML = readyPanel();
     } else if (state.panel === 'crew') {
       body.innerHTML = crewPanel();
     } else if (state.panel === 'report') {
@@ -715,6 +802,13 @@ export function createStudio(root, hooks) {
   }
 
   function setChoice(name, value) {
+    if (name === 'use') {
+      edit(() => setUse(plan, input, design, state.room, value), 'items');
+      renamed();
+      toast(`Xona endi: ${USES[value].name}.`);
+      drawPanel();
+      return;
+    }
     edit(() => {
       if (['floor', 'tile', 'finish', 'tone', 'floorTone', 'grout', 'surface'].includes(name)) design.rooms[state.room][name] = value;
       else if (Object.hasOwn(design.stairs, name)) design.stairs[name] = value;
@@ -723,7 +817,7 @@ export function createStudio(root, hooks) {
         if (name === 'facade') design.house.facadeColor = FACADES[value].color;
       }
       return true;
-    }, 'house');
+    }, ['path', 'lawn'].includes(name) ? 'items' : 'house');
     reveal();
     drawPanel();
   }
@@ -756,6 +850,8 @@ export function createStudio(root, hooks) {
     else if (d.swap) swap(d.swap);
     else if (d.fit) fit(d.fit);
     else if (d.style) setStyle(d.style);
+    else if (d.garden) setGarden(d.garden);
+    else if (d.lack) fixLack(Number(d.lack));
     else if (d.warm) {
       edit(() => { design.rooms[d.warm].warm = !(design.rooms[d.warm].warm ?? true); return true; }, 'house');
       drawPanel();
@@ -794,9 +890,9 @@ export function createStudio(root, hooks) {
     if (e.target.matches('input[type="color"]')) setColor(e.target.dataset.color, e.target.value);
     if (e.target.dataset.price) setPrice(e.target.dataset.price, e.target.value);
     if (e.target.id === 'room-select') {
-      const { floor } = allRooms().find((r) => r.room.id === e.target.value);
-      hooks.onView('walk', floor);
-      viewer.enter(e.target.value);
+      const id = e.target.value; // qavat almashganda ro'yxat o'zgarib qoladi
+      hooks.onView('walk', allRooms().find((r) => r.room.id === id).floor);
+      viewer.enter(id);
     }
   });
   // Ochilgan bosqich qayta chizilganda ham ochiq qoladi

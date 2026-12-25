@@ -1,5 +1,5 @@
 // Ustalar: ish tartibi, har birining vazifasi, simlar va quvurlar yo'li, taxminiy hisob.
-import { ITEMS } from './catalog.js';
+import { ITEMS, isPlumbing } from './catalog.js';
 import {
   WALL_H, SIDES, sideSpan, openingsOn, roomAt,
 } from './geometry.js';
@@ -71,18 +71,24 @@ export const WORKS = [
     does: ["Tayyor xonani o'lchab, loyiha chizadi", 'Oshxona, shkaf va stenkani yasaydi', "Joyida yig'ib, tekislaydi"],
     check: ["Eshikchalar bir chiziqda, zich yopiladi", "Rozetka va quvurlar uchun joy ochilgan", 'Kesilgan qirralarning hammasi yopishtirilgan'],
   },
+  {
+    id: 'hovli', name: "Bog'bon va hovli ustalari", job: 'Hovli: garaj, basseyn, landshaft', view: 'outside',
+    does: ["Garaj, basseyn va yo'lak o'rnini belgilaydi, suv qochadigan nishab beradi", "Sug'orish quvuri va chiroq kabelini yo'lakdan oldin yotqizadi", "Basseyn kosasini quyib, gidroizolyatsiya va mozaika qiladi", "Yo'lak teradi, oxirida gazon, buta va daraxt ekadi"],
+    check: ["Yomg'ir suvi uydan tashqariga oqadi, 1 metrda 1-2 sm nishab", 'Basseyn mozaikadan oldin 3-7 kun suv bilan sinalgan', "Hovli rozetka va chiroqlari UZO orqali ulangan", "Daraxt uydan kamida 3 m, basseyndan 2 m uzoqda"],
+  },
 ];
 export const STEP = Object.fromEntries(WORKS.map((w, i) => [w.id, i]));
-export const PLANTS = ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor'];
+export const PLANTS = ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor', 'yashilDevor'];
 
 /** Shu bosqichda buyum uyda bormi. stage null - uy bitgan, 5.5 - 5-bosqich tugagan, keyingisi boshlanmagan. */
 export function present(type, exact) {
-  if (exact === null || exact >= STEP.mebel) return true;
+  const { place } = ITEMS[type];
+  if (exact === null) return true;
+  if (place === 'yard') return PLANTS.includes(type) || exact >= STEP.hovli;
+  if (exact >= STEP.mebel) return true;
   const stage = Math.floor(exact);
-  const { group, place } = ITEMS[type];
-  if (place === 'yard') return PLANTS.includes(type);
   if (place === 'ceiling') return stage === STEP.elektrik || stage > STEP.pol;
-  return group === 'bath' && (stage === STEP.santexnik || stage >= STEP.malyar);
+  return isPlumbing(type) && (stage === STEP.santexnik || stage >= STEP.malyar);
 }
 
 // ---------- Xona devori bo'ylab yo'l ----------
@@ -177,8 +183,8 @@ export function wiring(plan, design) {
   });
 }
 
-const HOT = ['shishaDush', 'ikkiRakovina', 'tulipRakovina', 'bide', 'rakovina', 'osmaRakovina', 'vanna', 'erkinVanna', 'dush', 'garnitur', 'neoGarnitur', 'mattGarnitur'];
-const COLD = ['unitaz', 'osmaUnitaz', 'kirMashina', 'kirKolonna'];
+const HOT = ['shishaDush', 'ikkiRakovina', 'tulipRakovina', 'bide', 'rakovina', 'osmaRakovina', 'vanna', 'erkinVanna', 'dush', 'garnitur', 'neoGarnitur', 'mattGarnitur', 'kirTumba', 'polKotyol', 'bak'];
+const COLD = ['unitaz', 'osmaUnitaz', 'kirMashina', 'kirKolonna', 'nasosStansiya'];
 
 /** Quvurlar: har hammom va oshxonada bitta tik quvur, undan devor bo'ylab jihozlargacha. */
 export function piping(plan, design) {

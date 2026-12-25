@@ -13,7 +13,7 @@ const EDGE = 0.22; // devordan birinchi qatorgacha
 const length = (points) => points.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
 
 /** Pol isitiladigan xona. Yo'lakdan quvurlarning o'zi o'tadi, zina va omborga kerak emas. */
-export const warmable = (room) => !['stairs', 'closet', 'corridor'].includes(room.type);
+export const warmable = (room) => !['stairs', 'closet', 'corridor', 'boiler'].includes(room.type);
 export const isWarm = (design, room) => warmable(room) && design.rooms[room.id].warm !== false;
 
 const local = (room, side) => (side === 'n' || side === 's'

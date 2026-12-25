@@ -34,7 +34,7 @@ function moneyPage(r, own, open) {
         </tbody></table></details>`).join('')}</div>
     ${mine ? `<div class="actions"><button type="button" data-act="prices-reset">Mening narxlarimni o'chirish</button></div>` : ''}
     <details class="about"><summary>Narxlar qayerdan olingan</summary>
-      <p>Oraliqlar ${PRICE_DATE} holatiga ko'ra. Bir qismi Toshkentdagi sotuvchi e'lonlari va ustalar sahifalaridan, qolgani (masalan mebel, eshik, kabel, plita) bizning taxminimiz. Do'kon va viloyatga qarab farq qiladi. Yer, hovli, gaz va suvga ulanish puli kirmagan.</p>
+      <p>Oraliqlar ${PRICE_DATE} holatiga ko'ra. Bir qismi Toshkentdagi sotuvchi e'lonlari va ustalar sahifalaridan, qolgani (masalan mebel, eshik, kabel, plita, garaj, basseyn) bizning taxminimiz. Do'kon va viloyatga qarab farq qiladi. Yer puli, gaz va suvga ulanish puli kirmagan.</p>
       <p>${SOURCES.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`).join(', ')}</p></details>`;
 }
 
@@ -59,7 +59,7 @@ function roadPage(r) {
 
 export function reportPanel(plan, input, design, { own, page, open }) {
   const r = report(plan, input, design, own);
-  const missing = [r.guess.bath && 'santexnika', r.guess.mebel && 'mebel'].filter(Boolean).join(' va ');
+  const missing = [r.guess.bath && 'santexnika', r.guess.mebel && 'mebel', r.guess.yard && 'hovli jihozlari'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' va $1');
   return `
     <h3>Uyingiz hisoboti</h3>
     <p class="grand">${money(r.all)}</p>

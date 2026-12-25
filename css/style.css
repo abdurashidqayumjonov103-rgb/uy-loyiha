@@ -45,6 +45,11 @@ button, input { font: inherit; color: inherit; }
 /* Kiritish */
 .panel { background: var(--oq); padding: 1.25rem 1rem; border-radius: 4px; align-self: start; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.site .road { fill: #d9d3c8; }
+.site .garage { fill: #5f6b80; }
+.site .pool { fill: #5fb6cf; }
+.site .green { fill: #8fb573; }
+.site .pool-text { fill: var(--siyoh); font-weight: 700; }
 fieldset + fieldset { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--chiziq); }
 legend { float: left; width: 100%; padding: 0; margin-bottom: 0.75rem; font-size: 1.2rem; font-weight: 700; }
 legend + * { clear: both; }
@@ -77,6 +82,14 @@ input[aria-invalid='true'] { border-color: var(--anor); box-shadow: inset 0 0 0 
 .stepper button { font-size: 1.3rem; color: var(--firuza); }
 .stepper button:hover { background: var(--osmon); }
 .stepper input { width: 3rem; border: 0; text-align: center; font-weight: 600; font-size: 1.15rem; background: none; }
+
+/* Bir nechtasini belgilasa bo'ladigan tugmalar */
+.picks { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+.picks label { position: relative; }
+.picks input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.picks span { display: grid; place-items: center; min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--siyoh-och); border-radius: 4px; font-size: 0.95rem; font-weight: 600; }
+.picks input:checked + span { border-color: var(--firuza); background: var(--firuza); color: var(--oq); }
+.picks input:focus-visible + span { outline: 3px solid var(--firuza); outline-offset: 2px; }
 
 [hidden] { display: none !important; }
 
@@ -147,6 +160,16 @@ input[aria-invalid='true'] { border-color: var(--anor); box-shadow: inset 0 0 0 
 .panel-body > p { max-width: 65ch; margin: 0.4rem 0 0.9rem; }
 .panel-body h3 + .actions { margin: 0.6rem 0 1rem; }
 .note-line { margin-top: 0.6rem; max-width: 70ch; }
+/* Tayyor landshaftlar va yetishmaydigan narsalar */
+.gardens { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.5rem; }
+.tools .gardens button { min-height: 0; padding: 0.7rem 0.8rem; text-align: left; font-weight: 400; line-height: 1.4; align-content: start; }
+.gardens b { display: block; font-size: 1rem; }
+.ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem 2rem; margin-top: 1rem; }
+.ready ul { list-style: none; margin: 0; padding: 0; }
+.ready li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--chiziq); font-size: 0.9rem; }
+.ready li b { display: block; font-size: 1rem; }
+.ready li button { flex: none; }
+.ready .have { margin-top: 0.6rem; color: var(--siyoh-och); font-size: 0.9rem; }
 .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.1rem 1.25rem; align-items: start; }
 .good { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0.75rem; }
 .good img { width: 100%; height: auto; border-radius: 2px; }
@@ -273,6 +296,8 @@ svg text { font-family: Onest, system-ui, sans-serif; text-anchor: middle; fill:
 .room-kitchen { fill: #f8cfc0; background: #f8cfc0; }
 .room-bedroom { fill: #d5e0f7; background: #d5e0f7; }
 .room-bathroom { fill: #b5e2e2; background: #b5e2e2; }
+.room-boiler { fill: #f3c9a5; background: #f3c9a5; }
+.room-laundry { fill: #c9e6cf; background: #c9e6cf; }
 .room-extra { fill: #e3d6f0; background: #e3d6f0; }
 .room-closet { fill: #e4e8ec; background: #e4e8ec; }
 .room-corridor, .room-hall { fill: #f6f8fa; background: #f6f8fa; }

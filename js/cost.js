@@ -1,10 +1,11 @@
 // Hisobot: har bosqichga qancha material ketadi, necha pul va necha kun. Narxlar taxminiy, odam o'zinikini yozadi.
-import { ITEMS, FLOORS, FINISHES, FACADES } from './catalog.js';
+import { ITEMS, FLOORS, FINISHES, FACADES, isPlumbing } from './catalog.js';
 import { WALLS } from './blocks.js';
 import { heating, isWarm } from './heating.js';
 import { WALL_H, STOREY, SIDES, openingsOn, footprint } from './geometry.js';
 import { WORKS, PLANTS, wiring, piping, far } from './works.js';
 import { autoFurnish } from './design.js';
+import { yardPaths } from './garden.js';
 
 export const PRICE_DATE = '2026-yil dekabr';
 const T = 1000;
@@ -108,6 +109,25 @@ export const PRICES = {
   fTosh: ['Travertin', 'm²', 250 * T, 450 * T],
   fasadIsh: ['Fasad ishi, havoza bilan', 'm²', 80 * T, 160 * T],
 
+  gazonRulon: ['Rulon gazon', 'm²', 25 * T, 45 * T, 1],
+  gazonUrug: ["Gazon urug'i", 'kg', 60 * T, 140 * T],
+  tuproq: ['Unumdor tuproq', 'm³', 90 * T, 180 * T],
+  sugorish: ["Avtomatik sug'orish, ishi bilan", 'm²', 30 * T, 70 * T],
+  bogIsh: ["Yer tekislash va ekish ishi", 'm²', 12 * T, 30 * T],
+  yolakTosh: ['Tabiiy tosh', 'm²', 120 * T, 280 * T],
+  yolakBruschatka: ['Bruschatka', 'm²', 40 * T, 100 * T, 1],
+  yolakGisht: ["Klinker g'isht", 'm²', 150 * T, 320 * T],
+  yolakPlitka: ['Keramogranit, 2 sm', 'm²', 180 * T, 350 * T],
+  bordyur: ['Bordyur', 'm', 25 * T, 55 * T],
+  yolakIsh: ["Yo'lak terish ishi, asosi bilan", 'm²', 70 * T, 130 * T],
+  tosiq: ["Atrof devori (blok va suvoq), ishi bilan", 'm', 450 * T, 1.1 * M],
+  darvoza: ['Temir darvoza', 'm²', 900 * T, 2.2 * M],
+  garajDarvoza: ["Garajning ko'tariluvchi darvozasi, motori bilan", 'm²', 1 * M, 2.4 * M],
+  hovuzUskuna: ["Nasos, filtr, skimmer va chiroqlar", "to'plam", 12 * M, 35 * M],
+  mozaika: ['Basseyn mozaikasi, yelimi va choki', 'm²', 180 * T, 400 * T],
+  hovuzIsh: ['Basseyn terish va sinash ishi', 'm²', 150 * T, 350 * T],
+  hovliKabel: ["Hovli chiroqlari simi, ishi bilan", 'm', 18 * T, 35 * T],
+
   buyurtma: ["Buyurtma mebel, o'rnatishi bilan", 'm', 2.5 * M, 6 * M],
 };
 
@@ -124,6 +144,11 @@ const GOODS = {
   gilam: [0.8, 4], kichikGilam: [0.2, 0.9], gul: [0.2, 0.8], bargliGul: [0.2, 0.8], torsher: [0.3, 1.2], lyustra: [0.6, 2.5], osmaChiroq: [0.2, 0.9], ventilyator: [0.6, 1.8], poyabzal: [0.5, 1.5],
   halqaLyustra: [0.7, 2.5], klassikLyustra: [1, 5], liniyaChiroq: [0.4, 1.5], yoyTorsher: [0.8, 2.5], oqGilam: [0.8, 3],
   oyna: [0.6, 2], yumaloqOyna: [0.3, 1], rasm: [0.1, 0.6], soat: [0.1, 0.4], parda: [0.8, 3], devorTv: [4, 13], javon: [0.2, 0.7], konditsioner: [3.5, 8], bra: [0.15, 0.6], ledOyna: [0.6, 1.8],
+  kirTumba: [2.5, 6.5], polKotyol: [9, 22], bak: [6, 14], nasosStansiya: [1.2, 3], kollektor: [2.5, 7], kengaytmaBak: [0.3, 0.8], suvFilter: [0.6, 1.8], gazDatchik: [0.2, 0.6],
+  ikkiQavat: [3, 8], bolaStoli: [0.6, 1.8], oyinJavon: [0.8, 2.5], chodir: [0.4, 1.2], yugurish: [4, 14], trenajyor: [2.5, 7], shved: [1.2, 3], joynamoz: [0.1, 0.5], dazmol: [0.2, 0.7],
+  daraxt: [0.1, 0.6], keksaDaraxt: [0.3, 1.5], archa: [0.4, 2], buta: [0.05, 0.25], gulzor: [0.3, 1], yashilDevor: [0.6, 2], toshBog: [1, 3.5], gulVaza: [0.3, 1.2], toshYolak: [0.2, 0.7],
+  sori: [2, 6], ishkom: [3, 8], pergola: [8, 25], rotang: [4, 12], bogStoli: [1.5, 4], skameyka: [0.8, 2.5], belanchak: [1.8, 5], mangal: [3, 12], tandir: [0.8, 2.5], favvora: [3, 12],
+  hovliChiroq: [0.4, 1.5], yerChiroq: [0.12, 0.5], maydoncha: [5, 16], batut: [2.5, 6], issiqxona: [5, 14], tomorqa: [0.3, 1], navis: [9, 22], spa: [25, 70], shezlong: [1.5, 5],
   reykaPanel: [0.6, 1.6], abstraktRasm: [0.2, 0.9],
 };
 const CUSTOM = /garnitur|shkaf|stenka|tvReyka|vitrina/i;
@@ -198,7 +223,7 @@ const goods = (items) => {
  * Bosqich hisobi: [{name, qty, unit, key?, labour?}]. key yo'q bo'lsa, bu faqat ma'lumot.
  * labour - ish haqi, aks holda material.
  */
-export function bill(plan, design, id) {
+export function bill(plan, design, id, input = null) {
   const { w, d } = plan.house;
   const h = design.house;
   const rooms = plan.floors.flatMap((f, floor) => f.rooms.map((room) => ({ floor, room, style: design.rooms[room.id], area: room.w * room.d })));
@@ -254,7 +279,7 @@ export function bill(plan, design, id) {
     const net = piping(plan, design);
     const run = (test) => up(add(net, (n) => add(n.lines.filter(test), (l) => far(l.points))) * 1.15);
     const taps = add(net, (n) => n.taps.length);
-    const bath = inside.filter((i) => ITEMS[i.type].group === 'bath');
+    const bath = inside.filter((i) => isPlumbing(i.type));
     return some([
       info('Suv ulanadigan jihoz', taps, 'ta'),
       material('ppr', run((l) => l.kind === 'sovuq'), 'Sovuq suv quvuri'), material('ppr', run((l) => l.kind === 'issiq'), 'Issiq suv quvuri'),
@@ -320,15 +345,60 @@ export function bill(plan, design, id) {
       material({ suvoq: 'fSuvoq', gisht: 'fGisht', tosh: 'fTosh' }[h.facade], up(area * 1.05), `Qoplama: ${FACADES[h.facade].name}`), work('fasadIsh', area),
     ]);
   }
+  if (id === 'hovli') return input ? yardRows(plan, design, input) : [];
   const made = inside.filter((i) => CUSTOM.test(i.type));
   const runs = add(made, (i) => Math.max(footprint(i).w, footprint(i).d));
-  return some([material('buyurtma', runs, "Oshxona, shkaf va stenka, o'rnatishi bilan"), ...goods(inside.filter((i) => !CUSTOM.test(i.type) && ITEMS[i.type].group !== 'bath'))]);
+  return some([material('buyurtma', runs, "Oshxona, shkaf va stenka, o'rnatishi bilan"), ...goods(inside.filter((i) => !CUSTOM.test(i.type) && !isPlumbing(i.type)))]);
+}
+
+const BUILT = ['garaj', 'ikkiGaraj', 'hovuz', 'kattaHovuz']; // joyida quriladi, tayyor sotilmaydi
+/** Hovli: garaj, basseyn, yo'lak, gazon, devor va darvoza. Mashinaning o'zi hisobga kirmaydi. */
+function yardRows(plan, design, input) {
+  const { lotW, lotD } = input;
+  const { house } = plan;
+  const h = design.house;
+  const items = design.items.filter((i) => i.floor < 0);
+  const { paths, gates } = yardPaths(plan, input);
+  const rows = [];
+  for (const i of items.filter((v) => BUILT.includes(v.type))) {
+    const { w, d, name } = ITEMS[i.type];
+    if (i.type.toLowerCase().includes('garaj')) {
+      const volume = (2 * d + w) * 2.7 * 0.2 + w * 0.5 * 0.2;
+      rows.push(
+        info(name, w * d, 'm²'), material('beton', up(w * d * 0.15 + 2 * (w + d) * 0.3 * 0.6), 'Garaj poli va poydevori betoni'), ...wallRows(h.wallKind, volume).map((v) => ({ ...v, name: `Garaj: ${v.name}` })),
+        material('tekisTom', up(w * d * 1.1), 'Garaj tomi'), work('tomIsh', w * d, 'Garaj tomi ishi'), work('betonIsh', up(w * d * 0.15 + 2 * (w + d) * 0.18), 'Garaj betoni ishi'),
+        material('garajDarvoza', (w > 5 ? 2 : 1) * 2.6 * 2.3), work('suvoqIsh', up((2 * d + 2 * w) * 2.7 * 2), 'Garaj suvog\'i, ichi va tashi'),
+      );
+    } else {
+      const [a, b, deep] = [w - 0.9, d - 0.9, 1.5];
+      const shell = a * b + 2 * (a + b) * deep;
+      rows.push(
+        info(`${name}, suvi`, a * b * 1.35, 'm³'), work('qazish', up((a + 0.6) * (b + 0.6) * (deep + 0.3)), 'Basseyn chuqurini qazish'), material('beton', up(shell * 0.2), 'Basseyn betoni'), material('armatura', up(shell * 0.2 * 110, 10), 'Basseyn armaturasi'),
+        work('betonIsh', up(shell * 0.2), 'Basseyn quyish ishi'), material('gidro', up(shell * 4), 'Basseyn gidroizolyatsiyasi'), material('mozaika', up(shell * 1.1)), work('hovuzIsh', up(shell)), material('hovuzUskuna', 1),
+      );
+    }
+  }
+  const road = add(paths, (p) => p.w * p.d) + 2 * (house.w + house.d) * 0.5;
+  const taken = add(items.filter((i) => !PLANTS.includes(i.type)), (i) => footprint(i).w * footprint(i).d);
+  const green = Math.max(0, lotW * lotD - house.w * house.d - road - taken);
+  const gate = add(gates, ([a, b]) => b - a);
+  const kind = { tosh: 'yolakTosh', bruschatka: 'yolakBruschatka', gisht: 'yolakGisht', plitka: 'yolakPlitka' }[h.path];
+  const lamps = items.filter((i) => /chiroq/i.test(i.type)).length;
+  rows.push(
+    info("Yo'lak va mashina yo'li", road, 'm²'), kind ? material(kind, up(road * 1.07)) : material('beton', up(road * 0.12), "Yo'lak betoni"), material('bordyur', up(add(paths, (p) => 2 * p.d))), material('qum', up(road * 0.2), "Yo'lak tagiga qum va shag'al"), work('yolakIsh', up(road)),
+    info("Ko'kalam joy", green, 'm²'),
+    ...(h.lawn === 'rulon' ? [material('gazonRulon', up(green * 1.05))] : h.lawn === 'urug' ? [material('gazonUrug', up(green * 0.04))] : []),
+    ...(h.lawn === 'oddiy' ? [] : [material('tuproq', up(green * 0.1)), material('sugorish', up(green))]), work('bogIsh', up(green)),
+    material('hovliKabel', lamps ? up(lamps * 3 + 10) : 0), material('tosiq', up(2 * (lotW + lotD) - gate)), material('darvoza', gate * 1.5),
+    ...goods(items.filter((i) => !BUILT.includes(i.type) && i.type !== 'mashina')),
+  );
+  return rows.filter((v) => v.qty > 0);
 }
 
 function heatRows(plan, design, flat) {
   const { heat } = design.house;
   if (heat === 'yoq') return [];
-  const boiler = design.items.some((i) => i.type === 'kotyol') || heat === 'elektr' ? 0 : 1;
+  const boiler = design.items.some((i) => ['kotyol', 'polKotyol'].includes(i.type)) || heat === 'elektr' ? 0 : 1;
   const area = add(flat, (r) => r.area);
   if (heat === 'radiator') {
     const placed = design.items.filter((i) => i.type === 'radiator').length;
@@ -379,13 +449,15 @@ const CREW = {
   akfa: { people: '2-3', rate: ['rom', 14, 7], extra: 7 }, elektrik: { people: '1-2', rate: ['elNuqta', 12, 7], extra: 1 }, santexnik: { people: '2', rate: ['santNuqta', 2.5, 1.2], extra: 5 },
   suvoq: { people: '3-4', rate: ['suvoqIsh', 60, 35], extra: 5 }, kafel: { people: '1-2', rate: ['kafelIsh', 12, 6], extra: 2 }, malyar: { people: '2-3', rate: ['malyarIsh', 45, 25], extra: 2 },
   pol: { people: '1-2', rate: ['polIsh', 40, 20], extra: 1 }, eshik: { people: '1-2', rate: ['eshikIsh', 4, 2], extra: 1 }, fasad: { people: '3-4', rate: ['fasadIsh', 30, 15], extra: 2 },
-  mebel: { people: '2-3', rate: null, extra: 0 },
+  mebel: { people: '2-3', rate: null, extra: 0 }, hovli: { people: '3-5', rate: ['yolakIsh', 14, 7], extra: 8 },
 };
 export function crewTime(id, rows) {
   const { people, rate, extra } = CREW[id];
   if (!rate) return { people, days: [20, 40] };
   const qty = add(rows.filter((r) => r.key?.startsWith(rate[0])), (r) => r.qty);
-  return { people, days: [Math.ceil(qty / rate[1]) + extra, Math.ceil(qty / rate[2]) + extra] };
+  const pool = rows.some((r) => r.key === 'hovuzUskuna') ? [20, 40] : [0, 0];
+  const garage = rows.some((r) => r.key === 'garajDarvoza') ? [10, 20] : [0, 0];
+  return { people, days: [Math.ceil(qty / rate[1]) + extra + pool[0] + garage[0], Math.ceil(qty / rate[2]) + extra + pool[1] + garage[1]] };
 }
 
 // ---------- Butun uy ----------
@@ -394,9 +466,10 @@ export function crewTime(id, rows) {
 export function forecast(plan, input, design) {
   const full = JSON.parse(JSON.stringify(design));
   const has = (test) => design.items.some((i) => i.floor >= 0 && !PLANTS.includes(i.type) && test(ITEMS[i.type]));
-  const guess = { bath: !has((d) => d.group === 'bath'), mebel: !has((d) => !['bath', 'wall', 'decor'].includes(d.group)) };
-  if (guess.bath) autoFurnish(plan, input, full, null, (t) => ITEMS[t].group === 'bath');
-  if (guess.mebel) autoFurnish(plan, input, full, null, (t) => ITEMS[t].group !== 'bath' && ITEMS[t].place !== 'yard');
+  const guess = { yard: !design.items.some((i) => i.floor < 0 && !PLANTS.includes(i.type)), bath: !has((d) => ['bath', 'boiler'].includes(d.group)), mebel: !has((d) => !['bath', 'boiler', 'wall', 'decor'].includes(d.group)) };
+  if (guess.yard) autoFurnish(plan, input, full, null, (t) => ITEMS[t].place === 'yard');
+  if (guess.bath) autoFurnish(plan, input, full, null, isPlumbing);
+  if (guess.mebel) autoFurnish(plan, input, full, null, (t) => !isPlumbing(t) && ITEMS[t].place !== 'yard');
   return { design: full, guess };
 }
 
@@ -404,7 +477,7 @@ export function forecast(plan, input, design) {
 export function report(plan, input, design, own = {}) {
   const { design: full, guess } = forecast(plan, input, design);
   const stages = [{ id: 'hujjat', name: 'Loyiha va hujjat', job: 'Loyiha va hujjat' }, ...WORKS].map(({ id, name, job }) => {
-    const rows = bill(plan, full, id);
+    const rows = bill(plan, full, id, input);
     return { id, name, job, rows, cost: total(rows, own), time: id === 'hujjat' ? null : crewTime(id, rows) };
   });
   const sum = (key) => stages.reduce((s, v) => plus(s, v.cost[key]), [0, 0]);

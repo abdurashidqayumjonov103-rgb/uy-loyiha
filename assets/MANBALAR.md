@@ -73,6 +73,11 @@ Osmon: [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal
 - [modern_coffee_table_02](https://polyhaven.com/a/modern_coffee_table_02)
 - [Chandelier_01](https://polyhaven.com/a/Chandelier_01)
 - [wooden_display_shelves_01](https://polyhaven.com/a/wooden_display_shelves_01)
+- [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05)
+- [namaqualand_boulder_06](https://polyhaven.com/a/namaqualand_boulder_06)
+- [steel_frame_shelves_01](https://polyhaven.com/a/steel_frame_shelves_01)
+- [metal_tool_chest](https://polyhaven.com/a/metal_tool_chest)
+- [old_tyre](https://polyhaven.com/a/old_tyre)
 
 ## Daraxt va butalar
 

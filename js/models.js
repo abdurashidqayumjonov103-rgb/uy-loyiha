@@ -11,6 +11,8 @@ import {
 import { instance } from './assets.js';
 import { trend } from './trend.js';
 import { bathModels } from './bath.js';
+import { yardModels } from './yard.js';
+import { serviceModels } from './service.js';
 
 const SOON = new MeshBasicMaterial({ color: '#00a2ad', transparent: true, opacity: 0.35, depthWrite: false });
 const DARK = '#1d1f22';
@@ -643,14 +645,6 @@ const MODELS = {
   },
   mashina: (k) => k.scan('mashina', 0, 0, 0, 0, yard),
   bogStoli: (k) => k.scan('bogStoli', 0, 0, 0, 0, yard),
-  hovuz(k, c, t) {
-    const stone = mat('#cfc6b6', { map: 'trotuar', yard: true, grain: false });
-    for (const s of [-1, 1]) {
-      k.slab(t.w, 0.1, 0.34, 0, 0, s * (t.d / 2 - 0.17), stone, 0.02);
-      k.slab(0.34, 0.1, t.d - 0.68, s * (t.w / 2 - 0.17), 0, 0, stone, 0.02);
-    }
-    k.box(t.w - 0.66, 0.045, t.d - 0.66, 0, 0, 0, mat(shade(c, 0.55), { rough: 0.03, yard: true }));
-  },
   skameyka: (k, c, t) => k.scan('skameyka', 0, 0, 0, 0, { ...yard, tint: c !== t.color && { color: c, mean: 0.1 } }),
   hovliChiroq(k, c) {
     const m = mat(c, { rough: 0.45, metal: 0.7, yard: true });
@@ -661,7 +655,8 @@ const MODELS = {
   },
 };
 
-Object.assign(MODELS, bathModels({ kit, cabinet, prism, rounded, oval, faucet }), trend({ kit, pillow, cabinet, prism, rounded, oval, tv, lampShade, books, shade, faucet, duvet }));
+const TOOLS = { kit, pillow, cabinet, prism, rounded, oval, tv, lampShade, books, shade, faucet, duvet };
+Object.assign(MODELS, bathModels(TOOLS), yardModels(TOOLS), serviceModels(TOOLS), trend(TOOLS));
 
 // Bir marta yig'ilgan buyum eslab qolinadi, keyin faqat nusxasi olinadi.
 const ready = new Map();

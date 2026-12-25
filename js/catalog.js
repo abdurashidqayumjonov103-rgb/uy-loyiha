@@ -10,10 +10,13 @@ export const GROUPS = [
   { id: 'bedroom', name: 'Yotoqxona' },
   { id: 'kitchen', name: 'Oshxona' },
   { id: 'bath', name: 'Hammom, santexnika' },
+  { id: 'boiler', name: 'Qozonxona' },
+  { id: 'special', name: 'Bolalar, sport, xizmat' },
   { id: 'decor', name: 'Bezak' },
   { id: 'wall', name: 'Devorga' },
   { id: 'opening', name: 'Rom va eshik' },
-  { id: 'yard', name: 'Hovli' },
+  { id: 'garage', name: 'Garaj va basseyn' },
+  { id: 'yard', name: 'Hovli, landshaft' },
 ];
 
 export const ITEMS = {
@@ -89,6 +92,25 @@ export const ITEMS = {
   gigienikDush: { name: 'Gigiyenik dush', group: 'bath', place: 'wall', w: 0.14, d: 0.08, h: 0.32, z: 0.6, color: '#c9ccce', tap: true },
   hammomTokcha: { name: 'Hammom tokchasi', group: 'bath', place: 'wall', w: 0.5, d: 0.15, h: 0.42, z: 1.2, color: '#5e3f28' },
   sorgich: { name: "Havo so'rgich", group: 'bath', place: 'wall', w: 0.2, d: 0.05, h: 0.2, z: 2.35, color: '#f1f2f2' },
+  kirTumba: { name: 'Moyka va shkafli kir tumbasi', group: 'bath', place: 'floor', w: 1.3, d: 0.6, h: 2.15, color: '#5f6f64' },
+
+  polKotyol: { name: 'Polda turadigan gaz qozon', group: 'boiler', place: 'floor', w: 0.5, d: 0.62, h: 1.05, color: '#e9eaea' },
+  bak: { name: 'Issiq suv baki, 200 litr', group: 'boiler', place: 'floor', w: 0.62, d: 0.62, h: 1.5, color: '#e4e6e7' },
+  nasosStansiya: { name: 'Nasos stansiyasi', group: 'boiler', place: 'floor', w: 0.62, d: 0.36, h: 0.62, color: '#20407f' },
+  kollektor: { name: 'Kollektor va nasoslar', group: 'boiler', place: 'wall', w: 0.95, d: 0.16, h: 0.8, z: 1.05, color: '#c9ccce' },
+  kengaytmaBak: { name: 'Kengaytma bak', group: 'boiler', place: 'wall', w: 0.36, d: 0.4, h: 0.52, z: 1.75, color: '#a3231c' },
+  suvFilter: { name: 'Suv filtri, 3 bosqichli', group: 'boiler', place: 'wall', w: 0.46, d: 0.2, h: 0.48, z: 0.95, color: '#2c6ea3' },
+  gazDatchik: { name: 'Gaz sizishi datchigi', group: 'boiler', place: 'wall', w: 0.12, d: 0.06, h: 0.12, z: 2.4, color: '#f3f3f1' },
+
+  ikkiQavat: { name: 'Ikki qavatli kravat', group: 'special', place: 'floor', w: 1.05, d: 2.1, h: 1.75, color: '#b98f5f' },
+  bolaStoli: { name: 'Bolalar stoli va kursilari', group: 'special', place: 'floor', w: 1.3, d: 0.7, h: 0.62, color: '#c9a878' },
+  oyinJavon: { name: "O'yinchoq javoni", group: 'special', place: 'floor', w: 1.2, d: 0.38, h: 1.05, color: '#e2d8c4' },
+  chodir: { name: 'Bolalar chodiri', group: 'special', place: 'floor', w: 1.1, d: 1.1, h: 1.55, color: '#b7a98f' },
+  yugurish: { name: "Yugurish yo'lagi", group: 'special', place: 'floor', w: 0.82, d: 1.75, h: 1.4, color: '#24272a' },
+  trenajyor: { name: 'Shtanga va skameyka', group: 'special', place: 'floor', w: 1.7, d: 1.5, h: 1.25, color: '#24272a' },
+  shved: { name: 'Shved devori', group: 'special', place: 'floor', w: 0.85, d: 0.55, h: 2.4, color: '#b98f5f' },
+  joynamoz: { name: 'Joynamoz', group: 'special', place: 'flat', w: 0.75, d: 1.2, h: 0.015, color: '#2f5a50' },
+  dazmol: { name: 'Dazmol taxtasi', group: 'special', place: 'floor', w: 0.42, d: 1.35, h: 0.95, color: '#6b7680' },
 
   gilam: { name: 'Gilam', group: 'decor', place: 'flat', w: 3, d: 2, h: 0.02, color: '#8a2530' },
   kichikGilam: { name: 'Kichik gilam', group: 'decor', place: 'flat', w: 1.6, d: 1, h: 0.02, color: '#2f5560' },
@@ -134,24 +156,43 @@ export const ITEMS = {
   sori: { name: "So'ri", group: 'yard', place: 'yard', w: 2.4, d: 2, h: 1, color: '#7a5434' },
   ishkom: { name: 'Uzum ishkomi', group: 'yard', place: 'yard', w: 3.6, d: 2.6, h: 2.6, color: '#5b8d3c', fixed: true },
   mashina: { name: 'Mashina (chexol ostida)', group: 'yard', place: 'yard', w: 1.85, d: 4.4, h: 1.42, color: '#3f473c', fixed: true },
-  hovuz: { name: 'Hovuz', group: 'yard', place: 'yard', w: 5, d: 2.8, h: 0.15, color: '#3f9fb8' },
   skameyka: { name: 'Skameyka', group: 'yard', place: 'yard', w: 1.3, d: 0.56, h: 1, color: '#6b2f2c' },
   bogStoli: { name: "Bog' stoli va 2 stul", group: 'yard', place: 'yard', w: 0.8, d: 1.85, h: 0.86, color: '#a5703f', fixed: true },
   hovliChiroq: { name: "Hovli chirog'i", group: 'yard', place: 'yard', w: 0.4, d: 0.4, h: 2.4, color: '#30343a' },
   tandir: { name: 'Tandir', group: 'yard', trend: true, place: 'yard', w: 1.3, d: 1.1, h: 1.08, color: '#c39a6b' },
   belanchak: { name: 'Belanchak', group: 'yard', trend: true, place: 'yard', w: 2, d: 1.25, h: 1.95, color: '#8a7f6a' },
   rotang: { name: "Rotang to'plam", group: 'yard', trend: true, place: 'yard', w: 2.7, d: 2, h: 0.75, color: '#b5a07c' },
+  pergola: { name: 'Pergola, yumshoq mebeli bilan', group: 'yard', trend: true, place: 'yard', w: 3.6, d: 3, h: 2.6, color: '#5a3d28' },
+  mangal: { name: "Mangal zonasi (barbekyu)", group: 'yard', trend: true, place: 'yard', w: 2.4, d: 0.85, h: 2.3, color: '#7d4635' },
+  favvora: { name: 'Favvora', group: 'yard', place: 'yard', w: 1.9, d: 1.9, h: 1.5, color: '#bdb3a2' },
+  yashilDevor: { name: 'Yashil devor (tekis buta)', group: 'yard', place: 'yard', w: 2, d: 0.6, h: 1.45, color: '#3f6a34', fixed: true },
+  toshBog: { name: 'Tosh gulzor (alp tepaligi)', group: 'yard', place: 'yard', w: 2.2, d: 1.5, h: 0.9, color: '#8a857c', fixed: true },
+  gulVaza: { name: 'Katta gultuvak', group: 'yard', place: 'yard', w: 0.55, d: 0.55, h: 1.15, color: '#3b3d40' },
+  toshYolak: { name: "Tosh yo'lakcha", group: 'yard', place: 'yard', w: 0.8, d: 2.4, h: 0.05, color: '#8f8b83' },
+  yerChiroq: { name: "Past bog' chirog'i", group: 'yard', place: 'yard', w: 0.2, d: 0.2, h: 0.62, color: '#26282a' },
+  maydoncha: { name: 'Bolalar maydonchasi', group: 'yard', place: 'yard', w: 3.8, d: 2.6, h: 2.5, color: '#b0702f' },
+  batut: { name: "Batut, to'ri bilan", group: 'yard', place: 'yard', w: 2.6, d: 2.6, h: 2.3, color: '#1f5f9a' },
+  issiqxona: { name: 'Issiqxona', group: 'yard', place: 'yard', w: 3, d: 4, h: 2.2, color: '#c9ccce' },
+  tomorqa: { name: "Sabzavot jo'yagi", group: 'yard', place: 'yard', w: 2.4, d: 1.2, h: 0.75, color: '#7a5434' },
+
+  garaj: { name: 'Garaj, 1 mashina', group: 'garage', place: 'yard', w: 3.6, d: 6, h: 2.95, color: '#c7bca8' },
+  ikkiGaraj: { name: 'Garaj, 2 mashina', group: 'garage', place: 'yard', w: 6.2, d: 6, h: 2.95, color: '#c7bca8' },
+  navis: { name: 'Mashina ayvoni (navis)', group: 'garage', place: 'yard', w: 3.3, d: 5.4, h: 2.65, color: '#34383c' },
+  kattaHovuz: { name: 'Katta basseyn, 7,5x3,5 m', group: 'garage', trend: true, place: 'yard', w: 8.4, d: 4.4, h: 0.12, color: '#3f9fb8' },
+  hovuz: { name: 'Basseyn, 4x2 m', group: 'garage', place: 'yard', w: 5, d: 2.8, h: 0.12, color: '#3f9fb8' },
+  spa: { name: 'Jakuzi (spa)', group: 'garage', trend: true, place: 'yard', w: 2.2, d: 2.2, h: 0.92, color: '#6b4a30' },
+  shezlong: { name: 'Ikki shezlong va soyabon', group: 'garage', place: 'yard', w: 2.4, d: 2, h: 2.45, color: '#d8cbb5' },
 };
 
 // Bir-birining o'rniga qo'yiladigan buyumlar.
 const KINDS = [
   ['divan', 'velyurDivan', 'bukleDivan', 'modulDivan', 'burchakDivan', 'charmDivan', 'chesterfild', 'xontaxta'],
   ['kreslo', 'velyurKreslo', 'klassikKreslo', 'zamonaviyKreslo', 'loungeKreslo', 'puf'],
-  ['jurnalStoli', 'marmarStol', 'dizaynStol'],
+  ['jurnalStoli', 'marmarStol', 'dizaynStol', 'bolaStoli'],
   ['tvTumba', 'tvReyka', 'stenka'],
-  ['kitobJavon', 'katakJavon', 'tortma', 'vitrina', 'poyabzal'],
+  ['kitobJavon', 'katakJavon', 'tortma', 'vitrina', 'oyinJavon', 'poyabzal'],
   ['ovqatStoli', 'marmarOvqat', 'davraStol', 'kichikStol', 'orolcha', 'marmarOrol', 'xontaxta'],
-  ['kravat', 'karetkaKravat', 'bukleKravat', 'birKravat', 'beshik'],
+  ['kravat', 'karetkaKravat', 'bukleKravat', 'birKravat', 'ikkiQavat', 'beshik'],
   ['shkaf', 'kupeShkaf', 'stenka'],
   ['tryumo', 'ledTryumo', 'neoKomod', 'ishStoli', 'tumba'],
   ['garnitur', 'neoGarnitur', 'mattGarnitur'],
@@ -159,10 +200,13 @@ const KINDS = [
   ['vanna', 'erkinVanna', 'dush', 'shishaDush'],
   ['unitaz', 'osmaUnitaz', 'bide'],
   ['rakovina', 'osmaRakovina', 'ikkiRakovina', 'tulipRakovina'],
-  ['kirMashina', 'kirKolonna', 'penal'],
+  ['kirMashina', 'kirKolonna', 'penal', 'kirTumba'],
   ['boyler', 'kotyol'],
+  ['polKotyol', 'bak', 'nasosStansiya'],
+  ['kollektor', 'kengaytmaBak', 'suvFilter', 'gazDatchik'],
+  ['yugurish', 'trenajyor', 'shved'],
   ['sochiqQuritgich', 'radiator', 'hammomTokcha', 'gigienikDush', 'sorgich'],
-  ['gilam', 'oqGilam', 'kichikGilam'],
+  ['gilam', 'oqGilam', 'kichikGilam', 'joynamoz'],
   ['lyustra', 'halqaLyustra', 'klassikLyustra', 'liniyaChiroq', 'osmaChiroq', 'ventilyator'],
   ['torsher', 'yoyTorsher'],
   ['gul', 'bargliGul'],
@@ -170,8 +214,14 @@ const KINDS = [
   ['rasm', 'abstraktRasm', 'soat', 'javon', 'devorTv', 'reykaPanel'],
   ['fortochka', 'rom1', 'rom2', 'rom3', 'vitraj'],
   ['eshik', 'ikkiEshik'],
-  ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor'],
-  ['sori', 'rotang', 'bogStoli', 'belanchak', 'skameyka', 'ishkom'],
+  ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor', 'yashilDevor', 'toshBog', 'gulVaza'],
+  ['sori', 'pergola', 'rotang', 'bogStoli', 'belanchak', 'skameyka', 'ishkom', 'shezlong'],
+  ['garaj', 'ikkiGaraj', 'navis', 'mashina'],
+  ['kattaHovuz', 'hovuz', 'spa', 'favvora'],
+  ['maydoncha', 'batut', 'belanchak'],
+  ['mangal', 'tandir'],
+  ['issiqxona', 'tomorqa'],
+  ['hovliChiroq', 'yerChiroq'],
 ];
 
 /** Shu buyum o'rniga qo'ysa bo'ladigan boshqa turlar. */
@@ -180,6 +230,21 @@ export const alternatives = (type) => {
   const same = Object.keys(ITEMS).filter((t) => ITEMS[t].place === ITEMS[type].place && ITEMS[t].group === ITEMS[type].group);
   return [...new Set(found.length ? found : same)].filter((t) => t !== type);
 };
+
+/** Santexnik o'rnatadigan jihozmi. */
+export const isPlumbing = (type) => ['bath', 'boiler'].includes(ITEMS[type].group);
+
+// ---------- Hovli ----------
+
+/** Yo'lak va mashina yo'li qoplamasi. */
+export const PATHS = {
+  tosh: { name: 'Tabiiy tosh', texture: 'tosh_yol', color: '#958c80' },
+  bruschatka: { name: 'Bruschatka', texture: 'trotuar', color: '#8a7f74' },
+  gisht: { name: "Klinker g'isht", texture: 'gisht', color: '#8a5a45' },
+  plitka: { name: 'Keramogranit', texture: 'kafel', color: '#8d8b86' },
+  beton: { name: 'Quyma beton', texture: 'beton', color: '#9a968e' },
+};
+export const LAWNS = { rulon: "Tayyor rulon gazon", urug: "Urug'dan gazon", oddiy: "Oddiy o't" };
 
 // ---------- Zina ----------
 

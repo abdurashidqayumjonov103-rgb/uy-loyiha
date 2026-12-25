@@ -71,11 +71,13 @@ test("hovlidagi narsalar yerdan chiqmaydi, uy va yo'lga tushmaydi", () => {
 
 test("har bir buyumni qo'shsa bo'ladi", () => {
   for (const type of Object.keys(ITEMS)) {
-    const { plan, design } = first();
+    const lot = ITEMS[type].place === 'yard' ? { ...base, lotW: 30, lotD: 30 } : base; // garajga keng yer kerak
+    const plan = generatePlans(lot).plans[0];
+    const design = createDesign(plan, lot);
     const room = roomOf(plan, 'living');
-    const added = addItem(plan, base, design, type, { floor: 0, room });
+    const added = addItem(plan, lot, design, type, { floor: 0, room });
     assert.ok(added, type);
-    assert.ok(checkDesign(plan, base, JSON.parse(JSON.stringify(design))), type);
+    assert.ok(checkDesign(plan, lot, JSON.parse(JSON.stringify(design))), type);
     assert.ok(removeItem(design, added.id));
     assert.ok(![...design.items, ...design.openings].some((i) => i.id === added.id));
   }
