@@ -185,9 +185,42 @@ export const FLOORS = {
   laminat: { name: 'Laminat', color: '#a9825a', texture: 'laminat' },
   eman: { name: "To'q eman", color: '#7a5c3f', texture: 'eman' },
   parket: { name: 'Parket', color: '#94704e', texture: 'parket' },
-  oqKafel: { name: 'Oq marmar', color: '#dcdad4', texture: 'marmar', rough: 0.35 },
-  kulrangKafel: { name: 'Kulrang kafel', color: '#8b8f8d', texture: 'kafel', rough: 0.7 },
+  oqKafel: { name: 'Oq marmar', color: '#dcdad4', texture: 'marmar', rough: 0.35, wet: true },
+  kulrangKafel: { name: 'Kulrang kafel', color: '#8b8f8d', texture: 'kafel', rough: 0.7, wet: true },
   kovrolin: { name: 'Kovrolin', color: '#a39a8c', texture: 'paxmoq' },
+  granitKafel: { name: 'Granit kafel', tile: 'beton', wet: true },
+  marmarKafel: { name: 'Katta marmar', tile: 'marmarOq', wet: true },
+  qoraMarmar: { name: 'Qora marmar', tile: 'marmarQora', wet: true },
+  shaxmat: { name: 'Shaxmat', tile: 'shaxmat', wet: true },
+  olti: { name: 'Olti burchak', tile: 'olti', wet: true },
+  naqsh: { name: 'Milliy naqsh', tile: 'naqsh', wet: true },
+  yogochKafel: { name: "Yog'ochsimon kafel", tile: 'yogoch', wet: true },
+  terrazzo: { name: 'Terrazzo', tile: 'terrazzo', wet: true },
+};
+
+/** Devor kafellari. size - naqsh takrori, metr. tint - xona rangiga bo'yaladi. */
+export const TILES = {
+  koshin: { name: 'Mayda koshin', tint: true },
+  metro: { name: 'Kabanchik', kind: 'metro', size: [0.8, 0.8], color: '#ffffff', grout: '#c9c6bf', tint: true, rough: 0.12, bump: 2 },
+  metroYashil: { name: 'Zumrad kabanchik', kind: 'metro', size: [0.8, 0.8], color: '#1a4338', grout: '#b9b39f', rough: 0.1, bump: 2 },
+  marmarOq: { name: 'Katta marmar, 60x120', kind: 'marmar', size: [1.2, 2.4], tile: [0.6, 1.2], color: '#eeece7', cloud: '#b9b7b2', vein: '#85837f', grout: '#cfccc5', rough: 0.12 },
+  marmarBej: { name: 'Bej marmar, 30x60', kind: 'marmar', size: [1.2, 1.2], tile: [0.6, 0.3], color: '#dccdb4', cloud: '#b99a72', vein: '#a2855f', grout: '#c4b69d', rough: 0.2 },
+  marmarQora: { name: 'Qora marmar, tilla tomirli', kind: 'marmar', size: [1.2, 2.4], tile: [0.6, 1.2], color: '#1d1e21', cloud: '#3a3c42', vein: '#c39a55', grout: '#333437', rough: 0.1 },
+  beton: { name: 'Beton uslubi, 60x60', kind: 'beton', size: [1.2, 1.2], color: '#a5a39e', grout: '#86847f', rough: 0.55 },
+  naqsh: { name: 'Milliy naqsh', kind: 'naqsh', size: [0.8, 0.8], grout: '#d8d2c2', rough: 0.2 },
+  olti: { name: 'Olti burchak', kind: 'olti', size: [0.8, 0.6928], colors: ['#efede7', '#e2dfd7', '#b9bcba', '#efede7', '#8b9391'], grout: '#cfccc5', gap: 0.003, rough: 0.3 },
+  mozaika: { name: 'Moviy mozaika', kind: 'mozaika', size: [0.8, 0.8], colors: ['#2b7f93', '#3f9aa8', '#6fb7bd', '#1f5f7c', '#a9d2d2', '#2f6f9a'], grout: '#dfe5e3', rough: 0.1, bump: 1.6 },
+  shaxmat: { name: 'Shaxmat', kind: 'shaxmat', size: [1.2, 1.2], grout: '#8b8a86', rough: 0.2 },
+  yogoch: { name: "Yog'ochsimon", kind: 'yogoch', size: [2.4, 1.2], color: '#a9835a', grout: '#6d5238', rough: 0.5 },
+  terrazzo: { name: 'Terrazzo', kind: 'terrazzo', size: [1.2, 1.2], color: '#e6e1d7', grout: '#c9c4b9', rough: 0.3 },
+};
+
+/** Devor pardozi: hammomdan boshqa xonalarda. */
+export const FINISHES = {
+  boyoq: { name: "Oddiy bo'yoq", texture: 'boyoq' },
+  dekor: { name: 'Dekorativ suvoq', texture: 'suvoq' },
+  mikrobeton: { name: 'Mikrobeton', texture: 'beton' },
+  gulqogoz: { name: "Gulqog'oz", tile: 'gulqogoz' },
 };
 
 export const FACADES = {

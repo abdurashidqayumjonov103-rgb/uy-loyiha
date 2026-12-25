@@ -1,6 +1,6 @@
 // Tanlangan dizayn: buyumlar, romlar, ranglar. Saqlash va qayta o'qish ham shu yerda.
 import {
-  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS,
+  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS, TILES, FINISHES,
 } from './catalog.js';
 import {
   clampToRoom, roomAt, fitOpening, SIDES, wallPoint, sideSpan, openingsOn, footprint, overlaps,
@@ -19,6 +19,7 @@ const ROOM_STYLE = {
   corridor: { wall: '#f7f4ec', floor: 'eman' },
   hall: { wall: '#f7f4ec', floor: 'kulrangKafel' },
 };
+const FINISH = { tile: 'koshin', finish: 'boyoq' };
 const PLAIN = { wall: '#f7f4ec', floor: 'laminat' };
 
 /** Rejadagi derazaga eng yaqin rom turi. */
@@ -49,7 +50,7 @@ export function createDesign(plan, input) {
   const items = plan.floors.flatMap((f, i) => f.rooms.flatMap((r) => furnishRoom(plan, openings, i, r)));
   items.push(...furnishYard(plan, input));
   const rooms = {};
-  for (const r of plan.floors.flatMap((f) => f.rooms)) rooms[r.id] = { ...(ROOM_STYLE[r.type] ?? PLAIN) };
+  for (const r of plan.floors.flatMap((f) => f.rooms)) rooms[r.id] = { ...FINISH, ...(ROOM_STYLE[r.type] ?? PLAIN) };
   return {
     next: items.length + openings.length + 1,
     items: items.map(({ type, floor, x, y, rot }, i) => ({ id: `i${i + 1}`, type, floor, x, y, rot, color: ITEMS[type].color })),
@@ -277,6 +278,8 @@ export function checkDesign(plan, input, raw) {
     if (!raw.items.every(okItem) || !raw.openings.every(okOpening)) return null;
     if (raw.openings.filter((o) => o.base).length !== fresh.openings.filter((o) => o.base).length) return null;
     for (const id of Object.keys(fresh.rooms)) {
+      raw.rooms[id] = { ...FINISH, ...raw.rooms[id] }; // eski loyihada bo'lmasligi mumkin
+      if (!Object.hasOwn(TILES, raw.rooms[id].tile) || !Object.hasOwn(FINISHES, raw.rooms[id].finish)) return null;
       if (!isColor(raw.rooms[id].wall) || !Object.hasOwn(FLOORS, raw.rooms[id].floor)) return null;
     }
     const h = raw.house;

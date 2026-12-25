@@ -52,7 +52,7 @@ const upload = (texture) => new Promise((ok) => {
 });
 
 /** Suratdan olingan tekstura. meters: bitta takror necha metr. */
-export function photo(file, meters, color, anisotropy = 4) {
+export function photo(file, meters, color, anisotropy = 8) {
   const t = new Texture();
   t.flipY = false; // rasm ochilayotganda ag'dariladi
   t.wrapS = RepeatWrapping;
@@ -98,7 +98,7 @@ export function model(name) {
         if (!o.isMesh) return;
         o.geometry.userData.shared = true;
         parts.push({ geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() });
-        if (o.material.map) o.material.map.anisotropy = 4;
+        if (o.material.map) o.material.map.anisotropy = 8;
         for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (o.material[k]) maps.add(o.material[k]);
       });
       await Promise.all([...maps].map(upload));

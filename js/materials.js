@@ -213,7 +213,7 @@ export function rugMat(w, d, color) {
     t.wrapT = RepeatWrapping;
     t.repeat.set(1 / w, 1 / d);
     t.offset.set(0.5, 0.5);
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     const m = new MeshStandardMaterial({ map: t, normalMap: photos('jun').normalMap, roughness: 1 });
     m.normalScale.setScalar(1.6);
     m.userData.metres = true;

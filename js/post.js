@@ -69,8 +69,17 @@ const FINAL = `
   uniform sampler2D color, ao, depth;
   uniform float strength, near, far;
   uniform vec3 haze;
+  uniform vec2 texel;
+  uniform float sharp;
   void main() {
     vec3 c = texture2D(color, vUv).rgb;
+    if (sharp > 0.0) {
+      // Kichikroq chizilgan kadr kattalashtirilganda qirralar tiniqlashtiriladi, qo'shnilar chegarasidan chiqmaydi.
+      vec3 n = texture2D(color, vUv + vec2(0.0, texel.y)).rgb, s = texture2D(color, vUv - vec2(0.0, texel.y)).rgb;
+      vec3 e = texture2D(color, vUv + vec2(texel.x, 0.0)).rgb, w = texture2D(color, vUv - vec2(texel.x, 0.0)).rgb;
+      vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
+      c = clamp(c + (c - (n + s + e + w) * 0.25) * sharp, lo, hi);
+    }
     float a = strength > 0.0 ? texture2D(ao, vUv).r : 0.97;
     // Soyada rang yo'qolmaydi: och sirtlarda soya yumshoqroq.
     vec3 albedo = clamp(c / (max(max(c.r, c.g), c.b) + 1e-4), 0.0, 1.0) * 0.55;
@@ -109,12 +118,13 @@ export function createPipeline(renderer) {
   // Tiniq kadr (to'xtaganda) va tez kadr (harakatda) alohida, har safar qayta yaratilmaydi.
   const fine = target(4);
   const quick = target(0);
+  const quickSmooth = target(4);
   const a = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false });
   const b = a.clone();
   const ao = pass(AO, { depth: { value: null }, proj: { value: new Matrix4() }, inv: { value: new Matrix4() }, size: { value: new Vector2() }, radius: { value: 0.6 } });
   const blur = pass(BLUR, { ao: { value: null }, dir: { value: new Vector2() } });
   const final = pass(FINAL, {
-    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, haze: { value: new Vector3(0.95, 1.08, 1.25) },
+    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, haze: { value: new Vector3(0.95, 1.08, 1.25) }, texel: { value: new Vector2() }, sharp: { value: 0 },
   }, { toneMapped: true });
   const run = (material, to) => {
     quad.material = material;
@@ -130,9 +140,9 @@ export function createPipeline(renderer) {
       await Promise.race([wait, new Promise((ok) => { setTimeout(ok, 8000); })]);
     },
     /** scale: ekran aniqligining ulushi. shade: burchak soyalari chizilsinmi. */
-    render(scene, camera, { scale = 1, shade = true, moving = false } = {}) {
+    render(scene, camera, { scale = 1, shade = true, moving = false, smooth = true } = {}) {
       renderer.getDrawingBufferSize(size);
-      const main = moving ? quick : fine;
+      const main = moving ? (smooth ? quickSmooth : quick) : fine;
       const [W, H] = [Math.max(2, Math.round(size.x * scale)), Math.max(2, Math.round(size.y * scale))];
       if (main.width !== W || main.height !== H) main.setSize(W, H);
       renderer.setRenderTarget(main);
@@ -161,6 +171,8 @@ export function createPipeline(renderer) {
       u.near.value = camera.near;
       u.far.value = camera.far;
       u.strength.value = shade ? 1 : 0;
+      u.texel.value.set(1 / W, 1 / H);
+      u.sharp.value = scale < 1 ? 0.6 : 0;
       run(final, null);
     },
   };

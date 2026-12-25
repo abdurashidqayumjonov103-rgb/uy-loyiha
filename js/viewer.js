@@ -12,24 +12,20 @@ import { clampToYard } from './furnish.js';
 import { fitOnWall } from './design.js';
 import { buildHouse, buildLand, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
 import { preload } from './models.js';
+import { present } from './works.js';
 import { loadSky, settled, loading, setGpu, whenModel } from './assets.js';
 import { setSky, glassUniform } from './materials.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
 const EXPOSURE = 1.35; // tashqarida
-const SPEED = 'uy-loyiha/tezlik';
 
-/** Shu kompyuterga mos sifatdan boshlanadi: oldingi safargisi yoki videokarta nomiga qarab. */
+/** Harakatdagi sifat videokartaga qarab boshlanadi, keyin o'zi moslashadi. */
 function firstLevel(renderer) {
-  try {
-    const saved = Number(localStorage.getItem(SPEED) ?? NaN);
-    if (Number.isInteger(saved) && saved >= 0 && saved <= 4) return saved;
-  } catch { /* xotira yopiq */ }
   const gl = renderer.getContext();
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-  if (/swiftshader|llvmpipe|basic render/i.test(name)) return 4;
+  if (/swiftshader|llvmpipe|basic render/i.test(name)) return 5;
   return /intel|uhd|iris|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(name) ? 2 : 1;
 }
 
@@ -43,7 +39,7 @@ export function createViewer(box, hooks) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
@@ -97,6 +93,8 @@ export function createViewer(box, hooks) {
   let design;
   let house = null;
   let route = null; // zina yo'li
+  let work = null; // qurilish bosqichi, null - uy bitgan
+  const here = (type) => present(type, work);
   let climb = null; // zinada: {s, up, auto}
   const speed = { go: 0, turn: 0 };
   let items = new Map();
@@ -105,16 +103,18 @@ export function createViewer(box, hooks) {
 
   // ---------- Chizish ----------
 
-  // Sifat darajalari. move: harakatdagi aniqlik, still: to'xtagandagi aniqlik.
+  // Sifat darajalari faqat harakat paytiga tegishli: to'xtaganda kadr doim to'liq tiniq.
+  // move: harakatda bitta CSS pikselga to'g'ri keladigan nuqta, smooth: qirralar silliqlanadi.
   const LEVELS = [
-    { move: 1, still: 1, shade: true, grass: true },
-    { move: 0.8, still: 1, shade: true, grass: true },
-    { move: 0.7, still: 1, shade: false, grass: true },
-    { move: 0.55, still: 0.8, shade: false, grass: false },
-    { move: 0.45, still: 0.7, shade: false, grass: false },
+    { move: 1.5, smooth: true, shade: true, grass: true },
+    { move: 1.25, smooth: true, shade: true, grass: true },
+    { move: 1, smooth: true, shade: false, grass: true },
+    { move: 0.9, smooth: false, shade: false, grass: true },
+    { move: 0.75, smooth: false, shade: false, grass: false },
+    { move: 0.5, smooth: false, shade: false, grass: false }, // faqat juda sekin kompyuterda
   ];
-  const quality = { level: firstLevel(renderer), slow: 0, fast: 0, floor: 0 };
-  const REST = 240; // ms: shuncha vaqt qimirlamasa, tiniq kadr chiziladi
+  const quality = { level: firstLevel(renderer), slow: 0, fast: 0, need: 90 };
+  const REST = 160; // ms: shuncha vaqt qimirlamasa, tiniq kadr chiziladi
   let ready = false; // birinchi yuklash tugaguncha chizilmaydi
   let frame = 0;
   let last = 0;
@@ -123,7 +123,7 @@ export function createViewer(box, hooks) {
   let restTimer;
   let shadowDirty = true;
   let shadowAt = 0;
-  let fence = null; // videokarta hali chizayotgan kadr
+  const fences = []; // videokarta hali chizayotgan kadrlar
   const gl = renderer.getContext();
   function draw() {
     if (!frame) frame = requestAnimationFrame(render);
@@ -135,15 +135,11 @@ export function createViewer(box, hooks) {
   }
   function render(now) {
     frame = 0;
-    // Oldingi kadr tugamaguncha yangisi yuborilmaydi: aks holda kadrlar navbatda
-    // to'planib, kursor va yurish kechikadi.
-    if (fence) {
-      if (now - last < 1000 && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
-        draw();
-        return;
-      }
-      gl.deleteSync(fence);
-      fence = null;
+    // Navbatda ko'pi bilan bitta kadr kutadi: ko'proq to'plansa kursor va yurish kechikadi.
+    while (fences.length && (now - last > 1000 || gl.clientWaitSync(fences[0], 0, 0) !== gl.TIMEOUT_EXPIRED)) gl.deleteSync(fences.shift());
+    if (fences.length > (quality.level > 3 ? 0 : 1)) {
+      draw();
+      return;
     }
     const gap = now - last;
     last = now;
@@ -158,18 +154,20 @@ export function createViewer(box, hooks) {
     }
     if (!ready || !canvas.clientWidth) return;
     const moving = performance.now() < busyUntil;
+    const calm = lit;
     light(moving);
+    const busy = !lit || calm !== lit || (ahead && ahead.key !== lit && moving); // xona nuri hisoblangan kadr sekin, u o'lchovga kirmaydi
     if (shadowDirty && (!moving || (drag?.target && quality.level < 2 && now - shadowAt > 120))) {
       renderer.shadowMap.needsUpdate = true;
       shadowDirty = false;
       shadowAt = now;
     }
     const q = LEVELS[quality.level];
-    pipeline.render(scene, camera, moving ? { moving, scale: q.move, shade: q.shade } : { scale: q.still });
-    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    pipeline.render(scene, camera, moving ? { moving, scale: Math.min(1, q.move / renderer.getPixelRatio()), smooth: q.smooth, shade: q.shade } : {});
+    fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
     gl.flush();
     if (moving) {
-      if (wasMoving) pace(gap);
+      if (wasMoving && !busy) pace(gap);
       clearTimeout(restTimer);
       restTimer = setTimeout(draw, REST + 20);
     } else schedule();
@@ -177,21 +175,20 @@ export function createViewer(box, hooks) {
   }
   /** Kompyuter ulgurmasa sifat tushadi, bemalol ulgursa bir pog'ona ko'tariladi. */
   function pace(gap) {
-    if (gap > 28) {
+    if (gap > 42) {
       quality.fast = 0;
       quality.slow += gap > 90 ? 3 : 1;
     } else {
       quality.slow = Math.max(0, quality.slow - 0.5);
-      quality.fast = gap < 19 ? quality.fast + 1 : 0;
+      quality.fast = gap < 25 ? quality.fast + 1 : 0;
     }
-    if (quality.slow >= 6 && quality.level < LEVELS.length - 1) {
+    if (quality.slow >= 12 && quality.level < LEVELS.length - (gap > 90 ? 1 : 2)) {
       quality.level++;
-      quality.floor = quality.level; // qaytib ko'tarilib, yana qotmasin
-    } else if (quality.fast >= 90 && quality.level > quality.floor) quality.level--;
+      quality.need = Math.min(1500, quality.need * 2); // darrov qaytib ko'tarilib, yana qotmasin
+    } else if (quality.fast >= quality.need && quality.level > 0) quality.level--;
     else return;
     quality.slow = 0;
     quality.fast = 0;
-    try { localStorage.setItem(SPEED, String(quality.level)); } catch { /* xotira yopiq */ }
     reveal();
   }
   const shadows = () => {
@@ -415,7 +412,7 @@ export function createViewer(box, hooks) {
       home.remove(house.group);
       disposeTree(house.group);
     }
-    house = buildHouse(plan, design);
+    house = buildHouse(plan, design, work !== null && { stage: work, lot: { w: input.lotW, d: input.lotD } });
     home.add(house.group);
     home.updateMatrixWorld(true); // tanlov ramkasi va kamera yangi o'rinni darrov ko'rsin
     applyMode();
@@ -479,7 +476,8 @@ export function createViewer(box, hooks) {
     for (const g of items.values()) {
       const it = g.userData.item;
       const def = ITEMS[it.type];
-      if (it.floor < 0) g.visible = true;
+      if (!here(it.type)) g.visible = false;
+      else if (it.floor < 0) g.visible = true;
       else if (mode === 'top') {
         const high = def.place === 'ceiling' || (def.place === 'wall' && (def.over || def.z > CUT - 0.3));
         g.visible = it.floor === floor && !high;
@@ -655,7 +653,7 @@ export function createViewer(box, hooks) {
       && !(x > -pad && x < h.w + pad && y > -pad && y < h.d + pad);
     if (!inRoom && !inYard) return false;
     return !design.items.some((i) => {
-      if (ITEMS[i.type].place !== 'floor' || i.floor !== view.floor) return false;
+      if (ITEMS[i.type].place !== 'floor' || i.floor !== view.floor || !here(i.type)) return false;
       const f = footprint(i);
       return x > f.x - 0.1 && x < f.x + f.w + 0.1 && y > f.y - 0.1 && y < f.y + f.d + 0.1;
     });
@@ -783,6 +781,7 @@ export function createViewer(box, hooks) {
     const cx = room.x + room.w / 2;
     const cy = room.y + room.d / 2;
     const long = Math.hypot(room.w, room.d);
+    const doors = design.openings.filter((o) => o.kind === 'door' && o.floor === floor && (o.a === roomId || o.b === roomId));
     let best = { score: -Infinity, x: cx, y: cy };
     // Xona eng yaxshi ko'rinadigan bo'sh nuqta: chetroqda, lekin mebel ichida emas.
     for (let i = 0; i <= 12; i++) {
@@ -790,18 +789,20 @@ export function createViewer(box, hooks) {
         const x = room.x + 0.35 + ((room.w - 0.7) * i) / 12;
         const y = room.y + 0.35 + ((room.d - 0.7) * j) / 12;
         if (!free(x, y)) continue;
-        const near = Math.min(...design.items.filter((v) => v.floor === floor && ITEMS[v.type].place === 'floor' && ITEMS[v.type].h > 0.9).map((v) => {
+        const near = Math.min(...design.items.filter((v) => v.floor === floor && ITEMS[v.type].place === 'floor' && ITEMS[v.type].h > 0.9 && here(v.type)).map((v) => {
           const f = footprint(v);
           return Math.hypot(Math.max(f.x - x, 0, x - f.x - f.w), Math.max(f.y - y, 0, y - f.y - f.d));
         }), 1);
-        const score = Math.hypot(x - cx, y - cy) + near * 1.6;
+        // Tor xonada eshik o'rniga devorlar ko'rinsin
+        const facing = long < 4 && doors.some((o) => Math.hypot(2 * cx - x - o.x, 2 * cy - y - o.y) < 1.1);
+        const score = Math.hypot(x - cx, y - cy) + near * 1.6 - (facing ? 0.9 : 0);
         if (score > best.score) best = { score, x, y };
       }
     }
     walk.x = best.x;
     walk.y = best.y;
     walk.yaw = Math.atan2(cx - best.x, -(cy - best.y));
-    walk.pitch = long > 4 ? -0.12 : -0.28;
+    walk.pitch = long > 4 ? -0.12 : -0.36;
     setLens();
     applyMode();
     placeWalker();
@@ -1072,6 +1073,15 @@ export function createViewer(box, hooks) {
     hold,
     takeStairs,
     resize,
+    /** Qurilishning shu bosqichini ko'rsatadi. null - uy bitgan. */
+    setWork(stage) {
+      if (work === stage) return;
+      work = stage;
+      select(null);
+      rebuildHouse();
+      relight();
+      if (loading()) settled().then(relight);
+    },
     /** Buyumlar guruhi ochilganda modellarini oldindan yuklab qo'yadi. */
     warm(types) {
       settled().then(() => preload(types));

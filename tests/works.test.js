@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generatePlans } from '../js/layout.js';
+import { FLOORS, TILES, ITEMS } from '../js/catalog.js';
+import { createDesign, checkDesign } from '../js/design.js';
+import { WORKS, wiring, piping, estimate, present } from '../js/works.js';
+import { WALL_H } from '../js/geometry.js';
+
+const inputs = [
+  { lotW: 20, lotD: 20, houseSotix: 2, floors: 1, bedrooms: 3, bathrooms: 1 },
+  { lotW: 20, lotD: 20, houseSotix: 1.2, floors: 2, bedrooms: 5, bathrooms: 2 },
+  { lotW: 12, lotD: 50, houseSotix: 1.2, floors: 2, bedrooms: 3, bathrooms: 2 },
+];
+const cases = inputs.flatMap((input) => {
+  const res = generatePlans(input);
+  return res.ok ? res.plans.map((plan) => ({ plan, input, design: createDesign(plan, input) })) : [];
+});
+
+test('sim va quvurlar xonadan chiqmaydi, burchakdan burchakka to\'g\'ri boradi', () => {
+  assert.ok(cases.length > 4);
+  for (const { plan, design } of cases) {
+    for (const net of [wiring(plan, design), piping(plan, design)]) {
+      net.forEach((n, k) => {
+        assert.ok(n.lines.length);
+        for (const l of n.lines) {
+          l.points.forEach((p, i) => {
+            assert.ok(p.every(Number.isFinite) && p[1] >= 0 && p[1] <= WALL_H);
+            assert.ok(plan.floors[k].rooms.some((r) => p[0] >= r.x && p[0] <= r.x + r.w && p[2] >= r.y && p[2] <= r.y + r.d));
+            if (i) assert.ok(p.filter((v, j) => Math.abs(v - l.points[i - 1][j]) > 1e-6).length <= 1, 'qiya chiziq');
+          });
+        }
+      });
+    }
+  }
+});
+
+test("oqova quvuri eshikni kesib o'tmaydi", () => {
+  for (const { plan, design } of cases) {
+    piping(plan, design).forEach((n, k) => {
+      const doors = design.openings.filter((o) => o.kind === 'door' && o.floor === k);
+      for (const l of n.lines.filter((v) => v.kind === 'oqova')) {
+        l.points.slice(1).forEach((b, i) => {
+          const a = l.points[i];
+          for (const o of doors) {
+            const [t, c] = o.dir === 'h' ? [0, 2] : [2, 0];
+            const [ot, oc] = o.dir === 'h' ? [o.x, o.y] : [o.y, o.x];
+            const near = Math.abs(a[c] - oc) < 0.3 && Math.abs(b[c] - oc) < 0.3;
+            assert.ok(!(near && Math.min(a[t], b[t]) < ot && Math.max(a[t], b[t]) > ot), `${plan.id} ${o.id}`);
+          }
+        });
+      }
+    });
+  }
+});
+
+test('har bir usta uchun hisob chiqadi', () => {
+  for (const { plan, design } of cases) {
+    for (const w of WORKS) {
+      const rows = estimate(plan, design, w.id, FLOORS);
+      assert.ok(rows.length, w.id);
+      for (const [name, value] of rows) assert.ok(/^\d/.test(value) && !/NaN|undefined/.test(value), `${w.id} ${name} ${value}`);
+    }
+  }
+});
+
+test('hisob mantiqan to\'g\'ri', () => {
+  const { plan, design } = cases[0];
+  const get = (id, i) => Number(estimate(plan, design, id, FLOORS)[i][1].replace(/ (?=\d{3})/g, '').replace(',', '.').match(/[\d.]+/)[0]);
+  assert.equal(get('akfa', 0), design.openings.filter((o) => o.kind === 'window').length);
+  const wet = plan.floors[0].rooms.filter((r) => FLOORS[design.rooms[r.id].floor].wet).reduce((s, r) => s + r.w * r.d, 0);
+  assert.ok(Math.abs(get('kafel', 1) - wet) < 1);
+  // Bir qavatli 200 m² uy: bir necha o'n ming g'isht
+  assert.ok(get('gisht', 1) > 15000 && get('gisht', 1) < 90000);
+});
+
+test("bosqichda faqat shu paytgacha o'rnatilgan narsa ko'rinadi", () => {
+  assert.equal(present('divan', 5), false);
+  assert.equal(present('vanna', 5), true);
+  assert.equal(present('divan', null), true);
+  assert.equal(present('daraxt', 0), true);
+  assert.ok(Object.keys(ITEMS).every((t) => present(t, WORKS.length - 1)));
+});
+
+test('kafelsiz eski loyiha ochiladi, notanish kafel rad etiladi', () => {
+  const { plan, input, design } = cases[0];
+  const old = structuredClone(design);
+  for (const r of Object.values(old.rooms)) { delete r.tile; delete r.finish; }
+  assert.deepEqual(checkDesign(plan, input, old).rooms, design.rooms);
+  const bad = structuredClone(design);
+  Object.values(bad.rooms)[0].tile = 'yoq';
+  assert.equal(checkDesign(plan, input, bad), null);
+  for (const f of Object.values(FLOORS)) if (f.tile) assert.ok(TILES[f.tile]);
+});
