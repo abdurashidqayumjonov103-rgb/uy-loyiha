@@ -4,6 +4,7 @@ import {
   scratchDesign, checkDesign, designKey, loadStore, saveStore, planWithDesign,
 } from './design.js';
 import { createStudio } from './studio.js';
+import { isPriceKey } from './cost.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -14,6 +15,7 @@ try {
 } catch { /* brauzer xotirani yopgan: saqlamasdan ishlaydi */ }
 
 const store = loadStore(storage);
+store.prices = Object.fromEntries(Object.entries(store.prices ?? {}).filter(([k, v]) => isPriceKey(k) && Number.isFinite(v) && v > 0));
 const state = { input: null, plans: [], planId: null, floor: 0, view: 'outside', design: null };
 let studio = null;
 
@@ -192,6 +194,8 @@ if (store.input && typeof store.input === 'object' && generatePlans(store.input)
 try {
   studio = createStudio($('studio'), {
     onChange: () => save(),
+    prices: store.prices,
+    onPrices: () => save(),
     onView: showView,
     onFloor: (floor) => {
       // Zinadan chiqilganda faqat belgi va jadval yangilanadi, kamera joyida qoladi.

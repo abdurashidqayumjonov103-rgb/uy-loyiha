@@ -1,7 +1,7 @@
 // Ustalar: ish tartibi, har birining vazifasi, simlar va quvurlar yo'li, taxminiy hisob.
 import { ITEMS } from './catalog.js';
 import {
-  WALL_H, STOREY, SIDES, sideSpan, openingsOn, roomAt, footprint,
+  WALL_H, SIDES, sideSpan, openingsOn, roomAt,
 } from './geometry.js';
 
 /** Tartibi qurilishdagi navbat. view: qayerdan ko'rinadi, room: qaysi xonada yaxshi ko'rinadi. */
@@ -12,9 +12,9 @@ export const WORKS = [
     check: ['Burchaklar 90°, ikki diagonal teng', "Armatura yerga tegib turmagan", "Beton kamida bir hafta nam saqlanadi, to'liq quvvatini 28 kunda oladi"],
   },
   {
-    id: 'gisht', name: "G'isht teruvchi", job: 'Devorlar', view: 'outside',
-    does: ["Tashqi devorni 40 sm, ichkisini 20 sm qalinlikda teradi", "Rom va eshik ustiga beton to'sin qo'yadi", 'Qavat orasiga plita yotqizadi'],
-    check: ["Devor tik: shoqul bilan o'lchanadi", 'Choklar bir xil, taxminan 1 sm', "G'ishtlar qatorma-qator bog'lab terilgan"],
+    id: 'gisht', name: "Devor ustasi", job: 'Devorlar', view: 'outside',
+    does: ["Tashqi devorni 40 sm, ichkisini 20 sm qalinlikda teradi", "Burchaklarga beton ustun, har qavat tepasiga beton belbog' quyadi", "Rom va eshik ustiga beton to'sin qo'yadi", 'Qavat orasiga plita yotqizadi'],
+    check: ["Devor tik: shoqul bilan o'lchanadi", 'Choklar bir xil, taxminan 1 sm', "Qatorlar bog'lab terilgan: chok ustiga chok tushmaydi"],
   },
   {
     id: 'tom', name: 'Tom yopuvchi', job: 'Tom', view: 'outside',
@@ -88,7 +88,7 @@ export function present(type, exact) {
 // ---------- Xona devori bo'ylab yo'l ----------
 
 /** Devordan `off` ichkarida aylana yo'l: s - shimoli-g'arb burchakdan soat bo'yicha masofa. */
-function ring(room, off) {
+export function ring(room, off) {
   const [x, y, w, d] = [room.x + off, room.y + off, room.w - 2 * off, room.d - 2 * off];
   const length = 2 * (w + d);
   const corners = [0, w, w + d, 2 * w + d, length];
@@ -123,7 +123,7 @@ function ring(room, off) {
   };
 }
 
-const far = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, j) => v - points[i][j])), 0);
+export const far = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, j) => v - points[i][j])), 0);
 
 /** Simlar: {floor, lines: [{kind, points}], sockets, switches, lamps}. Nuqtalar [x, balandlik, y]. */
 export function wiring(plan, design) {
@@ -216,98 +216,4 @@ export function piping(plan, design) {
     out.length = Object.fromEntries(['sovuq', 'issiq', 'oqova'].map((k) => [k, out.lines.filter((l) => l.kind === k).reduce((sum, l) => sum + far(l.points), 0)]));
     return out;
   });
-}
-
-// ---------- Taxminiy hisob ----------
-
-const number = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ' ');
-const tidy = (v) => (v < 10 ? String(Math.round(v * 10) / 10).replace('.', ',') : number(v));
-const up = (v, step) => Math.ceil(v / step) * step;
-
-export const roomWalls = (plan, design, floor, room) => {
-  const holes = Object.keys(SIDES).flatMap((side) => openingsOn(design.openings, floor, plan.house, room, side));
-  return Math.max(0, 2 * (room.w + room.d) * WALL_H - holes.reduce((sum, o) => sum + o.width * o.height, 0));
-};
-
-/** Bosqich uchun qancha ish va material kerakligi: [nomi, miqdori]. */
-export function estimate(plan, design, id, floors) {
-  const { w, d } = plan.house;
-  const rooms = plan.floors.flatMap((f, floor) => f.rooms.map((room) => ({ floor, room, style: design.rooms[room.id], area: room.w * room.d })));
-  const live = rooms.filter((r) => r.room.type !== 'stairs' || r.floor === 0);
-  const add = (list, f) => list.reduce((s, v) => s + f(v), 0);
-  const walls = (r) => roomWalls(plan, design, r.floor, r.room);
-  const wallPlan = (k) => w * d - add(plan.floors[k].rooms, (r) => r.w * r.d);
-  const tiled = (r) => Boolean(floors[r.style.floor].wet);
-  const windows = design.openings.filter((o) => o.kind === 'window');
-  const doors = design.openings.filter((o) => o.kind === 'door' && plan.floors[o.floor].rooms.find((r) => r.id === o.b)?.type !== 'stairs');
-  const m2 = (v) => `${tidy(v)} m²`;
-
-  if (id === 'poydevor') {
-    const v = wallPlan(0) * 1.25;
-    return [["Beton, chuqurligi 1 m bo'lsa", `${tidy(up(v, 1))} m³`], ['Poydevor egallagan joy', m2(w * d)]];
-  }
-  if (id === 'gisht') {
-    const v = add(plan.floors, (f) => {
-      const k = plan.floors.indexOf(f);
-      const h = k === plan.floors.length - 1 ? WALL_H + 0.25 : STOREY;
-      return wallPlan(k) * h - add(design.openings.filter((o) => o.floor === k), (o) => o.width * o.height * o.thick);
-    });
-    return [["G'isht ishi", `${tidy(v)} m³`], ["Oddiy g'isht (25x12x6,5 sm)", `${number(up(v * 394, 100))} dona`], ['Qorishma', `${tidy(up(v * 0.24, 1))} m³`]];
-  }
-  if (id === 'tom') {
-    if (design.house.roof === 'tekis') return [['Tom yuzasi', m2((w + 0.3) * (d + 0.3))]];
-    const [L, S] = [Math.max(w, d) + 1.1, Math.min(w, d) + 1.1];
-    const area = 2 * L * Math.hypot(S / 2, Math.min(3.4, S * 0.25));
-    return [['Tom yuzasi', m2(area)], ['Qoplama, 10% zaxira bilan', m2(up(area * 1.1, 1))]];
-  }
-  if (id === 'akfa') return [['Romlar', `${windows.length} ta`], ['Romlar yuzasi', m2(add(windows, (o) => o.width * o.height))]];
-  if (id === 'elektrik') {
-    const net = wiring(plan, design);
-    const run = (kind) => add(net, (n) => add(n.lines.filter((l) => l.kind === kind), (l) => far(l.points)));
-    return [
-      ['Rozetka', `${add(net, (n) => n.sockets.length)} ta`], ["O'chirgich", `${add(net, (n) => n.switches.length)} ta`],
-      ['Chiroq nuqtasi', `${add(net, (n) => n.lamps.length)} ta`],
-      ['Rozetka simi, 3x2,5 mm²', `${number(up(run('kuch') * 1.15, 10))} m`], ['Chiroq simi, 3x1,5 mm²', `${number(up(run('chiroq') * 1.15, 10))} m`],
-    ];
-  }
-  if (id === 'santexnik') {
-    const net = piping(plan, design);
-    const run = (kind) => `${number(up(add(net, (n) => n.length[kind]) * 1.15, 1))} m`;
-    return [['Ulanadigan jihoz', `${add(net, (n) => n.taps.length)} ta`], ['Sovuq suv quvuri', run('sovuq')], ['Issiq suv quvuri', run('issiq')], ['Kanalizatsiya quvuri', run('oqova')]];
-  }
-  if (id === 'suvoq') {
-    const area = add(live, walls);
-    return [['Devor yuzasi', m2(area)], ['Gipsli suvoq, 1 sm qalinlikda', `${number((area * 9) / 30 + 0.5)} qop (30 kg)`]];
-  }
-  if (id === 'kafel') {
-    const wall = add(rooms.filter((r) => r.room.type === 'bathroom'), walls);
-    const floor = add(rooms.filter(tiled), (r) => r.area);
-    const all = (wall + floor) * 1.1;
-    return [['Hammom devori', m2(wall)], ['Kafel pol', m2(floor)], ['Kafel, 10% zaxira bilan', m2(up(all, 1))], ['Yelim', `${number((all * 5) / 25 + 0.5)} qop (25 kg)`]];
-  }
-  if (id === 'malyar') {
-    const wall = add(live.filter((r) => r.room.type !== 'bathroom'), walls);
-    const ceiling = add(live, (r) => r.area);
-    return [['Devor', m2(wall)], ['Shift', m2(ceiling)], ["Devor bo'yog'i, ikki qavat", `${number(up(wall * 0.3, 1))} litr`], ["Shift bo'yog'i, ikki qavat", `${number(up(ceiling * 0.3, 1))} litr`]];
-  }
-  if (id === 'pol') {
-    const dry = live.filter((r) => !tiled(r) && r.room.type !== 'stairs');
-    const area = add(dry, (r) => r.area);
-    const skirt = add(live.filter((r) => !['bathroom', 'stairs'].includes(r.room.type)), (r) => 2 * (r.room.w + r.room.d)
-      - add(Object.keys(SIDES), (side) => add(openingsOn(design.openings, r.floor, plan.house, r.room, side).filter((o) => o.sill < 0.08), (o) => o.width)));
-    return [['Pol yuzasi', m2(area)], ['Material, 7% zaxira bilan', m2(up(area * 1.07, 1))], ['Plintus', `${number(skirt)} m`]];
-  }
-  if (id === 'eshik') {
-    const rows = [['Kirish eshigi', `${doors.filter((o) => o.a === 'outside').length} ta`], ['Ichki eshik', `${doors.filter((o) => o.a !== 'outside').length} ta`]];
-    if (plan.floors.length > 1) rows.push(['Zinapoya', '18 ta']);
-    return rows;
-  }
-  if (id === 'fasad') {
-    const h = 0.3 + STOREY * (plan.floors.length - 1) + WALL_H + 0.25;
-    const outer = design.openings.filter((o) => o.kind === 'window' || o.a === 'outside');
-    return [['Tashqi devor yuzasi', m2(2 * (w + d) * h - add(outer, (o) => o.width * o.height))]];
-  }
-  const made = design.items.filter((i) => /garnitur|shkaf|stenka|tvReyka|vitrina/i.test(i.type));
-  const runs = add(made, (i) => Math.max(footprint(i).w, footprint(i).d));
-  return [['Buyurtma mebel', `${made.length} ta`], ['Umumiy uzunligi', `${tidy(runs)} m`]];
 }

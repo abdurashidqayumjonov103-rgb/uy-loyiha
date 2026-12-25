@@ -8,7 +8,7 @@ import { yardPaths } from './furnish.js';
 import { mat, wood, chrome, glass, random, scanned } from './materials.js';
 import { buildModel, buildWindow, buildDoor, kit, merge } from './models.js';
 import { instance } from './assets.js';
-import { tileMat } from './tiles.js';
+import { tileMat, wallMat } from './tiles.js';
 import { STEP } from './works.js';
 import { raw, floorMat, tileOf, siteFloor, siteYard, rafters } from './site3d.js';
 
@@ -72,16 +72,16 @@ class Faces {
 }
 
 const DONE = STEP.mebel; // uy bitgan
-const facadeMat = (h, stage = DONE) => (stage < STEP.fasad ? raw.brick(true) : mat(h.facadeColor, { map: FACADES[h.facade].texture, yard: true }));
+const facadeMat = (h, stage = DONE) => (stage < STEP.fasad ? wallMat(h.wallKind, true) : mat(h.facadeColor, { map: FACADES[h.facade].texture, yard: true }));
 const uniq = (list) => [...new Set(list.map((v) => Math.round(v * 1e4) / 1e4))].sort((a, b) => a - b);
 
 /** Xona devorining shu bosqichdagi ko'rinishi: [tayyor, hali tegilmagan]. Ikkinchisi faqat ish ketayotganda. */
-function wallLook(room, style, stage) {
+function wallLook(room, style, stage, kind) {
   const bath = room.type === 'bathroom';
   const { texture, tile } = FINISHES[style.finish];
   const last = bath ? tileOf(room, style) : tile ? tileMat(tile, { tint: style.wall }) : mat(style.wall, { map: texture });
-  if (stage < STEP.suvoq) return [raw.brick()];
-  if (stage === STEP.suvoq) return [raw.plaster(), raw.brick(), 'suvoq'];
+  if (stage < STEP.suvoq) return [wallMat(kind)];
+  if (stage === STEP.suvoq) return [raw.plaster(), wallMat(kind), 'suvoq'];
   if (bath) return stage === STEP.kafel ? [last, raw.plaster(), 'kafel'] : [last];
   if (stage < STEP.malyar) return [raw.plaster()];
   return stage === STEP.malyar ? [last, raw.plaster(), 'malyar'] : [last];
@@ -189,14 +189,14 @@ function buildWalls(plan, design, k, cut, stage = DONE) {
   const group = new Group();
   const bare = stage === STEP.poydevor;
   group.add(outer.mesh(bare ? raw.concrete(true) : facadeMat(design.house, stage)));
-  group.add(inner.mesh(bare ? raw.concrete(true) : stage < STEP.suvoq ? raw.brick() : stage < STEP.malyar ? raw.plaster() : mat('#efece4', { map: 'boyoq' })));
+  group.add(inner.mesh(bare ? raw.concrete(true) : stage < STEP.suvoq ? wallMat(design.house.wallKind) : stage < STEP.malyar ? raw.plaster() : mat('#efece4', { map: 'boyoq' })));
   if (cut) group.add(cap.mesh(bare ? raw.concrete(true) : mat('#3a3d42', { rough: 0.9 }), { cast: false }));
   if (bare) return group;
   const skirt = new Faces();
 
   // Har bir xona devorining o'z rangi bor: devor ustidan yupqa qatlam.
   for (const room of rooms) {
-    const [material, before, kind] = wallLook(room, design.rooms[room.id], stage);
+    const [material, before, kind] = wallLook(room, design.rooms[room.id], stage, design.house.wallKind);
     const h = cut ?? WALL_H;
     const over = cut ? 0 : 0.02; // choklardan yorug'lik sizmasin
     for (const side of Object.keys(SIDES)) {

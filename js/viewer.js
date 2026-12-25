@@ -212,7 +212,7 @@ export function createViewer(box, hooks) {
   };
   const keyOf = (room) => (room.type === 'stairs' ? 'stairs' : `${view.floor}|${room.id}`);
   const record = (room) => {
-    const r = { key: keyOf(room), at: new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2), lamp: 0, side: -1, step: 0, pass: 0, env: null, tone: roomTone(room, design.rooms[room.id], work) };
+    const r = { key: keyOf(room), at: new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2), lamp: 0, side: -1, step: 0, pass: 0, env: null, tone: roomTone(room, design.rooms[room.id], work, design.house.wallKind) };
     r.lampY = floorY(view.floor) + 2.45;
     if (room.type === 'stairs') {
       // Zinaxona ikki qavatga bitta: maydoncha chetidan qaraladi.

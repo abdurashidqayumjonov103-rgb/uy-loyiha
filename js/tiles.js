@@ -1,6 +1,7 @@
 // Kafel va gulqog'oz naqshlari. Rasm brauzerning o'zida chiziladi: rang, choklar bo'rtig'i va yaltirashi.
 import { MeshStandardMaterial, CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../vendor/three.js';
-import { random, mat } from './materials.js';
+import { random, mat, outside } from './materials.js';
+import { WALLS } from './blocks.js';
 import { TILES, GROUTS, SURFACES, toneOf } from './catalog.js';
 
 const canvas = (w, h) => {
@@ -82,7 +83,33 @@ function paint(id, t, px) {
     }
   };
 
-  if (t.kind === 'metro') grid(0.2, 0.1, (x, y) => cell(x, y, 0.2, 0.1, shade(t.color, 0.94 + rnd() * 0.08)), 0.5);
+  if (t.kind === 'blok') {
+    // G'isht va bloklar: chok, rang farqi va g'ovaklar
+    grid(t.tile[0], t.tile[1], (x, y) => cell(x, y, ...t.tile, shade(t.tones[Math.floor(rnd() * t.tones.length)], 0.93 + rnd() * 0.12), (X, Y, A, B) => {
+      const area = t.tile[0] * t.tile[1];
+      const dots = (n, r, alpha) => {
+        for (let i = 0; i < n * area; i++) {
+          c.globalAlpha = alpha * (0.4 + rnd());
+          c.fillStyle = rnd() > 0.4 ? '#000' : '#fff';
+          c.beginPath();
+          c.ellipse(X + rnd() * A, Y + rnd() * B, r * k * (0.4 + rnd()), r * k * (0.3 + rnd() * 0.7), rnd() * 3, 0, 7);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      };
+      dots(300, 0.03, 0.025);
+      dots(t.coarse ? 9000 : t.fine ? 5000 : 7000, t.coarse ? 0.004 : t.fine ? 0.0016 : 0.0022, t.coarse ? 0.3 : 0.13);
+    }), 0.5);
+    if (t.coarse) {
+      // Shlakning donador yuzasi bo'rtib turadi
+      for (let i = 0; i < 9000; i++) {
+        z.fillStyle = `rgb(0 0 0 / ${0.1 + rnd() * 0.35})`;
+        z.beginPath();
+        z.arc(rnd() * color.width, rnd() * color.height, k * 0.0035 * (0.4 + rnd()), 0, 7);
+        z.fill();
+      }
+    }
+  } else if (t.kind === 'metro') grid(0.2, 0.1, (x, y) => cell(x, y, 0.2, 0.1, shade(t.color, 0.94 + rnd() * 0.08)), 0.5);
   else if (t.kind === 'marmar') {
     grid(t.tile[0], t.tile[1], (x, y) => cell(x, y, ...t.tile, t.color, (X, Y, A, B) => {
       for (let i = 0; i < 14; i++) {
@@ -312,6 +339,48 @@ function relief(source, strength) {
   return out;
 }
 
+const texture = (source, size, srgb) => {
+  const t = new CanvasTexture(source);
+  if (srgb) t.colorSpace = SRGBColorSpace;
+  t.wrapS = RepeatWrapping;
+  t.wrapT = RepeatWrapping;
+  t.repeat.set(1 / size[0], 1 / size[1]);
+  t.anisotropy = 8;
+  return t;
+};
+
+// ---------- Devor ashyosi ----------
+
+/** Blok o'lchamidan naqsh takrori: eniga 4 ta, bo'yiga juft son qator. */
+function blockLook(kind) {
+  const { size: [l, , h], bond, tones, mortar, coarse, fine } = WALLS[kind];
+  const gap = bond === 'yelim' ? 0.004 : 0.01;
+  const tile = [l + gap, h + gap];
+  const cols = l > 0.5 ? 2 : 4;
+  const rows = 2 * Math.max(1, Math.round((cols * tile[0]) / tile[1] / 2));
+  return { kind: 'blok', size: [cols * tile[0], rows * tile[1]], tile, gap, grout: mortar, tones, coarse, fine };
+}
+const bare = new Map();
+/** Suvoqsiz devor: tanlangan g'isht yoki blok. */
+export function wallMat(kind, yard = false) {
+  const { photo, inner } = WALLS[kind];
+  if (photo) return mat(yard ? photo : inner, { map: 'gisht', yard, grain: false });
+  const key = `${kind}|${yard}`;
+  if (!bare.has(key)) {
+    let maps = bare.get(kind);
+    if (!maps) {
+      const def = blockLook(kind);
+      const { color, height } = paint(kind, def, 1024);
+      maps = { map: texture(color, def.size, true), normalMap: texture(relief(height, def.coarse ? 1.6 : 2.2), def.size) };
+      bare.set(kind, maps);
+    }
+    const m = new MeshStandardMaterial({ roughness: 0.95, ...maps });
+    m.userData.metres = true;
+    bare.set(key, yard ? outside(m) : m);
+  }
+  return bare.get(key);
+}
+
 const KEEP = 14; // xotirada turadigan naqshlar soni
 const sets = new Map();
 const cache = new Map();
@@ -331,16 +400,7 @@ export function tileMat(id, { tone = '', grout = 'mos', surface = 'asl', tint = 
   let maps = sets.get(set);
   if (!maps) {
     const { color, height } = paint(id, def, 1024);
-    const texture = (source, srgb) => {
-      const t = new CanvasTexture(source);
-      if (srgb) t.colorSpace = SRGBColorSpace;
-      t.wrapS = RepeatWrapping;
-      t.wrapT = RepeatWrapping;
-      t.repeat.set(1 / def.size[0], 1 / def.size[1]);
-      t.anisotropy = 8;
-      return t;
-    };
-    maps = { map: texture(color, true), normalMap: texture(relief(height, def.bump ?? 1.2)) };
+    maps = { map: texture(color, def.size, true), normalMap: texture(relief(height, def.bump ?? 1.2), def.size) };
   }
   // Oxirgi ishlatilgani ro'yxat oxiriga o'tadi, eskisi xotiradan chiqadi.
   sets.delete(set);
@@ -360,6 +420,19 @@ export function tileMat(id, { tone = '', grout = 'mos', surface = 'asl', tint = 
 }
 
 const icons = new Map();
+/** Devor ashyosining kichik rasmi. */
+export function wallIcon(kind) {
+  if (!icons.has(kind)) {
+    // Pishiq g'isht suratdan olingan, belgisi uchun shunga o'xshashi chiziladi
+    const def = WALLS[kind].photo ? { ...blockLook('yarimtalik'), tile: [0.26, 0.075], size: [1.04, 1.05], grout: '#b5ada1' } : blockLook(kind);
+    const { color } = paint(kind, def, 400);
+    const out = canvas(200, 150);
+    const s = Math.min(1, 1 / def.size[0]); // hammasi bir xil masshtabda: 1 metr en
+    out.getContext('2d').drawImage(color, 0, 0, color.width * s, color.width * s * 0.75, 0, 0, 200, 150);
+    icons.set(kind, out.toDataURL('image/webp', 0.8));
+  }
+  return icons.get(kind);
+}
 /** Tanlash tugmasi uchun kichik rasm. */
 export function tileIcon(id, tone = '') {
   if (id === 'koshin') return 'assets/textures/koshin.webp';

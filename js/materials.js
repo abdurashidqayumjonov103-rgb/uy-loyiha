@@ -44,7 +44,7 @@ export function setSky(texture) {
     m.needsUpdate = true;
   });
 }
-function outside(m) {
+export function outside(m) {
   outdoor.add(m);
   m.envMap = sky;
   return m;

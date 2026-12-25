@@ -375,6 +375,7 @@ export const FINISHES = {
   dekor: { name: 'Dekorativ suvoq', texture: 'suvoq' },
   mikrobeton: { name: 'Mikrobeton', texture: 'beton' },
   gulqogoz: { name: "Gulqog'oz", tile: 'gulqogoz' },
+  gisht: { name: "Ochiq g'isht", texture: 'gisht' },
 };
 
 export const FACADES = {

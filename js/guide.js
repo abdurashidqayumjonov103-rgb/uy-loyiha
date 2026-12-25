@@ -145,3 +145,59 @@ export const TILE_RULES = [
   ['Chok', "Tekis qirqilgan (rektifikat) kafelga 1,5-2 mm, oddiysiga 3 mm. To'q pol uchun to'q zatirka kamroq kirlanadi."],
   ['Bir partiya', "Qutidagi rang (ton) va o'lcham (kalibr) raqami hammasida bir xil bo'lsin."],
 ];
+
+// ---------- Noldan qurish ----------
+
+/** Ish boshlanishidan oldin va keyin. who - kim qiladi. Bosqichlarning o'zi works.js da. */
+export const BEFORE = [
+  { title: 'Yer hujjati', who: 'Notarius, kadastr', text: "Yer sizning nomingizda ekanini, chegarasini va uy-joy uchun mo'ljallanganini tekshiring. Usiz qurilgan uy noqonuniy hisoblanadi." },
+  { title: 'Yer tekshiruvi', who: 'Geolog', text: "Tuproq turi va yer osti suvi aniqlanadi. Poydevor chuqurligi va turi shunga bog'liq." },
+  { title: 'Loyiha', who: 'Arxitektor va konstruktor', text: "Shu yerda tanlagan rejangizni ko'rsating. Konstruktor zilzila, poydevor, ustun, belbog' va plitani hisoblab, chizmasini beradi." },
+  { title: 'Ruxsat', who: "Tuman qurilish bo'limi", text: "Xususiy uyga qanday hujjat kerakligi qavati, balandligi va maydoniga bog'liq, qoidalar o'zgarib turadi. Boshlashdan oldin tuman hokimligi qurilish bo'limi yoki my.gov.uz dan aniqlang." },
+  { title: 'Kommunikatsiya', who: "Suv, gaz va tok ta'minoti", text: "Suv, gaz, tok va kanalizatsiyaga ulanish sharti (texnik shart) olinadi. Kanalizatsiya yo'q bo'lsa, septik joyi rejalanadi." },
+  { title: 'Pul rejasi', who: "O'zingiz", text: "Shu hisobotdagi summaga kamida 10% qo'shing. Pul yetmasa, uyni tomi va romlari bilan yopib to'xtating: ochiq devor qishda buziladi." },
+  { title: 'Shartnoma', who: 'Usta yoki prorab', text: "Ish hajmi, narxi, muddati va kafolati yoziladi. Pul bosqich bitib, siz qabul qilgandan keyin bo'lib beriladi." },
+  { title: 'Maydon tayyorlash', who: 'Geodezist, yordamchi ishchilar', text: "Vaqtinchalik suv va tok keltiriladi, material uchun joy va yo'l ochiladi, uy o'qlari belgilanadi." },
+];
+export const AFTER = [
+  { title: 'Gaz va kotyolni ishga tushirish', who: 'Litsenziyali gaz ustasi', text: "Gazni faqat ruxsati bor usta ulaydi. Mo'ri tortishi va gaz sizishi tekshiriladi." },
+  { title: 'Hovli', who: "Bog'bon, tosh teruvchi, payvandchi", text: "Yo'lak, darvoza, devor-to'siq, sug'orish va daraxtlar. Og'ir texnika chiqib bo'lgach boshlanadi." },
+  { title: 'Kadastr', who: 'Kadastr xodimi', text: "Bitgan uy o'lchanib, ro'yxatdan o'tkaziladi va sizning nomingizga yoziladi." },
+];
+/** Asosiy 13 ustadan tashqari yana kimlar kerak bo'ladi. */
+export const HELPERS = [
+  ['Prorab (ish boshi)', "Ustalarni navbatga qo'yadi, material va sifatni tekshiradi. O'zingiz har kuni borolmasangiz, kerak."],
+  ['Texnik nazoratchi', "Beton, armatura va belbog'ni yopilishidan oldin tekshiradi. Ustalardan mustaqil bo'lsin."],
+  ['Ekskavator va kran', "Xandaq qazish, plita ko'tarish. Odatda soatiga yoki kuniga olinadi."],
+  ['Gipsokartonchi', "Ko'p qavatli shift, tokcha va karniz. Elektrikdan keyin, malyardan oldin."],
+  ['Konditsioner ustasi', "Quvurini suvoqdan oldin devor ichiga yotqizadi, keyin o'zini osadi."],
+  ['Payvandchi', "Darvoza, panjara, ayvon karkasi."],
+  ['Internet, kamera, signalizatsiya', "Simlari elektrik bilan bir vaqtda tortiladi."],
+];
+/** Ishlar ketma-ketligidagi eng qimmatga tushadigan xatolar. */
+export const ORDER_RULES = [
+  ["Fasl", "Beton va suvoq ishini +5 °C dan issiqda qiling. Qishda maxsus qo'shimcha va isitish kerak."],
+  ["Tyopliy pol", "Ko'pincha suvoqdan keyin, styajkadan oldin yotqiziladi. Quvurlar bosim ostida sinalgach, ustidan styajka quyiladi."],
+  ["Styajka", "To'liq qurishi 4 haftacha. Unga qadar laminat terilmaydi va tyopliy pol yoqilmaydi."],
+  ["Mebel o'lchovi", "Oshxona loyihasini elektrik va santexnikdan oldin chizdiring, rozetka va quvur o'z joyida chiqsin."],
+  ["Fasad", "Romlar o'rnatilib, devor qurigandan keyin. Aks holda namlik ichida qoladi."],
+];
+/** Tyopliy pol qatlamlari, pastdan tepaga. */
+export const WARM_FLOOR = [
+  ['1. Asos', "Beton plita tekislanadi, gidroizolyatsiya yoziladi."],
+  ['2. Issiq saqlagich', "Penopleks: qavatlar orasida 2-3 sm, yerga tekkan birinchi qavatda 5-10 sm. Devor chetiga demfer lenta."],
+  ['3. Quvur', "PEX yoki PERT 16 mm, oralig'i 10-20 sm. Bitta kontur 100 metrdan oshmaydi va ichida ulanadigan joyi bo'lmaydi."],
+  ['4. Sinov', "Suv to'ldirib, bosim ostida kamida bir sutka ushlanadi. Styajka shu bosimda quyiladi."],
+  ['5. Styajka', "Quvur ustida kamida 4-5 sm, jami 6-7 sm."],
+  ['6. Pol', "Kafel issiqni eng yaxshi o'tkazadi. Laminat olsangiz, qutisida tyopliy pol belgisi bo'lsin."],
+  ["Qo'yilmaydigan joy", "Vanna, oshxona garnituri va oyoqsiz shkaf tagidan quvur o'tkazilmaydi. Usta joyida aylanib o'tadi, shunda metri shu hisobdan biroz kam chiqadi."],
+];
+/** Narxlar olingan joylar. */
+export const SOURCES = [
+  ['prom.uz: blok va g\'isht', 'https://www.prom.uz/section/bloki-stenovye/'], ['prom.uz: tyopliy pol', 'https://www.prom.uz/section/teplyy-pol/'], ['24stroy.uz: sement', 'https://24stroy.uz/'],
+  ['stroyka.uz: tom', 'https://stroyka.uz/offer/profnastil-11'], ['stroyka.uz: quvur', 'https://stroyka.uz/offers/truby-iz-polipropilena'], ['stroyka.uz: suvoq', 'https://stroyka.uz/offers/shtukaturka'],
+  ['goldplast.uz: rom', 'https://goldplast.uz/uz/products/plastikovie-okna-i-dveri/'], ['buildex.uz: yelim', 'https://buildex.uz/ru/catalog/stroitelnye-materialy'], ['europol.uz: laminat', 'https://europol.uz/en/laminat-narxi'],
+  ['kslux.uz: kafel', 'https://kslux.uz/catalog/keramogranit/'], ['service-eco.uz: usta haqi', 'https://service-eco.uz/elektrik/montazh-elektrosetej/'],
+  ['ustabor.uz: uy qurish narxi', 'https://www.ustabor.uz/ru/blog/stroitelstvo-doma-v-tashkente-ceny-za-m-v-2026-godu'], ['zeromaxgroup.ae: loyiha va geologiya', 'https://zeromaxgroup.ae/ru/blog/razreshenie-na-stroitelstvo-doma'],
+  ['rynokmetallov.ru: armatura', 'https://rynokmetallov.ru/news/111104'],
+];

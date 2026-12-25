@@ -8,6 +8,9 @@ import {
 import { furnishRoom, furnishYard, roomSpace, clampToYard } from './furnish.js';
 
 import { PLANTS, WORKS } from './works.js';
+import { WALLS, WALL_KIND } from './blocks.js';
+import { STYLES, styleTone } from './styles.js';
+import { HEATS, HEAT_STEPS, HEAT } from './heating.js';
 
 const DONE = WORKS.length; // hamma bosqich bitgan
 const KEY = 'uy-loyiha/v1';
@@ -24,7 +27,7 @@ const ROOM_STYLE = {
 };
 const FINISH = { tile: 'marmarOq', tone: 'kulrang', floorTone: 'grafit', grout: 'mos', surface: 'asl', finish: 'boyoq' };
 const PLAIN = { wall: '#b5a48c', floor: 'eman' };
-const HOUSE = { facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#5a2f24', frame: '#4a3222', door: '#5a3a24', tap: 'xrom' };
+const HOUSE = { facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#5a2f24', frame: '#4a3222', door: '#5a3a24', tap: 'xrom', wallKind: WALL_KIND, ...HEAT };
 const LOOK = 2; // ranglar to'qlashtirilgan nashr
 
 // Oldingi nashrdagi och ranglar: odam o'zi tanlamagan bo'lsa, yangisiga almashadi.
@@ -119,6 +122,7 @@ export function autoFurnish(plan, input, design, roomId = null, only = () => tru
       }
     }
   });
+  if (design.style) styleItems(plan, input, design);
   if (!roomId && !design.items.some((i) => i.floor < 0 && !PLANTS.includes(i.type))) {
     for (const n of furnishYard(plan, input)) {
       if (PLANTS.includes(n.type) || !only(n.type) || design.items.some((i) => i.floor < 0 && overlaps(footprint(i), footprint(n)))) continue;
@@ -127,6 +131,39 @@ export function autoFurnish(plan, input, design, roomId = null, only = () => tru
     }
   }
   return added;
+}
+
+/** Mebelni uslubga moslaydi. O'rniga qo'yiladigani sig'masa, eskisi qoladi. */
+function styleItems(plan, input, design) {
+  const { swap } = STYLES[design.style];
+  for (const item of design.items) {
+    if (item.floor < 0) continue;
+    if (swap[item.type]) replaceItem(plan, input, design, item.id, swap[item.type]);
+    const tone = !ITEMS[item.type].fixed && item.color === ITEMS[item.type].color && styleTone(design.style, item.type);
+    if (tone && !['tulipRakovina'].includes(item.type)) item.color = tone;
+  }
+}
+
+/** Butun uyni bitta uslubga o'tkazadi. outside: tom, fasad ham o'zgaradi. */
+export function applyStyle(plan, input, design, id, outside = true) {
+  const style = STYLES[id];
+  for (const room of plan.floors.flatMap((f) => f.rooms)) {
+    const { warm } = design.rooms[room.id];
+    design.rooms[room.id] = { ...FINISH, ...(ROOM_STYLE[room.type] ?? PLAIN), ...(style.rooms[room.type] ?? (room.type === 'hall' ? style.rooms.corridor : style.rooms.dry)), ...(warm === undefined ? {} : { warm }) };
+  }
+  Object.assign(design.house, style.house, outside ? style.outside : {});
+  Object.assign(design.stairs, style.stairs);
+  // Oldingi uslubning rangi emas, buyumning o'z rangi ustiga qo'yiladi
+  if (design.style) {
+    const back = Object.fromEntries(Object.entries(STYLES[design.style].swap).reverse().map(([from, to]) => [to, from]));
+    for (const item of design.items) {
+      if (item.color === styleTone(design.style, item.type)) item.color = ITEMS[item.type].color;
+      if (back[item.type]) replaceItem(plan, input, design, item.id, back[item.type]);
+    }
+  }
+  design.style = id;
+  styleItems(plan, input, design);
+  return true;
 }
 
 const newId = (design, prefix) => `${prefix}n${design.next++}`;
@@ -353,8 +390,11 @@ export function checkDesign(plan, input, raw) {
       if (!isColor(raw.rooms[id].wall) || !Object.hasOwn(FLOORS, raw.rooms[id].floor)) return null;
     }
     const h = raw.house;
-    h.tap ??= HOUSE.tap;
-    if (!Object.hasOwn(TAPS, h.tap)) return null;
+    for (const k of ['tap', 'wallKind', 'heat', 'heatStep']) h[k] ??= HOUSE[k]; // keyin qo'shilgan tanlovlar
+    if (!Object.hasOwn(TAPS, h.tap) || !Object.hasOwn(WALLS, h.wallKind)) return null;
+    if (!Object.hasOwn(HEATS, h.heat) || !Object.hasOwn(HEAT_STEPS, h.heatStep)) return null;
+    if (Object.values(raw.rooms).some((r) => r.warm !== undefined && typeof r.warm !== 'boolean')) return null;
+    if (raw.style !== undefined && raw.style !== null && !Object.hasOwn(STYLES, raw.style)) return null;
     if (!Object.hasOwn(FACADES, h.facade) || !Object.hasOwn(ROOFS, h.roof)) return null;
     if (![h.facadeColor, h.roofColor, h.frame, h.door].every(isColor)) return null;
     // Zina keyin qo'shilgan: eski saqlangan loyihada bo'lmasligi mumkin.

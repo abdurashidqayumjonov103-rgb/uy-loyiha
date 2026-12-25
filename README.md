@@ -41,7 +41,12 @@ npm test
 - `js/models.js`, `js/trend.js`, `js/materials.js`, `js/house3d.js`: 3D shakllar (`trend.js` - urfdagi mebellar)
 - `js/bath.js`, `js/guide.js`: santexnika mollari, kafel va santexnika tushuntirishlari
 - `js/tone.js`: xona rangiga qarab yorug'lik moslashuvi
-- `js/works.js`: ustalar, sim va quvur yo'li, material hisobi
+- `js/works.js`: ustalar, sim va quvur yo'li
+- `js/blocks.js`: devor ashyolari (g'isht, shlakoblok, penoblok, gazoblok...)
+- `js/heating.js`: tyopliy pol quvurlarining yo'li, qatori va metri
+- `js/cost.js`: material miqdori, narxlar, ish haqi va muddat. Narxlar taxminiy, sanasi `PRICE_DATE` da
+- `js/report.js`: hisobot oynasi va chop etish
+- `js/styles.js`: remont turlari, rasmlari `assets/styles/` da
 - `js/site3d.js`, `js/tiles.js`: qurilish payti ko'rinishi, kafel naqshlari
 - `js/assets.js`: suratlar va skaner qilingan modellarni yuklaydi
 - `js/post.js`: osmon, burchak soyalari, xona nuri

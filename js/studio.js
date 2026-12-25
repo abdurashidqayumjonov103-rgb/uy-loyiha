@@ -2,21 +2,28 @@
 import {
   ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, toneOf, alternatives,
 } from './catalog.js';
-import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish,
+import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish, applyStyle,
 } from './design.js';
 import { clampToRoom, roomAt } from './geometry.js';
 import { clampToYard } from './furnish.js';
 import { createViewer } from './viewer.js';
-import { WORKS, estimate } from './works.js';
-import { tileIcon } from './tiles.js';
-import { PLUMBING, PRODUCTS, PIPES, TILE_NOTES, TILE_RULES } from './guide.js';
+import { WORKS } from './works.js';
+import { WALLS, FRAME_NOTE, warmth } from './blocks.js';
+import { HEATS, HEAT_STEPS, heatTable, warmable, isWarm } from './heating.js';
+import { STYLES } from './styles.js';
+import { bill, total, crewTime, compareWalls, report, asText, asCsv, money, tidy, number } from './cost.js';
+import { reportPanel, costTable, printable } from './report.js';
+import { tileIcon, wallIcon } from './tiles.js';
+import { PLUMBING, PRODUCTS, PIPES, TILE_NOTES, TILE_RULES, WARM_FLOOR } from './guide.js';
 
 const PANELS = [
   { id: 'add', name: "Narsa qo'shish" },
   { id: 'room', name: 'Xona ranglari' },
   { id: 'house', name: "Uy ko'rinishi" },
   { id: 'stairs', name: 'Zina' },
+  { id: 'style', name: 'Remont turi' },
   { id: 'crew', name: 'Ustalar' },
+  { id: 'report', name: 'Hisobot' },
 ];
 const ICONS = {
   forward: 'M12 5l7 9H5z', back: 'M12 19l7-9H5z', left: 'M5 12l9-7v14z', right: 'M19 12l-9-7v14z',
@@ -32,7 +39,7 @@ const choices = (name, options, current) => `
   <div class="chips">${Object.entries(options).map(([id, o]) => `
     <button type="button" data-choice="${name}" data-value="${id}" aria-pressed="${id === current}">${o.name ?? o}</button>`).join('')}</div>`;
 
-/** hooks: onChange(design), onView(mode, floor), onRoom(id) */
+/** hooks: onChange(design), onView(mode, floor), onFloor(floor), prices - odam yozgan narxlar, onPrices() */
 export function createStudio(root, hooks) {
   root.innerHTML = `
     <div class="stage" id="stage">
@@ -68,7 +75,8 @@ export function createStudio(root, hooks) {
 
   const $ = (id) => root.querySelector(`#${id}`);
   const stage = $('stage');
-  const state = { panel: 'add', group: 'trend', room: null, history: [], swap: false, climbing: false, work: 0, finished: false, shelf: 'living' };
+  const state = { panel: 'add', group: 'trend', room: null, history: [], swap: false, climbing: false, work: 0, finished: false, shelf: 'living', page: 'pul', open: new Set(), outside: true };
+  const { prices } = hooks;
   let plan;
   let input;
   let design;
@@ -79,7 +87,7 @@ export function createStudio(root, hooks) {
       drawSelection();
     },
     onStairs: () => {
-      if (state.panel !== 'crew') openPanel('stairs');
+      if (state.panel !== 'crew' && !building()) openPanel('stairs');
     },
     onFloor: (floor) => hooks.onFloor(floor),
     onClimb: (on) => {
@@ -278,6 +286,33 @@ export function createStudio(root, hooks) {
       state.panel = 'crew';
       showWork(-1);
       toast('Yer bo\'shatildi. Eski uyni "Bekor qilish" bilan qaytarsa bo\'ladi.');
+    } else if (name === 'heat-view') {
+      const { floor } = current();
+      hooks.onView('top', floor);
+      stage.scrollIntoView({ block: 'nearest' });
+    } else if (name === 'style-outside') {
+      state.outside = !state.outside;
+      drawPanel();
+      root.querySelector('[data-act="style-outside"]').focus({ preventScroll: true });
+    } else if (name === 'prices-reset') {
+      for (const k of Object.keys(prices)) delete prices[k];
+      hooks.onPrices();
+      drawPanel();
+    } else if (name === 'report-copy') {
+      const text = asText(report(plan, input, design, prices), title());
+      (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('clipboard'))).then(
+        () => toast("Hisobot nusxalandi. Telegram yoki eslatmaga qo'ying."),
+        () => toast("Brauzer nusxalashga ruxsat bermadi. \"Excel uchun yuklash\"ni bosing."),
+      );
+    } else if (name === 'report-csv') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([asCsv(report(plan, input, design, prices), prices)], { type: 'text/csv' }));
+      a.download = 'uy-hisobot.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } else if (name === 'report-print') {
+      document.getElementById('print').innerHTML = printable(plan, input, design, prices, title());
+      window.print();
     } else if (name === 'finished') {
       state.finished = !state.finished;
       viewer.setWork(lookAt());
@@ -330,6 +365,24 @@ export function createStudio(root, hooks) {
       if (copy) viewer.select(copy.id);
       else toast('Nusxa uchun joy yetmaydi.');
     }
+  }
+
+  const title = () => `Uy loyihasi: ${plan.name}, ${number(plan.house.w * plan.house.d * plan.floors.length)} m²`;
+
+  /** Narx yozilganda: bo'sh qoldirilsa, taxminiysi qaytadi. */
+  function setPrice(key, value) {
+    const v = Number(value.replace(/[^\d]/g, ''));
+    if (v > 0) prices[key] = v;
+    else delete prices[key];
+    hooks.onPrices();
+    drawPanel();
+  }
+
+  function setStyle(id) {
+    edit(() => applyStyle(plan, input, design, id, state.outside), 'all');
+    toast(building() ? `${STYLES[id].name} tanlandi. Keyingi bosqichlarda ranglar shunday chiqadi.` : `${STYLES[id].name} uslubi qo'yildi.`);
+    drawPanel();
+    root.querySelector(`[data-style="${id}"]`)?.focus({ preventScroll: true });
   }
 
   function duplicate(it) {
@@ -443,7 +496,34 @@ export function createStudio(root, hooks) {
 
   const facts = (rows) => `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   /** Santexnika do'koni: har bir mol, qayerga qo'yilishi va nimaga e'tibor berish kerakligi. */
-  const plumbingPicks = () => `
+  const heatPicks = () => {
+    const h = design.house;
+    const many = plan.floors.length > 1;
+    const piped = h.heat === 'suvli' || h.heat === 'elektr';
+    const rows = piped ? heatTable(plan, design) : [];
+    const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+    return `<div class="wide heat"><h4>Isitish</h4>${choices('heat', HEATS, h.heat)}
+      ${h.heat === 'suvli' ? `<h4>Quvurlar oralig'i</h4>${choices('heatStep', HEAT_STEPS, String(h.heatStep))}<p class="note-line">10 sm: hammom va rom yoni, eng issiq. 15 sm: ko'p xonaga mos. 20 sm: quvur kam ketadi, lekin issiq va sovuq joylari seziladi.</p>` : ''}
+      ${piped ? `<h4>Qaysi xonalarda</h4><div class="chips">${allRooms().filter((r) => warmable(r.room)).map(({ floor, room }) => `<button type="button" data-warm="${room.id}" aria-pressed="${isWarm(design, room)}">${room.name}${many ? `, ${floor + 1}-qavat` : ''}</button>`).join('')}</div>` : ''}
+      ${rows.length ? `<table class="cost"><thead><tr><th scope="col">Xona</th><th scope="col">Qator</th>${h.heat === 'suvli' ? '<th scope="col">Kontur</th>' : ''}<th scope="col">${h.heat === 'suvli' ? 'Quvur' : 'Kabel'}</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><th scope="row">${r.room.name}</th><td>${r.rows}</td>${h.heat === 'suvli' ? `<td>${r.loops}</td>` : ''}<td>${number(r.length)} m</td></tr>`).join('')}</tbody>
+        <tfoot><tr class="sum"><th scope="row">Jami</th><td>${sum('rows')}</td>${h.heat === 'suvli' ? `<td>${sum('loops')}</td>` : ''}<td>${number(sum('length'))} m</td></tr></tfoot></table>
+        <div class="actions"><button type="button" data-act="heat-view">Quvurlarni tepadan ko'rish</button></div>
+        <p class="note-line">${h.heat === 'suvli' ? "Qizil: issiq suv borishi, ko'k: sovib qaytishi. Metriga xonadan kollektorgacha bo'lgan yo'l ham kirgan." : "Mat faqat ochiq polga yotqiziladi, har xonada alohida termostat bo'ladi. Elektr ko'proq sarflanadi: asosiy isitishga emas, hammomga qulay."}</p>` : ''}
+      ${h.heat === 'radiator' ? "<p class=\"note-line\">Radiator rom tagiga qo'yiladi. Pastdagi \"Issiq suv va isitish\" bo'limidan xonaga qo'shsangiz, 3D da ko'rinadi.</p>" : ''}</div>`;
+  };
+  /** Devor ashyosi: turi, tushuntirishi va shu uyga solishtirish. */
+  const wallPicks = () => {
+    const kind = design.house.wallKind;
+    const w = WALLS[kind];
+    const cm = (v) => tidy(v * 100);
+    return `<div class="wide"><h4>Devor nimadan bo'lsin</h4><div class="shelf small">${Object.entries(WALLS).map(([id, v]) => picture('wallKind', id, id === kind, wallIcon(id), v.name)).join('')}</div></div>
+      <div class="wide"><h4>${w.name}, ${w.size.map(cm).join('x')} sm</h4><p>${w.what}</p>${facts([['Yaxshi tomoni', w.good], ['Kamchiligi', w.bad], ['Qayerga', w.use]])}</div>
+      <div class="wide scroll"><h4>Shu uyga solishtirish</h4><table class="cost"><thead><tr><th scope="col">Ashyo</th><th scope="col">Dona</th><th scope="col">Material va ish, so'm</th><th scope="col">Og'irligi</th><th scope="col">Issiq saqlashi</th></tr></thead>
+        <tbody>${compareWalls(plan, design, prices).map((c) => `<tr ${c.kind === kind ? 'class="on"' : ''}><th scope="row">${WALLS[c.kind].name}</th><td>${number(c.count)}</td><td>${money(c.cost, '')}</td><td>${number(c.weight)} t</td><td>${tidy(warmth(c.kind))} barobar</td></tr>`).join('')}</tbody></table>
+        <p class="note-line">Issiq saqlashi pishiq g'ishtga nisbatan. ${FRAME_NOTE}</p></div>`;
+  };
+  const plumbingPicks = () => `${heatPicks()}
     <div class="wide actions"><button type="button" data-act="furnish">Shu xonaga tayyor to'plam</button></div>
     <div class="wide"><h4>Kran va dush rangi</h4>${choices('tap', TAPS, design.house.tap)}</div>
     ${PLUMBING.map((g) => `<div class="wide"><h4>${g.name}</h4><div class="goods">${g.items.map((t) => {
@@ -457,8 +537,8 @@ export function createStudio(root, hooks) {
   }).join('')}</div></div>`).join('')}`;
   /** Ustaga xos qo'shimcha maslahatlar. */
   const EXTRA = {
-    santexnik: ['Quvur turlari', PIPES],
-    kafel: ['Qayerga qanday kafel', TILE_RULES],
+    santexnik: [['Quvur turlari', PIPES], ['Tyopliy pol qatlamlari', WARM_FLOOR]],
+    kafel: [['Qayerga qanday kafel', TILE_RULES]],
   };
 
   /** Xonadagi jihozlar va ularning o'rniga qo'yiladiganlari. */
@@ -486,6 +566,7 @@ export function createStudio(root, hooks) {
     const shelf = (test) => `<div class="shelf small">${Object.keys(ITEMS).filter(test).map((t) => ware(t, 'add')).join('')}</div>`;
     const same = "<div class=\"actions\"><button type=\"button\" data-act=\"spread\">Hamma xonani shunday bo'yash</button></div>";
     return {
+      gisht: wallPicks,
       tom: () => `<div><h4>Tom shakli</h4>${choices('roof', ROOFS, h.roof)}</div><div><h4>Tom rangi</h4>${swatches('roofColor', COLORS.roof, h.roofColor, 'Tom rangi')}</div>`,
       akfa: () => `<div><h4>Rom rangi</h4>${swatches('frame', COLORS.frame, h.frame, 'Rom rangi')}</div>
         <div class="wide"><h4>Rom qo'shish</h4>${shelf((t) => ITEMS[t].place === 'window')}<p class="hint">Turgan romni 3D oynada bossangiz, almashtirish yoki surish mumkin.</p></div>`,
@@ -493,7 +574,8 @@ export function createStudio(root, hooks) {
       santexnik: plumbingPicks,
       kafel: () => `${bath ? wallTiles(style) : ''}${floorTiles(style)}`,
       malyar: () => (bath ? "<p>Hammom devori kafel bo'ladi. Boshqa xonani tanlang.</p>"
-        : `<div><h4>Devor rangi</h4>${swatches('wall', COLORS.wall, style.wall, 'Devor rangi')}</div><div><h4>Pardoz turi</h4>${choices('finish', FINISHES, style.finish)}</div>${same}`),
+        : `<div><h4>Devor rangi</h4>${swatches('wall', COLORS.wall, style.wall, 'Devor rangi')}</div><div><h4>Pardoz turi</h4>${choices('finish', FINISHES, style.finish)}</div>${same}`)
+        + '<div class="wide"><h4>Butun uyni bitta uslubda qilish</h4><p>Hi-tech, klassika, loft va boshqalar: rang, pol, kafel va mebel birga tanlanadi.</p><div class="actions"><button type="button" data-panel="style">Remont turini tanlash</button></div></div>',
       pol: () => `<div><h4>Pol turi</h4>${choices('floor', dry, style.floor)}</div><p class="wide">Laminat quruq xonaga: 32-33 sinf, qalinligi 8-12 mm. Hammom va oshxonaga kafel yaxshi.</p>`,
       eshik: () => `<div><h4>Eshik rangi</h4>${swatches('door', COLORS.door, h.door, 'Eshik rangi')}</div>
         ${plan.floors.length > 1 ? `<div><h4>Zinapoyalar</h4>${choices('step', STEPS, design.stairs.step)}</div><div><h4>Tutqich va panjara</h4>${choices('rail', RAILS, design.stairs.rail)}</div>` : ''}`,
@@ -508,12 +590,15 @@ export function createStudio(root, hooks) {
   const startPanel = () => `
     <h3>Yer tayyor, uyni o'zingiz quring</h3>
     <p>Poydevordan mebelgacha ${WORKS.length} qadam. Har qadamda tomni, romni, kafelni, rangni o'zingiz tanlaysiz va uy ko'z oldingizda ko'tariladi. Oq chiziqlar xonalar o'rni. Boshqa reja kerak bo'lsa, tepadan tanlang.</p>
-    <div class="actions"><button type="button" class="main" data-act="next-step">Qurishni boshlash</button><button type="button" data-act="skip">Tayyor uyni ko'rsat</button></div>`;
+    <div class="actions"><button type="button" class="main" data-act="next-step">Qurishni boshlash</button><button type="button" data-act="skip">Tayyor uyni ko'rsat</button></div>
+    <div class="actions"><button type="button" data-panel="style">Remont turini tanlash</button><button type="button" data-page="tartib">Nimadan boshlanadi, qaysi ustalar kerak</button></div>`;
 
   function crewPanel() {
     if (state.work < 0) return startPanel();
     const w = WORKS[state.work];
     const picks = crewChoices();
+    const rows = bill(plan, design, w.id);
+    const time = crewTime(w.id, rows);
     const list = (items) => `<ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
     return `
       <ol class="works">${WORKS.map((v, i) => `<li><button type="button" data-work="${i}" aria-pressed="${i === state.work}" ${building() && i > design.built ? 'disabled' : ''}><b>${i + 1}</b>${v.name}</button></li>`).join('')}</ol>
@@ -522,10 +607,11 @@ export function createStudio(root, hooks) {
       ${picks ? `<div class="crew-picks">${w.view === 'walk' ? `<p class="hint">Xona: ${current().room.name}. Boshqasini 3D oynaning chap tepasidan tanlang.</p>` : ''}<div class="options">${picks}</div></div>` : ''}
       <div class="options crew-info">
         <div><h4>Nima ish qiladi</h4>${list(w.does)}</div>
-        <div><h4>Sizning uyingizga</h4><table><tbody>${estimate(plan, design, w.id, FLOORS).map(([n, v]) => `<tr><th scope="row">${n}</th><td>${v}</td></tr>`).join('')}</tbody></table>
-          <p class="hint">Taxminiy hisob. Aniq miqdorni usta joyida o'lchaydi.</p></div>
         <div><h4>Ishni qabul qilishda qarang</h4>${list(w.check)}</div>
-        ${EXTRA[w.id] ? `<div class="wide"><h4>${EXTRA[w.id][0]}</h4>${facts(EXTRA[w.id][1])}</div>` : ''}
+        <div class="wide"><h4>Sizning uyingizga qancha ketadi</h4>${rows.length ? costTable(rows, prices, total(rows, prices)) : "<p>Hali hech narsa tanlanmagan.</p>"}
+          <p class="note-line">${time.people} kishi, taxminan ${time.days.join('-')} kun. Narxlar taxminiy, o'zingiznikini hisobotda yozasiz.</p>
+          <div class="actions"><button type="button" data-report="${w.id}">Butun uy hisoboti</button></div></div>
+        ${(EXTRA[w.id] ?? []).map(([name, rowsOf]) => `<div class="wide"><h4>${name}</h4>${facts(rowsOf)}</div>`).join('')}
       </div>`;
   }
 
@@ -534,7 +620,7 @@ export function createStudio(root, hooks) {
   /** Ustalardan chiqilsa, uy yana bitgan holda ko'rinadi. */
   function openPanel(id) {
     state.panel = id;
-    if (id !== 'crew') viewer.setWork(null);
+    if (id !== 'crew' && !building()) viewer.setWork(null);
     drawPanel();
   }
 
@@ -542,9 +628,13 @@ export function createStudio(root, hooks) {
     if (state.panel === 'stairs' && plan.floors.length < 2) state.panel = 'add';
     for (const b of root.querySelectorAll('[data-panel]')) {
       b.setAttribute('aria-pressed', String(b.dataset.panel === state.panel));
-      if (b.dataset.panel === 'stairs') b.hidden = plan.floors.length < 2;
     }
-    $('tabs').hidden = building();
+    // Qurilayotganda faqat keraklilari turadi
+    for (const b of $('tabs').children) {
+      const { panel } = b.dataset;
+      b.hidden = building() ? !['crew', 'style', 'report'].includes(panel) : panel === 'stairs' && plan.floors.length < 2;
+      if (panel === 'crew') b.textContent = building() ? 'Qurish' : 'Ustalar';
+    }
     const body = $('panel-body');
     drawCrew();
     if (state.panel === 'add') {
@@ -567,6 +657,16 @@ export function createStudio(root, hooks) {
         <div class="actions"><button type="button" data-act="enter">Shu xonaga kirish</button></div>`;
     } else if (state.panel === 'crew') {
       body.innerHTML = crewPanel();
+    } else if (state.panel === 'report') {
+      body.innerHTML = reportPanel(plan, input, design, { own: prices, page: state.page, open: state.open });
+    } else if (state.panel === 'style') {
+      const now = STYLES[design.style];
+      body.innerHTML = `
+        <h3>Remont turi</h3>
+        <p>Uslubni bossangiz, butun uyning rangi, poli, kafeli, eshigi, krani va mebeli shunga moslanadi. Keyin har birini alohida o'zgartirsangiz bo'ladi.</p>
+        <div class="styles">${Object.entries(STYLES).map(([id, s]) => `<button type="button" class="ware" data-style="${id}" aria-pressed="${id === design.style}"><img src="assets/styles/${id}.webp" alt="" width="480" height="320" loading="lazy"><span><b>${s.name}</b>${s.about}</span></button>`).join('')}</div>
+        <div class="chips outside"><button type="button" data-act="style-outside" aria-pressed="${state.outside}">${state.outside ? "Tom va fasad ham o'zgaradi" : "Faqat ichkarisi o'zgaradi"}</button></div>
+        ${now ? `<h4>${now.name}: nimaga e'tibor berish kerak</h4><ul class="tips">${now.tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}`;
     } else if (state.panel === 'stairs') {
       const st = design.stairs;
       body.innerHTML = `
@@ -619,7 +719,7 @@ export function createStudio(root, hooks) {
       if (['floor', 'tile', 'finish', 'tone', 'floorTone', 'grout', 'surface'].includes(name)) design.rooms[state.room][name] = value;
       else if (Object.hasOwn(design.stairs, name)) design.stairs[name] = value;
       else {
-        design.house[name] = value;
+        design.house[name] = name === 'heatStep' ? Number(value) : value;
         if (name === 'facade') design.house.facadeColor = FACADES[value].color;
       }
       return true;
@@ -655,6 +755,20 @@ export function createStudio(root, hooks) {
     else if (d.add) add(d.add);
     else if (d.swap) swap(d.swap);
     else if (d.fit) fit(d.fit);
+    else if (d.style) setStyle(d.style);
+    else if (d.warm) {
+      edit(() => { design.rooms[d.warm].warm = !(design.rooms[d.warm].warm ?? true); return true; }, 'house');
+      drawPanel();
+      root.querySelector(`[data-warm="${d.warm}"]`)?.focus({ preventScroll: true });
+    } else if (d.page || d.report) {
+      if (d.page) state.page = d.page;
+      if (d.report) {
+        state.page = 'pul';
+        state.open.add(d.report);
+      }
+      openPanel('report');
+      (d.page ? root.querySelector(`[data-page="${d.page}"]`) : $('panel-body').querySelector('h3')).scrollIntoView({ block: 'nearest' });
+    }
     else if (d.shelf) {
       state.shelf = d.shelf;
       drawPanel();
@@ -678,12 +792,18 @@ export function createStudio(root, hooks) {
   // Rang oynasi yopilganda bir marta yoziladi, shunda "Bekor qilish" bitta qadam bo'ladi.
   root.addEventListener('change', (e) => {
     if (e.target.matches('input[type="color"]')) setColor(e.target.dataset.color, e.target.value);
+    if (e.target.dataset.price) setPrice(e.target.dataset.price, e.target.value);
     if (e.target.id === 'room-select') {
       const { floor } = allRooms().find((r) => r.room.id === e.target.value);
       hooks.onView('walk', floor);
       viewer.enter(e.target.value);
     }
   });
+  // Ochilgan bosqich qayta chizilganda ham ochiq qoladi
+  root.addEventListener('toggle', (e) => {
+    const id = e.target.dataset?.stage;
+    if (id) state.open[e.target.open ? 'add' : 'delete'](id);
+  }, true);
   for (const b of root.querySelectorAll('[data-move]')) {
     const off = () => viewer.hold(b.dataset.move, false);
     b.addEventListener('pointerdown', (e) => {

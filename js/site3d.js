@@ -1,14 +1,15 @@
 // Qurilish payti: poydevor, simlar, quvurlar, havoza, tom yog'ochi va ustalarning asboblari.
-import { CylinderGeometry, Group, PlaneGeometry, Vector3, Quaternion } from '../vendor/three.js';
+import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, PlaneGeometry, Vector3, Quaternion } from '../vendor/three.js';
 import { FLOORS } from './catalog.js';
 import { WALL_H, STOREY } from './geometry.js';
 import { mat, wood, chrome } from './materials.js';
 import { kit, merge } from './models.js';
-import { tileMat } from './tiles.js';
+import { tileMat, wallMat } from './tiles.js';
+import { WALLS } from './blocks.js';
+import { heating, isWarm } from './heating.js';
 import { STEP, wiring, piping } from './works.js';
 
 const raw = {
-  brick: (yard = false) => mat(yard ? '#a5644a' : '#86766c', { map: 'gisht', yard, grain: false }),
   concrete: (yard = false) => mat('#a5a29a', { map: 'beton', yard }),
   plaster: () => mat('#b9b3a7', { map: 'suvoq' }),
   screed: () => mat('#9b978f', { map: 'beton' }),
@@ -60,11 +61,13 @@ const props = {
     const m = mat('#c9b590', { map: 'mato' });
     for (let i = 0; i < n; i++) k.soft(0.62, 0.13, 0.4, (i % 2) * 0.05, Math.floor(i / 2) * 0.12, (i % 2 ? 1 : -1) * 0.21, m, 0.05);
   },
-  bricks(k) {
-    const m = mat('#a55f45', { map: 'suvoq', yard: true });
+  bricks(k, kind) {
+    const { size: [l, t, h], photo, tones } = WALLS[kind];
+    const m = mat(photo ?? tones[0], { map: 'suvoq', yard: true });
     for (const x of [-0.4, 0, 0.4]) k.box(0.1, 0.1, 1, x, 0, 0, raw.pine());
     k.box(1.05, 0.02, 1.02, 0, 0.1, 0, raw.pine());
-    for (let y = 0; y < 8; y++) for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) if (y < 7 || i + j < 6) k.box(0.248, 0.065, 0.12, (i - 1.5) * 0.256, 0.12 + y * 0.071, (j - 3) * 0.134, m);
+    const [a, b, c] = [Math.max(1, Math.floor(1.04 / l)), Math.max(1, Math.floor(1.04 / (t + 0.01))), Math.max(2, Math.round(0.62 / h))];
+    for (let y = 0; y < c; y++) for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) if (y < c - 1 || i + j < (a + b) / 2) k.box(l - 0.006, h - 0.004, t, (i - (a - 1) / 2) * (l + 0.006), 0.12 + y * (h + 0.004), (j - (b - 1) / 2) * (t + 0.012), m);
   },
   sand(k) {
     k.lathe([[1.25, 0], [1.1, 0.04], [0.7, 0.24], [0.2, 0.56], [0, 0.62]], 0, 0, 0, mat('#bfa273', { map: 'suvoq', yard: true, grain: false }));
@@ -205,11 +208,95 @@ function plumbing(plan, design, floor) {
   return merge(k.group);
 }
 
+/** Yerda yotgan egiluvchan quvur: bitta yaxlit shakl. points - [x, z]. */
+function hose(points, r, y) {
+  const sides = 6;
+  const [pos, nor, uv, index] = [[], [], [], []];
+  points.forEach((p, i) => {
+    const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]];
+    const unit = (q, w) => { const l = Math.hypot(w[0] - q[0], w[1] - q[1]) || 1; return [(w[0] - q[0]) / l, (w[1] - q[1]) / l]; };
+    const [u, v] = [unit(a, p), unit(p, b)];
+    const [s, t] = i === 0 ? [v, v] : i === points.length - 1 ? [u, u] : [u, v];
+    let [nx, nz] = [-(s[1] + t[1]), s[0] + t[0]];
+    const l = Math.hypot(nx, nz) || 1;
+    [nx, nz] = [nx / l, nz / l];
+    const wide = Math.min(2, 1 / Math.max(0.5, nx * -s[1] + nz * s[0])); // burchakda ingichkalashmasin
+    for (let e = 0; e < sides; e++) {
+      const g = (e * Math.PI * 2) / sides;
+      const [c, h] = [Math.cos(g), Math.sin(g)];
+      pos.push(p[0] + nx * c * r * wide, y + h * r, p[1] + nz * c * r * wide);
+      nor.push(nx * c, h, nz * c);
+      uv.push(e / sides, i);
+      if (i) {
+        const [q, w] = [(i - 1) * sides + e, (i - 1) * sides + ((e + 1) % sides)];
+        index.push(q, w, q + sides, w, w + sides, q + sides);
+      }
+    }
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return g;
+}
+
+const TURN = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
+/** Tyopliy pol: folgali issiq saqlagich, ustida quvur qatorlari va yo'lakda kollektor. */
+function warmFloor(plan, design, floor) {
+  const k = kit();
+  const net = heating(plan, design)[floor];
+  if (!net.loops.length && !net.mats.length) return new Group();
+  const foil = mat('#a29f99', { rough: 0.55, metal: 0.2 });
+  const hall = net.collector?.room;
+  for (const r of plan.floors[floor].rooms) {
+    if (!isWarm(design, r) && r.id !== hall) continue;
+    k.box(r.w, 0.006, r.d, r.x + r.w / 2, 0, r.y + r.d / 2, foil);
+    // Chetidagi demfer lenta: styajka kengayganda devorni itarmaydi
+    const band = mat('#3f6fa8', { rough: 0.8 });
+    if (r.id !== hall) for (const [w, d, x, z] of [[r.w, 0.01, r.w / 2, 0.006], [r.w, 0.01, r.w / 2, r.d - 0.006], [0.01, r.d, 0.006, r.d / 2], [0.01, r.d, r.w - 0.006, r.d / 2]]) {
+      const [cx, cz] = [r.x + x, r.y + z];
+      if (!design.openings.some((o) => o.floor === floor && o.sill < 0.08 && Math.abs(o.x - cx) < w / 2 + 0.25 && Math.abs(o.y - cz) < d / 2 + 0.25)) k.box(w, 0.09, d, cx, 0, cz, band);
+    }
+  }
+  const [hot, cold] = [mat('#d8322a', { rough: 0.45 }), mat('#2f7fe0', { rough: 0.45 })];
+  for (const l of net.loops) {
+    // Yarmigacha issiq suv boradi, keyin sovib qaytadi
+    let sum = 0;
+    const half = l.points.findIndex((p, i) => i && (sum += Math.hypot(p[0] - l.points[i - 1][0], p[1] - l.points[i - 1][1])) > l.length / 2);
+    k.add(hose(l.points.slice(0, half + 1), 0.017, 0.022), hot, 0, 0, 0);
+    k.add(hose(l.points.slice(half), 0.017, 0.022), cold, 0, 0, 0);
+  }
+  for (const m of net.mats) {
+    k.add(hose(m.points, 0.01, 0.016), mat('#d2602a', { rough: 0.5 }), 0, 0, 0);
+  }
+  if (net.collector) {
+    const { x, y, side, ports } = net.collector;
+    const [nx, nz] = TURN[side];
+    const g = put(k, x + nx * 0.03, 0.35, y + nz * 0.03, Math.atan2(nx, nz));
+    const wide = Math.min(1.05, 0.3 + ports * 0.05);
+    g.slab(wide, 0.62, 0.02, 0, 0, 0, mat('#e8eaea', { rough: 0.4 }), 0.006);
+    for (const s of [-1, 1]) g.box(0.012, 0.62, 0.1, s * (wide / 2), 0, 0.04, mat('#d5d8d8', { rough: 0.4 }));
+    g.box(wide, 0.012, 0.1, 0, 0.61, 0.04, mat('#d5d8d8', { rough: 0.4 }));
+    const brass = mat('#c5a052', { rough: 0.3, metal: 1 });
+    for (const [h, tone] of [[0.44, hot], [0.24, cold]]) {
+      rod(g, [-wide / 2 + 0.05, h, 0.05], [wide / 2 - 0.05, h, 0.05], 0.017, brass, 14);
+      g.ball(0.028, -wide / 2 + 0.06, h, 0.05, tone);
+      for (let i = 0; i < ports; i++) {
+        const px = -wide / 2 + 0.13 + i * 0.05 + (h < 0.3 ? 0.02 : 0);
+        rod(g, [px, h, 0.05], [px, h + 0.05, 0.05], 0.011, tone, 10);
+        rod(g, [px, -0.33, 0.05], [px, h, 0.05], 0.008, tone, 8);
+      }
+    }
+  }
+  return merge(k.group);
+}
+
 /** Bir qavatning shu bosqichdagi ishlari va asboblari. */
 export function siteFloor(plan, design, floor, stage) {
   const g = new Group();
   if (Math.floor(stage) === STEP.elektrik) g.add(electric(plan, design, floor));
-  if (Math.floor(stage) === STEP.santexnik) g.add(plumbing(plan, design, floor));
+  if (Math.floor(stage) === STEP.santexnik) g.add(plumbing(plan, design, floor), warmFloor(plan, design, floor));
   const k = kit();
   if (stage >= STEP.gisht && stage < STEP.suvoq) {
     // Rom va eshik ustidagi beton to'sinlar
@@ -282,7 +369,7 @@ export function siteYard(plan, design, stage, lot) {
       at('mixer', 0.72);
       at('sand', 0.9);
     }
-    if (stage === STEP.gisht) for (const q of [0.12, 0.26, 0.4]) at('bricks', q);
+    if (stage === STEP.gisht) for (const q of [0.12, 0.26, 0.4]) at('bricks', q, design.house.wallKind);
   }
   if (stage === STEP.poydevor) foundation(k, plan);
   if (stage < STEP.poydevor) stakes(k, plan);

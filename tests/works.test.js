@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { generatePlans } from '../js/layout.js';
 import { FLOORS, TILES, ITEMS } from '../js/catalog.js';
 import { createDesign, checkDesign } from '../js/design.js';
-import { WORKS, wiring, piping, estimate, present } from '../js/works.js';
+import { WORKS, wiring, piping, present } from '../js/works.js';
+import { bill } from '../js/cost.js';
 import { WALL_H } from '../js/geometry.js';
 
 const inputs = [
@@ -56,21 +57,21 @@ test("oqova quvuri eshikni kesib o'tmaydi", () => {
 test('har bir usta uchun hisob chiqadi', () => {
   for (const { plan, design } of cases) {
     for (const w of WORKS) {
-      const rows = estimate(plan, design, w.id, FLOORS);
+      const rows = bill(plan, design, w.id);
       assert.ok(rows.length, w.id);
-      for (const [name, value] of rows) assert.ok(/^\d/.test(value) && !/NaN|undefined/.test(value), `${w.id} ${name} ${value}`);
+      for (const r of rows) assert.ok(r.name && r.unit && Number.isFinite(r.qty) && r.qty > 0, `${w.id} ${r.name} ${r.qty}`);
     }
   }
 });
 
 test('hisob mantiqan to\'g\'ri', () => {
   const { plan, design } = cases[0];
-  const get = (id, i) => Number(estimate(plan, design, id, FLOORS)[i][1].replace(/ (?=\d{3})/g, '').replace(',', '.').match(/[\d.]+/)[0]);
-  assert.equal(get('akfa', 0), design.openings.filter((o) => o.kind === 'window').length);
+  const get = (id, name) => bill(plan, design, id).find((r) => r.name.startsWith(name)).qty;
+  assert.equal(get('akfa', 'Romlar soni'), design.openings.filter((o) => o.kind === 'window').length);
   const wet = plan.floors[0].rooms.filter((r) => FLOORS[design.rooms[r.id].floor].wet).reduce((s, r) => s + r.w * r.d, 0);
-  assert.ok(Math.abs(get('kafel', 1) - wet) < 1);
+  assert.ok(Math.abs(get('kafel', 'Kafel pol') - wet) < 1e-6);
   // Bir qavatli 200 m² uy: bir necha o'n ming g'isht
-  assert.ok(get('gisht', 1) > 15000 && get('gisht', 1) < 90000);
+  assert.ok(get('gisht', 'Pishiq') > 15000 && get('gisht', 'Pishiq') < 90000);
 });
 
 test("bosqichda faqat shu paytgacha o'rnatilgan narsa ko'rinadi", () => {
