@@ -4,7 +4,8 @@ import {
   Raycaster, Vector2, Vector3, Plane, Box3, BoxGeometry, EdgesGeometry, LineSegments, LineBasicMaterial,
   SRGBColorSpace, PCFShadowMap, OrbitControls,
 } from '../vendor/three.js';
-import { ITEMS } from './catalog.js';
+import { ITEMS, TAPS } from './catalog.js';
+import { roomTone, lightness } from './tone.js';
 import {
   clampToRoom, roomAt, fitOpening, stairRoute, footprint, wallPoint, SIDES, sideSpan, clamp, overlaps, STOREY,
 } from './geometry.js';
@@ -14,11 +15,11 @@ import { buildHouse, buildLand, buildItem, placeItem, disposeTree, floorY, CUT }
 import { preload } from './models.js';
 import { present } from './works.js';
 import { loadSky, settled, loading, setGpu, whenModel } from './assets.js';
-import { setSky, glassUniform } from './materials.js';
+import { setTap, setSky, glassUniform } from './materials.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
-const EXPOSURE = 1.35; // tashqarida
+const EXPOSURE = 0.98; // tashqarida
 
 /** Harakatdagi sifat videokartaga qarab boshlanadi, keyin o'zi moslashadi. */
 function firstLevel(renderer) {
@@ -211,7 +212,7 @@ export function createViewer(box, hooks) {
   };
   const keyOf = (room) => (room.type === 'stairs' ? 'stairs' : `${view.floor}|${room.id}`);
   const record = (room) => {
-    const r = { key: keyOf(room), at: new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2), lamp: 0, side: -1, step: 0, pass: 0, env: null };
+    const r = { key: keyOf(room), at: new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2), lamp: 0, side: -1, step: 0, pass: 0, env: null, tone: roomTone(room, design.rooms[room.id], work) };
     r.lampY = floorY(view.floor) + 2.45;
     if (room.type === 'stairs') {
       // Zinaxona ikki qavatga bitta: maydoncha chetidan qaraladi.
@@ -265,6 +266,7 @@ export function createViewer(box, hooks) {
       scene.environment = sky;
       // Tashqaridan qaralganda xona ichi qorong'iroq bo'ladi.
       scene.environmentIntensity = view.mode === 'outside' ? 0.35 : 1;
+      pipeline.balance.set(1, 1, 1);
       renderer.toneMappingExposure = view.mode === 'top' ? EXPOSURE * 0.88 : EXPOSURE;
       return;
     }
@@ -291,17 +293,22 @@ export function createViewer(box, hooks) {
   const bare = (job) => without([...items.values(), ...plants(), outline], job);
   /** Derazasiz xonada chiroq yoqiladi. */
   function tooDark(r) {
-    if (r.lamp || probe.level() >= 0.008) return false;
+    if (r.lamp || probe.level().level >= 0.008) return false;
     r.lamp = 1.5;
     return true;
   }
   /** Ko'zimiz xonaga moslashgandek: xona yorug', deraza ortidagi hovli esa butunlay oqarib ketmaydi. */
   function balance(r) {
-    const level = probe.level();
-    const gain = clamp(0.56 / level, 1, 50);
+    const { level, rgb } = probe.level();
+    // To'q xona to'q ko'rinsin: moslashish devor va pol rangiga qarab to'xtaydi.
+    const gain = clamp((0.8 * lightness(r.tone) ** 0.9) / level, 0.6, 50);
+    // Nurning rangi: o'lchangan rang / sirtlar rangi. Shu tus olib tashlanadi, ozgina iliqligi qoladi.
+    const tint = rgb.map((v, i) => v / r.tone[i]);
+    const mid = lightness(tint);
+    r.white = tint.map((v) => clamp((mid / v) ** 0.55, 0.6, 1.6));
     r.exposure = Math.min(gain, 2.8);
     r.env2 = gain / r.exposure;
-    r.fill = (Math.PI * level * gain * 0.4) / r.exposure;
+    r.fill = (Math.PI * level * gain * 0.26) / r.exposure;
   }
   /** Xonani suratga olish uchun sozlash. */
   function expose(r) {
@@ -316,6 +323,7 @@ export function createViewer(box, hooks) {
     scene.environmentIntensity = r.env2;
     fill.intensity = r.fill;
     renderer.toneMappingExposure = r.exposure;
+    pipeline.balance.set(...r.white);
   }
 
   // Bo'sh paytda, har safar faqat bitta tomoni suratga olinadi: avval shu xona mebeli bilan
@@ -407,11 +415,16 @@ export function createViewer(box, hooks) {
 
   // ---------- Sahna ----------
 
+  /** Uy atrofidagi beton yo'lak va zinapoya bo'sh yerda ko'rinmaydi. */
+  const showPorch = () => landRoot.traverse((o) => { if (o.name === 'porch') o.visible = work === null || work > 0; });
+
   function rebuildHouse() {
     if (house) {
       home.remove(house.group);
       disposeTree(house.group);
     }
+    setTap(TAPS[design.house.tap]);
+    showPorch();
     house = buildHouse(plan, design, work !== null && { stage: work, lot: { w: input.lotW, d: input.lotD } });
     home.add(house.group);
     home.updateMatrixWorld(true); // tanlov ramkasi va kamera yangi o'rinni darrov ko'rsin
@@ -517,8 +530,9 @@ export function createViewer(box, hooks) {
     hooks.onBusy(null);
     draw();
   };
-  function load(next) {
+  function load(next, stage = null) {
     ({ plan, input, design } = next);
+    work = stage;
     route = stairRoute(plan);
     climb = null;
     preload(['daraxt', 'keksaDaraxt', 'archa', ...design.items.map((i) => i.type)]);
@@ -580,6 +594,7 @@ export function createViewer(box, hooks) {
     disposeTree(landRoot);
     landRoot.clear();
     landRoot.add(buildLand(plan, input));
+    showPorch();
     // Minglab maysa va daraxt sichqoncha ostida tekshirilmaydi.
     landRoot.traverse((o) => { if (o.isInstancedMesh) o.raycast = () => {}; });
   }

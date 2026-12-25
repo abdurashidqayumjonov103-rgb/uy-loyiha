@@ -3,7 +3,7 @@
 import {
   CylinderGeometry, SphereGeometry, TorusGeometry, PlaneGeometry, Group, Shape,
 } from '../vendor/three.js';
-import { mat, wood, cloth, mirror, ceramic, glass, random } from './materials.js';
+import { tap, mat, wood, cloth, mirror, ceramic, glass, random } from './materials.js';
 
 const gold = () => mat('#c79f58', { rough: 0.27, metal: 1 });
 const black = () => mat('#1b1c1e', { rough: 0.42, metal: 0.5 });
@@ -377,15 +377,15 @@ export function trend({ kit, pillow, cabinet, prism, rounded, oval, tv, lampShad
       tub.scale.set(t.w / 0.75, 1, t.d / 0.75);
       const water = k.cyl(0.315, 0.004, 0, 0.4, 0, mat('#b9d3d6', { rough: 0.02 }));
       water.scale.set(t.w / 0.75, 1, t.d / 0.75);
-      k.cyl(0.013, 0.88, t.w / 2 - 0.12, 0, -t.d / 2 + 0.03, gold());
+      k.cyl(0.013, 0.88, t.w / 2 - 0.12, 0, -t.d / 2 + 0.03, tap());
       const spout = part(k, t.w / 2 - 0.12, 0.88, -t.d / 2 + 0.03);
-      spout.box(0.02, 0.02, 0.2, 0, -0.01, 0.09, gold());
+      spout.box(0.02, 0.02, 0.2, 0, -0.01, 0.09, tap());
     },
     osmaUnitaz(k, c, t) {
       const m = ceramic(c);
       const back = -t.d / 2;
       k.slab(0.56, 1.1, 0.14, 0, 0, back + 0.07, marble('#cfcac0'), 0.004);
-      k.slab(0.24, 0.16, 0.008, 0, 0.86, back + 0.144, gold(), 0.004);
+      k.slab(0.24, 0.16, 0.008, 0, 0.86, back + 0.144, tap(), 0.004);
       const bowl = k.lathe([[0, 0], [0.09, 0.01], [0.15, 0.1], [0.178, 0.23], [0.17, 0.25], [0, 0.25]], 0, 0.16, back + 0.42, m);
       bowl.scale.z = 1.3;
       k.soft(0.34, 0.24, 0.24, 0, 0.16, back + 0.25, m, 0.06);

@@ -135,19 +135,19 @@ function tools(k, stage, room, style) {
       at('roller', 0.72, -0.5, 2.2, color);
     }
   } else if (stage === STEP.pol && !FLOORS[style.floor].wet) {
-    at('planks', room.w * 0.18, 0.2, 0.25, floorMat(style.floor));
+    at('planks', room.w * 0.18, 0.2, 0.25, floorMat(style));
     at('toolbox', room.w * 0.18 - 0.2, -0.45, 0.1);
   } else if (stage === STEP.eshik && room.type !== 'bathroom') {
     at('toolbox', 0, 0.2, 0.5);
   }
 }
 
-export function floorMat(id) {
-  const { color, texture, tile, rough = null } = FLOORS[id];
-  return tile ? tileMat(tile) : mat(color, { map: texture, rough });
+export function floorMat({ floor, floorTone, grout }) {
+  const { color, texture, tile, rough = null } = FLOORS[floor];
+  return tile ? tileMat(tile, { tone: floorTone, grout }) : mat(color, { map: texture, rough });
 }
-export const tileOf = (room, { tile, wall, floor }) => (room.type !== 'bathroom' ? floorMat(floor)
-  : tile === 'koshin' ? mat(wall, { map: 'koshin', rough: 0.45 }) : tileMat(tile, wall));
+export const tileOf = (room, style) => (room.type !== 'bathroom' ? floorMat(style)
+  : tileMat(style.tile, { tone: style.tone, grout: style.grout, surface: style.surface, tint: style.wall }));
 
 // ---------- Simlar va quvurlar ----------
 
@@ -208,8 +208,8 @@ function plumbing(plan, design, floor) {
 /** Bir qavatning shu bosqichdagi ishlari va asboblari. */
 export function siteFloor(plan, design, floor, stage) {
   const g = new Group();
-  if (stage === STEP.elektrik) g.add(electric(plan, design, floor));
-  if (stage === STEP.santexnik) g.add(plumbing(plan, design, floor));
+  if (Math.floor(stage) === STEP.elektrik) g.add(electric(plan, design, floor));
+  if (Math.floor(stage) === STEP.santexnik) g.add(plumbing(plan, design, floor));
   const k = kit();
   if (stage >= STEP.gisht && stage < STEP.suvoq) {
     // Rom va eshik ustidagi beton to'sinlar
@@ -278,14 +278,34 @@ export function siteYard(plan, design, stage, lot) {
     props[name](put(k, x, 0, z, side === 'n' || side === 's' ? 0 : Math.PI / 2), ...rest);
   };
   if (free[side] > 1.8) {
-    if (stage <= STEP.gisht) {
+    if (stage >= 0 && stage <= STEP.gisht) {
       at('mixer', 0.72);
       at('sand', 0.9);
     }
     if (stage === STEP.gisht) for (const q of [0.12, 0.26, 0.4]) at('bricks', q);
   }
   if (stage === STEP.poydevor) foundation(k, plan);
+  if (stage < STEP.poydevor) stakes(k, plan);
   return merge(k.group);
+}
+
+/** Bo'sh yer: bo'lajak uy o'rni qoziq va arqon bilan belgilangan. */
+function stakes(k, plan) {
+  const { w, d } = plan.house;
+  const pine = raw.pine();
+  const rope = mat('#d9d2c0', { rough: 0.9, yard: true });
+  const line = (x0, z0, x1, z1) => rod(k, [x0, 0.34, z0], [x1, 0.34, z1], 0.006, rope, 6);
+  for (const [x, z] of [[0, 0], [w, 0], [w, d], [0, d]]) k.box(0.05, 0.45, 0.05, x, 0, z, pine);
+  line(0, 0, w, 0);
+  line(w, 0, w, d);
+  line(w, d, 0, d);
+  line(0, d, 0, 0);
+  // Xonalar chegarasi ohak bilan chizilgan
+  const chalk = mat('#ece8dd', { rough: 1, yard: true });
+  for (const r of plan.floors[0].rooms) {
+    for (const z of [r.y, r.y + r.d]) k.box(r.w, 0.012, 0.07, r.x + r.w / 2, 0, z, chalk);
+    for (const x of [r.x, r.x + r.w]) k.box(0.07, 0.012, r.d, x, 0, r.y + r.d / 2, chalk);
+  }
 }
 
 function foundation(k, plan) {

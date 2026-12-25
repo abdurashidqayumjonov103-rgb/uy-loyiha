@@ -9,7 +9,9 @@ Yer va uy o'lchamini, xonalar sonini kiritasiz. Sayt 2-3 xil uy rejasini chizadi
 
 Mebel, ko'zgu, rom, eshik va hovli jihozlarini qo'shsa, sursa, bursa bo'ladi. Devor, pol, tom, akfa rom va eshik rangi tanlanadi. Hammasi brauzerning o'zida saqlanadi.
 
-**Ustalar** bo'limida uy 13 bosqichda ko'rsatiladi: poydevordan mebelgacha. Har bir ustaning ishi, tanlovlari (kafel, bo'yoq, santexnika, tom va boshqalar), taxminiy material hisobi va ishni qabul qilishda nimaga qarash kerakligi yozilgan.
+Yangi loyiha bo'sh yerdan boshlanadi. Odam uyni 13 bosqichda o'zi quradi: poydevor, devor, tom, romlar, sim, santexnika, suvoq, kafel, bo'yoq, pol, eshik, fasad, mebel. Har bosqichda tanlovlar, taxminiy material hisobi va ishni qabul qilishda nimaga qarash kerakligi bor. Xohlasa, qolganini sayt tayyor qilib beradi. "Noldan qurish" tugmasi yerni qaytadan bo'shatadi.
+
+Kafelning 16 turi bor, rangi, choki va yuzasi alohida tanlanadi. Santexnika mollarining har biriga joyi, ulanishi, yaxshi va yomon tomoni yozilgan.
 
 Pol, devor va tom materiallari haqiqiy suratlardan, mebelning ko'pi haqiqiy buyumlarning skaneridan olingan (`assets/MANBALAR.md`).
 
@@ -37,6 +39,8 @@ npm test
 - `js/catalog.js`: buyumlar, ranglar va materiallar ro'yxati
 - `js/geometry.js`, `js/furnish.js`, `js/design.js`: joylash qoidalari, avtomatik mebel, saqlash
 - `js/models.js`, `js/trend.js`, `js/materials.js`, `js/house3d.js`: 3D shakllar (`trend.js` - urfdagi mebellar)
+- `js/bath.js`, `js/guide.js`: santexnika mollari, kafel va santexnika tushuntirishlari
+- `js/tone.js`: xona rangiga qarab yorug'lik moslashuvi
 - `js/works.js`: ustalar, sim va quvur yo'li, material hisobi
 - `js/site3d.js`, `js/tiles.js`: qurilish payti ko'rinishi, kafel naqshlari
 - `js/assets.js`: suratlar va skaner qilingan modellarni yuklaydi

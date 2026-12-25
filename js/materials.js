@@ -87,6 +87,14 @@ export function mat(color, {
 export const wood = (c, o) => mat(c, { map: 'yogoch', ...o });
 export const cloth = (c, o) => mat(c, { map: 'mato', ...o });
 export const chrome = (yard = false) => mat('#d5d8da', { rough: 0.16, metal: 1, yard });
+/** Kran va dush metalli: butun uyda bitta material, rangi joyida almashadi. */
+const tapMat = new MeshStandardMaterial({ color: '#d5d8da', roughness: 0.14, metalness: 1 });
+export const tap = () => tapMat;
+export function setTap({ color, rough, metal }) {
+  tapMat.color.set(color);
+  tapMat.roughness = rough;
+  tapMat.metalness = metal;
+}
 export const mirror = () => mat('#f2f5f5', { rough: 0.015, metal: 1 });
 export const ceramic = (c = '#ffffff') => mat(c, { rough: 0.08 });
 

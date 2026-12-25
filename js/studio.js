@@ -1,13 +1,15 @@
 // 3D oyna atrofidagi tugmalar: buyum qo'shish, ranglar, bekor qilish, rasm saqlash.
 import {
-  ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, alternatives,
+  ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, toneOf, alternatives,
 } from './catalog.js';
-import { addItem, removeItem, rotateItem, replaceItem, createDesign } from './design.js';
+import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish,
+} from './design.js';
 import { clampToRoom, roomAt } from './geometry.js';
 import { clampToYard } from './furnish.js';
 import { createViewer } from './viewer.js';
 import { WORKS, estimate } from './works.js';
 import { tileIcon } from './tiles.js';
+import { PLUMBING, PRODUCTS, PIPES, TILE_NOTES, TILE_RULES } from './guide.js';
 
 const PANELS = [
   { id: 'add', name: "Narsa qo'shish" },
@@ -57,15 +59,16 @@ export function createStudio(root, hooks) {
     </div>
     <p class="hint" id="tip"></p>
     <div class="tools">
-      <div class="tabs" role="group" aria-label="Asboblar">
+      <div class="tabs" id="tabs" role="group" aria-label="Asboblar">
         ${PANELS.map((p) => `<button type="button" data-panel="${p.id}">${p.name}</button>`).join('')}
+        <button type="button" data-act="rebuild">Noldan qurish</button>
       </div>
       <div class="panel-body" id="panel-body"></div>
     </div>`;
 
   const $ = (id) => root.querySelector(`#${id}`);
   const stage = $('stage');
-  const state = { panel: 'add', group: 'trend', room: null, history: [], swap: false, climbing: false, work: 0, finished: false };
+  const state = { panel: 'add', group: 'trend', room: null, history: [], swap: false, climbing: false, work: 0, finished: false, shelf: 'living' };
   let plan;
   let input;
   let design;
@@ -122,7 +125,10 @@ export function createStudio(root, hooks) {
 
   function undo() {
     if (!state.history.length) return;
-    replaceDesign(JSON.parse(state.history.pop()));
+    const back = JSON.parse(state.history.pop());
+    back.built = Math.max(back.built, design.built); // qurilgan bosqich orqaga qaytmaydi
+    replaceDesign(back);
+    if (!building() && state.panel === 'crew' && state.work < 0) openPanel('add');
     syncUndo();
   }
 
@@ -185,6 +191,7 @@ export function createStudio(root, hooks) {
     viewer.select(added.id);
     viewer.lookAt(added.id);
     toast(`${def.name} qo'shildi. Surib, joyini o'zgartiring.`);
+    if (state.panel === 'crew') drawPanel();
   }
 
   // ---------- Tanlangan buyum ----------
@@ -257,9 +264,23 @@ export function createStudio(root, hooks) {
     else if (name === 'climb') viewer.takeStairs();
     else if (name === 'prev-work') showWork(state.work - 1);
     else if (name === 'next-work') showWork(state.work + 1);
-    else if (name === 'finished') {
+    else if (name === 'next-step') nextStep();
+    else if (name === 'furnish') furnish(false);
+    else if (name === 'furnish-all') furnish(true);
+    else if (name === 'skip') {
+      remember();
+      autoFurnish(plan, input, design);
+      viewer.refresh('items');
+      finishHouse('Uy tayyor. Endi istagan joyini o\'zgartirsangiz bo\'ladi.');
+    } else if (name === 'rebuild') {
+      remember();
+      replaceDesign(scratchDesign(plan, input));
+      state.panel = 'crew';
+      showWork(-1);
+      toast('Yer bo\'shatildi. Eski uyni "Bekor qilish" bilan qaytarsa bo\'ladi.');
+    } else if (name === 'finished') {
       state.finished = !state.finished;
-      viewer.setWork(state.finished ? null : state.work);
+      viewer.setWork(lookAt());
       drawCrew();
     } else if (name === 'spread') {
       const { wall, finish } = design.rooms[state.room];
@@ -338,13 +359,18 @@ export function createStudio(root, hooks) {
     const fits = (r) => (type === 'living' ? !['bathroom', 'closet', 'stairs'].includes(r.type) : r.type === type);
     return fits(now.room) ? now : allRooms().find((r) => r.room.type === type) ?? now;
   };
+  /** Odam uyni hali qurib bo'lmagan. */
+  const building = () => design.built < WORKS.length;
+  /** Ko'rsatiladigan bosqich. Bitgan holi: qurilayotganda faqat shu ish tugagan holat. */
+  const lookAt = () => (!state.finished ? state.work : building() ? state.work + 0.5 : null);
+
   /** Uyni shu usta ishlayotgan paytiga o'tkazadi va ishi ko'rinadigan joyga olib boradi. */
   function showWork(index) {
-    state.work = Math.min(WORKS.length - 1, Math.max(0, index));
-    const w = WORKS[state.work];
+    state.work = Math.min(WORKS.length - 1, Math.max(design.built < 0 ? -1 : 0, building() ? Math.min(index, design.built) : index));
     state.finished = false;
     viewer.setWork(state.work);
-    if (w.view === 'outside') hooks.onView('outside', 0);
+    const w = WORKS[state.work];
+    if (!w || w.view === 'outside') hooks.onView('outside', 0);
     else {
       const { floor, room } = crewRoom();
       hooks.onView('walk', floor);
@@ -352,26 +378,88 @@ export function createStudio(root, hooks) {
     }
     drawPanel();
   }
+  /** Shu bosqich tugadi, keyingi usta keladi. */
+  function nextStep() {
+    design.built = Math.max(design.built, state.work + 1);
+    changed();
+    if (building()) {
+      showWork(state.work + 1);
+      stage.scrollIntoView({ block: 'nearest' });
+    } else finishHouse('Uyingiz bitdi. Endi istagan joyini o\'zgartirsangiz bo\'ladi.');
+  }
+  function finishHouse(message) {
+    design.built = WORKS.length;
+    changed();
+    openPanel('add');
+    hooks.onView('outside', 0);
+    toast(message);
+  }
+  /** Xonani tayyor to'plam bilan jihozlaydi. */
+  function furnish(everywhere) {
+    const only = WORKS[state.work]?.id === 'santexnik' ? (t) => ITEMS[t].group === 'bath' : () => true;
+    const rooms = everywhere ? null : state.room;
+    if (edit(() => autoFurnish(plan, input, design, rooms, only), 'items')) toast('Jihozlandi. Narsani bosib, surish yoki almashtirish mumkin.');
+    else toast("Qo'shadigan joy yoki narsa qolmadi.");
+    drawPanel();
+  }
   function drawCrew() {
     const on = state.panel === 'crew';
     $('crew').hidden = !on;
     stage.classList.toggle('has-crew', on);
     if (!on) return;
+    if (state.work < 0) {
+      $('crew').hidden = true;
+      return;
+    }
     $('crew-name').innerHTML = `<b>${state.work + 1}. ${WORKS[state.work].name}</b><small>${WORKS[state.work].job}</small>`;
     const look = root.querySelector('[data-act="finished"]');
+    look.hidden = state.work === 0 || (building() && state.work === WORKS.length - 1);
     look.setAttribute('aria-pressed', state.finished);
     look.textContent = state.finished ? 'Ish paytini ko\'rish' : 'Bitgan holini ko\'rish';
     root.querySelector('[data-act="prev-work"]').disabled = state.work === 0;
-    root.querySelector('[data-act="next-work"]').disabled = state.work === WORKS.length - 1;
+    root.querySelector('[data-act="next-work"]').disabled = state.work === (building() ? design.built : WORKS.length - 1);
   }
 
-  const strip = (name, list, current) => `<div class="shelf small">${Object.entries(list).map(([id, o]) => `
-    <button type="button" class="ware" data-choice="${name}" data-value="${id}" aria-pressed="${id === current}"><img src="${tileIcon(id)}" alt="" width="200" height="150"><span>${o.name}</span></button>`).join('')}</div>`;
-  const wet = Object.fromEntries(Object.entries(FLOORS).filter(([, f]) => f.wet));
+  const picture = (name, value, on, src, label) => `
+    <button type="button" class="ware" data-choice="${name}" data-value="${value}" aria-pressed="${on}"><img src="${src}" alt="" width="200" height="150"><span>${label}</span></button>`;
   const dry = Object.fromEntries(Object.entries(FLOORS).filter(([, f]) => !f.wet));
-  /** Kafel polning kichik rasmi. */
-  const floorStrip = (current) => `<div class="shelf small">${Object.entries(wet).map(([id, f]) => `
-    <button type="button" class="ware" data-choice="floor" data-value="${id}" aria-pressed="${id === current}">${f.tile ? `<img src="${tileIcon(f.tile)}" alt="" width="200" height="150">` : `<i class="photo" style="background-color:${f.color};background-image:url(assets/textures/${f.texture}.webp)"></i>`}<span>${f.name}</span></button>`).join('')}</div>`;
+  const wet = Object.entries(FLOORS).filter(([, f]) => f.wet);
+  const tones = (name, tile, tone) => {
+    const now = toneOf(tile, tone);
+    return `<div class="shelf small">${Object.entries(TILES[tile].tones).map(([id, t]) => picture(name, id, id === now, tileIcon(tile, id), t.name)).join('')}</div>`;
+  };
+  /** Hammom devori: turi, rangi, choki va yuzasi. */
+  const wallTiles = (style) => `
+    <div class="wide"><h4>Devor kafeli turi</h4><div class="shelf small">${Object.entries(TILES).map(([id, t]) => picture('tile', id, id === style.tile, tileIcon(id), t.name)).join('')}</div>
+      <p class="note-line">${TILE_NOTES[style.tile]}</p></div>
+    <div class="wide"><h4>Devor kafeli rangi</h4>${TILES[style.tile].tint ? swatches('wall', COLORS.wall, style.wall, 'Kafel rangi') : tones('tone', style.tile, style.tone)}</div>
+    <div><h4>Yuzasi</h4>${choices('surface', SURFACES, style.surface)}</div>
+    <div><h4>Chok (zatirka) rangi</h4>${choices('grout', GROUTS, style.grout)}</div>`;
+  const floorTiles = (style) => `
+    <div class="wide"><h4>Pol kafeli turi</h4><div class="shelf small">${wet.map(([id, f]) => (f.tile ? picture('floor', id, id === style.floor, tileIcon(f.tile), f.name)
+    : `<button type="button" class="ware" data-choice="floor" data-value="${id}" aria-pressed="${id === style.floor}"><i class="photo" style="background-color:${f.color};background-image:url(assets/textures/${f.texture}.webp)"></i><span>${f.name}</span></button>`)).join('')}</div>
+      ${FLOORS[style.floor].tile ? `<p class="note-line">${TILE_NOTES[FLOORS[style.floor].tile]}</p>` : ''}</div>
+    ${FLOORS[style.floor].tile ? `<div class="wide"><h4>Pol kafeli rangi</h4>${tones('floorTone', FLOORS[style.floor].tile, style.floorTone)}</div>` : ''}`;
+
+  const facts = (rows) => `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  /** Santexnika do'koni: har bir mol, qayerga qo'yilishi va nimaga e'tibor berish kerakligi. */
+  const plumbingPicks = () => `
+    <div class="wide actions"><button type="button" data-act="furnish">Shu xonaga tayyor to'plam</button></div>
+    <div class="wide"><h4>Kran va dush rangi</h4>${choices('tap', TAPS, design.house.tap)}</div>
+    ${PLUMBING.map((g) => `<div class="wide"><h4>${g.name}</h4><div class="goods">${g.items.map((t) => {
+    const p = PRODUCTS[t];
+    return `<article class="good">
+          <img src="assets/thumbs/${t}.webp" alt="" width="200" height="150" loading="lazy">
+          <div><h5>${ITEMS[t].name}</h5><p>${p.what}</p>
+            <button type="button" data-add="${t}">Shu xonaga qo'yish</button>
+            <details><summary>Qayerga va qanday qo'yiladi</summary>${facts([['Joyi', p.where], ['Nima kerak', p.need], ['Yaxshi tomoni', p.good], ['Kamchiligi', p.bad]])}</details></div>
+        </article>`;
+  }).join('')}</div></div>`).join('')}`;
+  /** Ustaga xos qo'shimcha maslahatlar. */
+  const EXTRA = {
+    santexnik: ['Quvur turlari', PIPES],
+    kafel: ['Qayerga qanday kafel', TILE_RULES],
+  };
 
   /** Xonadagi jihozlar va ularning o'rniga qo'yiladiganlari. */
   function fittings(test) {
@@ -395,38 +483,49 @@ export function createStudio(root, hooks) {
     const style = design.rooms[room.id];
     const h = design.house;
     const bath = room.type === 'bathroom';
+    const shelf = (test) => `<div class="shelf small">${Object.keys(ITEMS).filter(test).map((t) => ware(t, 'add')).join('')}</div>`;
     const same = "<div class=\"actions\"><button type=\"button\" data-act=\"spread\">Hamma xonani shunday bo'yash</button></div>";
     return {
       tom: () => `<div><h4>Tom shakli</h4>${choices('roof', ROOFS, h.roof)}</div><div><h4>Tom rangi</h4>${swatches('roofColor', COLORS.roof, h.roofColor, 'Tom rangi')}</div>`,
-      akfa: () => `<div><h4>Rom rangi</h4>${swatches('frame', COLORS.frame, h.frame, 'Rom rangi')}</div>`,
-      elektrik: () => fittings((t) => ITEMS[t].place === 'ceiling'),
-      santexnik: () => fittings((t) => ITEMS[t].group === 'bath' && ITEMS[t].place === 'floor' && t !== 'kirMashina'),
-      kafel: () => `${bath ? `<div class="wide"><h4>Devor kafeli</h4>${strip('tile', TILES, style.tile)}</div>` : ''}
-        ${bath && TILES[style.tile].tint ? `<div class="wide"><h4>Kafel rangi</h4>${swatches('wall', COLORS.wall, style.wall, 'Kafel rangi')}</div>` : ''}
-        <div class="wide"><h4>Pol kafeli</h4>${floorStrip(style.floor)}</div>`,
+      akfa: () => `<div><h4>Rom rangi</h4>${swatches('frame', COLORS.frame, h.frame, 'Rom rangi')}</div>
+        <div class="wide"><h4>Rom qo'shish</h4>${shelf((t) => ITEMS[t].place === 'window')}<p class="hint">Turgan romni 3D oynada bossangiz, almashtirish yoki surish mumkin.</p></div>`,
+      elektrik: () => fittings((t) => ITEMS[t].place === 'ceiling') || `<div class="wide"><h4>Shu xonaga chiroq</h4>${shelf((t) => ITEMS[t].place === 'ceiling')}</div>`,
+      santexnik: plumbingPicks,
+      kafel: () => `${bath ? wallTiles(style) : ''}${floorTiles(style)}`,
       malyar: () => (bath ? "<p>Hammom devori kafel bo'ladi. Boshqa xonani tanlang.</p>"
         : `<div><h4>Devor rangi</h4>${swatches('wall', COLORS.wall, style.wall, 'Devor rangi')}</div><div><h4>Pardoz turi</h4>${choices('finish', FINISHES, style.finish)}</div>${same}`),
-      pol: () => `<div><h4>Pol turi</h4>${choices('floor', dry, style.floor)}</div>`,
+      pol: () => `<div><h4>Pol turi</h4>${choices('floor', dry, style.floor)}</div><p class="wide">Laminat quruq xonaga: 32-33 sinf, qalinligi 8-12 mm. Hammom va oshxonaga kafel yaxshi.</p>`,
       eshik: () => `<div><h4>Eshik rangi</h4>${swatches('door', COLORS.door, h.door, 'Eshik rangi')}</div>
         ${plan.floors.length > 1 ? `<div><h4>Zinapoyalar</h4>${choices('step', STEPS, design.stairs.step)}</div><div><h4>Tutqich va panjara</h4>${choices('rail', RAILS, design.stairs.rail)}</div>` : ''}`,
       fasad: () => `<div><h4>Qoplama</h4>${choices('facade', FACADES, h.facade)}</div><div><h4>Rangi</h4>${swatches('facadeColor', COLORS.facade, h.facadeColor, 'Tashqi devor rangi')}</div>`,
-      mebel: () => fittings((t) => /garnitur|shkaf|stenka|tvTumba|tvReyka|vitrina|javon/i.test(t) && ITEMS[t].place === 'floor'),
+      mebel: () => `<div class="wide actions"><button type="button" data-act="furnish">Shu xonani jihozlab ber</button><button type="button" data-act="furnish-all">Butun uyni jihozlab ber</button></div>
+        <div class="wide"><h4>O'zim tanlayman</h4><div class="chips">${GROUPS.filter((g) => !['trend', 'opening', 'bath'].includes(g.id)).map((g) => `<button type="button" data-shelf="${g.id}" aria-pressed="${g.id === state.shelf}">${g.name}</button>`).join('')}</div>${shelf((t) => ITEMS[t].group === state.shelf)}</div>
+        ${fittings((t) => /garnitur|shkaf|stenka|tvTumba|tvReyka|vitrina|javon/i.test(t) && ITEMS[t].place === 'floor')}`,
     }[WORKS[state.work].id]?.() ?? '';
   }
 
+  /** Qurilishning eng boshi: bo'sh yer. */
+  const startPanel = () => `
+    <h3>Yer tayyor, uyni o'zingiz quring</h3>
+    <p>Poydevordan mebelgacha ${WORKS.length} qadam. Har qadamda tomni, romni, kafelni, rangni o'zingiz tanlaysiz va uy ko'z oldingizda ko'tariladi. Oq chiziqlar xonalar o'rni. Boshqa reja kerak bo'lsa, tepadan tanlang.</p>
+    <div class="actions"><button type="button" class="main" data-act="next-step">Qurishni boshlash</button><button type="button" data-act="skip">Tayyor uyni ko'rsat</button></div>`;
+
   function crewPanel() {
+    if (state.work < 0) return startPanel();
     const w = WORKS[state.work];
     const picks = crewChoices();
     const list = (items) => `<ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
     return `
-      <ol class="works">${WORKS.map((v, i) => `<li><button type="button" data-work="${i}" aria-pressed="${i === state.work}"><b>${i + 1}</b>${v.name}</button></li>`).join('')}</ol>
+      <ol class="works">${WORKS.map((v, i) => `<li><button type="button" data-work="${i}" aria-pressed="${i === state.work}" ${building() && i > design.built ? 'disabled' : ''}><b>${i + 1}</b>${v.name}</button></li>`).join('')}</ol>
       <h3>${w.name}<span>${w.job}</span></h3>
+      ${building() ? `<div class="actions"><button type="button" class="main" data-act="next-step">${WORKS[state.work + 1] ? `Bo'ldi, keyingisi: ${WORKS[state.work + 1].name}` : 'Uy bitdi'}</button><button type="button" data-act="skip">Qolganini tayyor qilib ber</button></div>` : ''}
       ${picks ? `<div class="crew-picks">${w.view === 'walk' ? `<p class="hint">Xona: ${current().room.name}. Boshqasini 3D oynaning chap tepasidan tanlang.</p>` : ''}<div class="options">${picks}</div></div>` : ''}
       <div class="options crew-info">
         <div><h4>Nima ish qiladi</h4>${list(w.does)}</div>
         <div><h4>Sizning uyingizga</h4><table><tbody>${estimate(plan, design, w.id, FLOORS).map(([n, v]) => `<tr><th scope="row">${n}</th><td>${v}</td></tr>`).join('')}</tbody></table>
           <p class="hint">Taxminiy hisob. Aniq miqdorni usta joyida o'lchaydi.</p></div>
         <div><h4>Ishni qabul qilishda qarang</h4>${list(w.check)}</div>
+        ${EXTRA[w.id] ? `<div class="wide"><h4>${EXTRA[w.id][0]}</h4>${facts(EXTRA[w.id][1])}</div>` : ''}
       </div>`;
   }
 
@@ -445,6 +544,7 @@ export function createStudio(root, hooks) {
       b.setAttribute('aria-pressed', String(b.dataset.panel === state.panel));
       if (b.dataset.panel === 'stairs') b.hidden = plan.floors.length < 2;
     }
+    $('tabs').hidden = building();
     const body = $('panel-body');
     drawCrew();
     if (state.panel === 'add') {
@@ -459,9 +559,10 @@ export function createStudio(root, hooks) {
       body.innerHTML = `
         <h3>${room.name}</h3>
         <div class="options">
-          <div><h4>Devor rangi</h4>${swatches('wall', COLORS.wall, style.wall, 'Devor rangi')}</div>
-          <div><h4>${room.type === 'bathroom' ? 'Devor kafeli' : 'Devor pardozi'}</h4>${room.type === 'bathroom' ? choices('tile', TILES, style.tile) : choices('finish', FINISHES, style.finish)}</div>
-          <div><h4>Pol</h4>${choices('floor', FLOORS, style.floor)}</div>
+          ${room.type === 'bathroom' ? '' : `<div><h4>Devor rangi</h4>${swatches('wall', COLORS.wall, style.wall, 'Devor rangi')}</div>`}
+          ${room.type === 'bathroom' ? '' : `<div><h4>Devor pardozi</h4>${choices('finish', FINISHES, style.finish)}</div>`}
+          <div><h4>Quruq pol</h4>${choices('floor', dry, style.floor)}</div>
+          ${room.type === 'bathroom' ? wallTiles(style) : ''}${floorTiles(style)}
         </div>
         <div class="actions"><button type="button" data-act="enter">Shu xonaga kirish</button></div>`;
     } else if (state.panel === 'crew') {
@@ -488,6 +589,13 @@ export function createStudio(root, hooks) {
     }
   }
 
+  /** Rang yoki material tanlansa, natijasi ko'rinsin: shu ish bitgan holga o'tadi. */
+  function reveal() {
+    if (state.panel !== 'crew' || state.finished || state.work <= 0 || (building() && state.work === WORKS.length - 1)) return;
+    state.finished = true;
+    viewer.setWork(lookAt());
+  }
+
   function setColor(name, value) {
     const it = selected();
     if (name === 'item') {
@@ -500,12 +608,15 @@ export function createStudio(root, hooks) {
     } else {
       edit(() => { design.house[name] = value; return true; }, 'house');
     }
-    if (name !== 'item') drawPanel();
+    if (name !== 'item') {
+      reveal();
+      drawPanel();
+    }
   }
 
   function setChoice(name, value) {
     edit(() => {
-      if (['floor', 'tile', 'finish'].includes(name)) design.rooms[state.room][name] = value;
+      if (['floor', 'tile', 'finish', 'tone', 'floorTone', 'grout', 'surface'].includes(name)) design.rooms[state.room][name] = value;
       else if (Object.hasOwn(design.stairs, name)) design.stairs[name] = value;
       else {
         design.house[name] = value;
@@ -513,6 +624,7 @@ export function createStudio(root, hooks) {
       }
       return true;
     }, 'house');
+    reveal();
     drawPanel();
   }
 
@@ -543,6 +655,11 @@ export function createStudio(root, hooks) {
     else if (d.add) add(d.add);
     else if (d.swap) swap(d.swap);
     else if (d.fit) fit(d.fit);
+    else if (d.shelf) {
+      state.shelf = d.shelf;
+      drawPanel();
+      root.querySelector(`[data-shelf="${d.shelf}"]`).focus({ preventScroll: true });
+    }
     else if (d.work) {
       showWork(Number(d.work));
       root.querySelector(`[data-work="${state.work}"]`).focus({ preventScroll: true });
@@ -596,10 +713,16 @@ export function createStudio(root, hooks) {
       syncUndo();
       const rooms = plan.floors[0].rooms;
       state.room = rooms.find((r) => r.type === 'living').id;
-      viewer.load(next);
+      const site = building();
+      if (site || state.work < 0) state.work = Math.max(site ? -1 : 0, Math.min(design.built, WORKS.length - 1));
+      if (site) state.panel = 'crew';
+      else if (state.panel === 'crew') state.panel = 'add';
+      state.finished = false;
+      viewer.load(next, site ? state.work : null);
       drawRooms();
       drawSelection();
-      drawPanel();
+      if (site) showWork(state.work);
+      else drawPanel();
     },
     show(mode, floor) {
       viewer.setMode(mode, floor);

@@ -1,7 +1,7 @@
 // Kafel va gulqog'oz naqshlari. Rasm brauzerning o'zida chiziladi: rang, choklar bo'rtig'i va yaltirashi.
 import { MeshStandardMaterial, CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../vendor/three.js';
-import { random } from './materials.js';
-import { TILES } from './catalog.js';
+import { random, mat } from './materials.js';
+import { TILES, GROUTS, SURFACES, toneOf } from './catalog.js';
 
 const canvas = (w, h) => {
   const c = document.createElement('canvas');
@@ -12,8 +12,7 @@ const canvas = (w, h) => {
 const shade = (hex, v) => `rgb(${[1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * v)))).join()})`;
 
 /** Naqshning rangi va balandligi. px - rasm eni, piksel. */
-function paint(id, px) {
-  const t = id === 'gulqogoz' ? { size: [0.53, 0.53] } : TILES[id];
+function paint(id, t, px) {
   const [W, H] = t.size;
   const k = px / W;
   const color = canvas(px, Math.round(H * k));
@@ -92,7 +91,7 @@ function paint(id, px) {
         g.addColorStop(1, 'transparent');
         c.save();
         c.translate(X + rnd() * A, Y + rnd() * B);
-        c.globalAlpha = 0.07;
+        c.globalAlpha = t.fog ?? 0.1;
         c.fillStyle = g;
         c.fillRect(-k, -k, 2 * k, 2 * k);
         c.restore();
@@ -115,7 +114,7 @@ function paint(id, px) {
   } else if (t.kind === 'mozaika') {
     grid(0.05, 0.05, (x, y) => cell(x, y, 0.05, 0.05, t.colors[Math.floor(rnd() * t.colors.length)]));
   } else if (t.kind === 'shaxmat') {
-    grid(0.3, 0.3, (x, y, i, j) => cell(x, y, 0.3, 0.3, (i + j) % 2 ? '#26282b' : '#efede7', (X, Y, A, B) => veins(X, Y, A, B, (i + j) % 2 ? '#83868a' : '#b3aea5', 4)));
+    grid(0.3, 0.3, (x, y, i, j) => cell(x, y, 0.3, 0.3, t.colors[(i + j) % 2], (X, Y, A, B) => veins(X, Y, A, B, shade(t.colors[(i + j) % 2], (i + j) % 2 ? 2.2 : 0.75), 4)));
   } else if (t.kind === 'yogoch') {
     grid(1.2, 0.2, (x, y) => {
       const v = 0.86 + rnd() * 0.22;
@@ -165,19 +164,101 @@ function paint(id, px) {
       }
       c.fill();
     };
-    grid(0.2, 0.2, (x, y) => cell(x, y, 0.2, 0.2, '#f3efe4', (X, Y, A, B) => {
+    grid(0.2, 0.2, (x, y) => cell(x, y, 0.2, 0.2, t.colors[2], (X, Y, A, B) => {
       const [mx, my] = [X + A / 2, Y + B / 2];
-      star(mx, my, A * 0.47, 0.7, '#1f4f98');
-      star(mx, my, A * 0.39, 0.7, '#f3efe4');
-      star(mx, my, A * 0.33, 0.6, '#1d8f9c', Math.PI / 8);
-      star(mx, my, A * 0.2, 0.6, '#f3efe4');
-      star(mx, my, A * 0.12, 0.6, '#1f4f98', Math.PI / 8);
+      star(mx, my, A * 0.47, 0.7, t.colors[0]);
+      star(mx, my, A * 0.39, 0.7, t.colors[2]);
+      star(mx, my, A * 0.33, 0.6, t.colors[1], Math.PI / 8);
+      star(mx, my, A * 0.2, 0.6, t.colors[2]);
+      star(mx, my, A * 0.12, 0.6, t.colors[0], Math.PI / 8);
       for (const [px, py] of [[X, Y], [X + A, Y], [X, Y + B], [X + A, Y + B]]) {
-        star(px, py, A * 0.24, 0.72, '#1d8f9c');
-        star(px, py, A * 0.16, 0.7, '#f3efe4');
-        star(px, py, A * 0.09, 0.7, '#1f4f98');
+        star(px, py, A * 0.24, 0.72, t.colors[1]);
+        star(px, py, A * 0.16, 0.7, t.colors[2]);
+        star(px, py, A * 0.09, 0.7, t.colors[0]);
       }
     }));
+  } else if (t.kind === 'travertin') {
+    grid(t.tile[0], t.tile[1], (x, y) => cell(x, y, ...t.tile, shade(t.color, 0.93 + rnd() * 0.14), (X, Y, A, B) => {
+      for (let i = 0; i < 70; i++) {
+        const yy = Y + rnd() * B;
+        c.globalAlpha = 0.06 + rnd() * 0.14;
+        c.strokeStyle = shade(t.color, rnd() > 0.5 ? 0.66 : 1.35);
+        c.lineWidth = k * (0.001 + rnd() * 0.007);
+        c.beginPath();
+        c.moveTo(X, yy);
+        c.bezierCurveTo(X + A * 0.3, yy + (rnd() - 0.5) * k * 0.03, X + A * 0.7, yy + (rnd() - 0.5) * k * 0.03, X + A, yy + (rnd() - 0.5) * k * 0.02);
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }));
+    // Tabiiy g'ovaklar
+    for (let i = 0; i < 380; i++) {
+      const [x, y, r] = [rnd() * color.width, rnd() * color.height, k * (0.0008 + rnd() ** 3 * 0.005)];
+      for (const [ctx, tone] of [[c, shade(t.color, 0.42)], [z, '#666']]) {
+        ctx.fillStyle = tone;
+        ctx.beginPath();
+        ctx.ellipse(x, y, r * 2.4, r * 0.6, 0, 0, 7);
+        ctx.fill();
+      }
+    }
+  } else if (t.kind === 'slanes') {
+    // Qatlam-qatlam singan tosh
+    grid(t.tile[0], t.tile[1], (x, y) => {
+      cell(x, y, ...t.tile, shade(t.color, 0.8 + rnd() * 0.4));
+      const [X, Y, A, B] = [x * k + gap, y * k + gap, t.tile[0] * k - 2 * gap, t.tile[1] * k - 2 * gap];
+      for (let i = 0; i < 46; i++) {
+        const [px, py, r] = [X + rnd() * A, Y + rnd() * B, k * (0.03 + rnd() * 0.09)];
+        const pts = Array.from({ length: 11 }, (_, e) => [px + Math.cos(e * 0.571) * r * (0.6 + rnd() * 0.9), py + Math.sin(e * 0.571) * r * 0.5 * (0.6 + rnd() * 0.9)]);
+        const lift = rnd();
+        for (const [ctx, tone, alpha] of [[c, shade(t.color, 0.6 + lift * 0.9), 0.22], [z, lift > 0.5 ? '#fff' : '#777', 0.35]]) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(X, Y, A, B);
+          ctx.clip();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = tone;
+          ctx.beginPath();
+          pts.forEach((q) => ctx.lineTo(...q));
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    });
+  } else if (t.kind === 'reyka') {
+    // Bo'rtma tik yo'llar: har biri yarim silindr
+    grid(t.tile[0], t.tile[1], (x, y) => {
+      cell(x, y, ...t.tile, shade(t.color, 0.95 + rnd() * 0.1));
+      const n = 6;
+      const step = (t.tile[0] * k - gap) / n;
+      for (let i = 0; i < n; i++) {
+        const X = x * k + gap / 2 + i * step;
+        for (const [ctx, edge, mid] of [[z, '#333', '#fff'], [c, 'rgba(0,0,0,0.45)', 'rgba(255,255,255,0.1)']]) {
+          const g = ctx.createLinearGradient(X, 0, X + step, 0);
+          g.addColorStop(0, edge);
+          g.addColorStop(0.3, mid);
+          g.addColorStop(0.7, mid);
+          g.addColorStop(1, edge);
+          ctx.fillStyle = g;
+          ctx.fillRect(X, y * k + gap / 2, step, t.tile[1] * k - gap);
+        }
+      }
+    });
+  } else if (t.kind === 'tanga') {
+    const w = 0.1;
+    const row = 0.05;
+    const tone = Array.from({ length: 8 * 16 }, () => shade(t.color, 0.72 + rnd() * 0.56));
+    for (let j = Math.round(H / row); j >= -2; j--) {
+      for (let i = -1; i <= 8; i++) {
+        const cx = (i + (Math.abs(j) % 2 ? 0.5 : 0)) * w * k;
+        const cy = j * row * k;
+        for (const [ctx, fill, r] of [[c, t.grout, 0.5], [c, tone[(((j + 16) % 16) * 8) + ((i + 8) % 8)], 0.478], [z, '#000', 0.5], [z, '#999', 0.478], [z, '#fff', 0.45]]) {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * w * k, 0, 7);
+          ctx.fill();
+        }
+      }
+    }
   } else if (id === 'gulqogoz') {
     // Bir rangdagi mayin gul naqsh, xona rangiga bo'yaladi
     fillAll(c, '#f4f4f4');
@@ -231,15 +312,25 @@ function relief(source, strength) {
   return out;
 }
 
+const KEEP = 14; // xotirada turadigan naqshlar soni
 const sets = new Map();
 const cache = new Map();
-/** Kafel materiali. Bo'yaladigan naqshga xona rangi beriladi. */
-export function tileMat(id, tint = '#ffffff') {
-  const def = TILES[id] ?? { size: [0.53, 0.53], tint: true, rough: 0.85, bump: 0.5 };
-  const key = `${id}|${def.tint ? tint : ''}`;
-  if (cache.has(key)) return cache.get(key);
-  if (!sets.has(id)) {
-    const { color, height } = paint(id, 1024);
+const look = (id, tone, grout) => {
+  if (id === 'gulqogoz') return { size: [0.53, 0.53], tint: true, rough: 0.85, bump: 0.5 };
+  const { tones, ...def } = TILES[id];
+  return { ...def, ...tones[toneOf(id, tone)], ...(GROUTS[grout]?.color ? { grout: GROUTS[grout].color } : {}) };
+};
+
+/** Kafel materiali. tint - bo'yaladigan naqshga (gulqog'oz, mayda koshin) xona rangi. */
+export function tileMat(id, { tone = '', grout = 'mos', surface = 'asl', tint = '#ffffff' } = {}) {
+  const def = look(id, tone, grout);
+  const rough = SURFACES[surface].rough ?? def.rough ?? 0.25;
+  if (id === 'koshin') return mat(tint, { map: 'koshin', rough: SURFACES[surface].rough ?? 0.45 });
+  const set = [id, TILES[id] ? toneOf(id, tone) : '', grout].join('|');
+  const key = `${set}|${rough}|${def.tint ? tint : ''}`;
+  let maps = sets.get(set);
+  if (!maps) {
+    const { color, height } = paint(id, def, 1024);
     const texture = (source, srgb) => {
       const t = new CanvasTexture(source);
       if (srgb) t.colorSpace = SRGBColorSpace;
@@ -249,26 +340,36 @@ export function tileMat(id, tint = '#ffffff') {
       t.anisotropy = 8;
       return t;
     };
-    sets.set(id, { map: texture(color, true), normalMap: texture(relief(height, def.bump ?? 1.2)) });
+    maps = { map: texture(color, true), normalMap: texture(relief(height, def.bump ?? 1.2)) };
   }
-  const m = new MeshStandardMaterial({ color: def.tint ? tint : '#ffffff', roughness: def.rough ?? 0.25, ...sets.get(id) });
-  m.userData.metres = true;
-  cache.set(key, m);
-  return m;
+  // Oxirgi ishlatilgani ro'yxat oxiriga o'tadi, eskisi xotiradan chiqadi.
+  sets.delete(set);
+  sets.set(set, maps);
+  if (sets.size > KEEP) {
+    const [old, gone] = sets.entries().next().value;
+    sets.delete(old);
+    Object.values(gone).forEach((t) => t.dispose());
+    for (const k of [...cache.keys()]) if (k.startsWith(`${old}|`)) cache.delete(k);
+  }
+  if (!cache.has(key)) {
+    const m = new MeshStandardMaterial({ color: def.tint ? tint : '#ffffff', roughness: rough, ...maps });
+    m.userData.metres = true;
+    cache.set(key, m);
+  }
+  return cache.get(key);
 }
 
 const icons = new Map();
 /** Tanlash tugmasi uchun kichik rasm. */
-export function tileIcon(id) {
-  if (!icons.has(id)) {
-    if (id === 'koshin') icons.set(id, 'assets/textures/koshin.webp');
-    else {
-      const { color } = paint(id, 512);
-      const out = canvas(200, 150);
-      const s = Math.min(1, color.height / (color.width * 0.75));
-      out.getContext('2d').drawImage(color, 0, 0, color.width * s, color.width * s * 0.75, 0, 0, 200, 150);
-      icons.set(id, out.toDataURL('image/webp', 0.8));
-    }
+export function tileIcon(id, tone = '') {
+  if (id === 'koshin') return 'assets/textures/koshin.webp';
+  const key = `${id}|${toneOf(id, tone)}`;
+  if (!icons.has(key)) {
+    const { color } = paint(id, look(id, tone), 400);
+    const out = canvas(200, 150);
+    const s = Math.min(1, color.height / (color.width * 0.75));
+    out.getContext('2d').drawImage(color, 0, 0, color.width * s, color.width * s * 0.75, 0, 0, 200, 150);
+    icons.set(key, out.toDataURL('image/webp', 0.8));
   }
-  return icons.get(id);
+  return icons.get(key);
 }

@@ -79,7 +79,7 @@ const uniq = (list) => [...new Set(list.map((v) => Math.round(v * 1e4) / 1e4))].
 function wallLook(room, style, stage) {
   const bath = room.type === 'bathroom';
   const { texture, tile } = FINISHES[style.finish];
-  const last = bath ? tileOf(room, style) : tile ? tileMat(tile, style.wall) : mat(style.wall, { map: texture });
+  const last = bath ? tileOf(room, style) : tile ? tileMat(tile, { tint: style.wall }) : mat(style.wall, { map: texture });
   if (stage < STEP.suvoq) return [raw.brick()];
   if (stage === STEP.suvoq) return [raw.plaster(), raw.brick(), 'suvoq'];
   if (bath) return stage === STEP.kafel ? [last, raw.plaster(), 'kafel'] : [last];
@@ -541,8 +541,8 @@ export function buildLand(plan, input) {
     group.add(mesh);
     return mesh;
   };
-  ground(400, 400, W / 2, D / 2, -0.03, mat('#66703f', { map: 'maysa', yard: true, vary: true }));
-  ground(W, D, W / 2, D / 2, 0, mat('#55702f', { map: 'maysa', yard: true, vary: true })).userData.pick = { kind: 'yard' };
+  ground(400, 400, W / 2, D / 2, -0.03, mat('#4f5a35', { map: 'maysa', yard: true, vary: true }));
+  ground(W, D, W / 2, D / 2, 0, mat('#43592a', { map: 'maysa', yard: true, vary: true })).userData.pick = { kind: 'yard' };
   ground(400, 6, W / 2, D + 5, -0.012, mat('#5c5e60', { map: 'asfalt', yard: true }));
   ground(400, 1.9, W / 2, D + 1.05, 0.004, mat('#a39c90', { map: 'trotuar', yard: true }));
   const k = kit(group);
@@ -555,7 +555,10 @@ export function buildLand(plan, input) {
   for (const p of paths) ground(p.w, p.d, house.x + p.x + p.w / 2, house.y + p.y + p.d / 2, 0.012, stone);
   // Uy atrofidagi beton yo'lak
   const rim = 0.5;
-  ground(house.w + 2 * rim, house.d + 2 * rim, house.x + house.w / 2, house.y + house.d / 2, 0.008, mat('#aaa69e', { map: 'beton', yard: true }));
+  const porch = new Group(); // bo'sh yerda bo'lmaydi
+  porch.name = 'porch';
+  porch.add(ground(house.w + 2 * rim, house.d + 2 * rim, house.x + house.w / 2, house.y + house.d / 2, 0.008, mat('#8f8b83', { map: 'beton', yard: true })));
+  const step = kit();
 
   const entry = plan.floors[0].doors.find((d) => d.a === 'outside');
   const stepMat = mat('#b3aca0', { map: 'beton', yard: true });
@@ -565,7 +568,7 @@ export function buildLand(plan, input) {
   for (const [i, h] of [[0, 0.28], [1, 0.15]]) {
     const deep = 0.45 + i * 0.32;
     const [sx, sz] = entry.dir === 'h' ? [1.7, deep] : [deep, 1.7];
-    k.box(sx, h, sz, ex + out[0] * (0.2 + deep / 2), 0, ez + out[1] * (0.2 + deep / 2), stepMat);
+    step.box(sx, h, sz, ex + out[0] * (0.2 + deep / 2), 0, ez + out[1] * (0.2 + deep / 2), stepMat);
   }
 
   // Devor va darvoza
@@ -600,7 +603,8 @@ export function buildLand(plan, input) {
   const land = new Group();
   const picks = group.children.filter((m) => m.userData.pick);
   picks.forEach((m) => group.remove(m));
-  land.add(...picks, merge(group), grass(plan, input, paths), ...around(input));
+  porch.add(merge(step.group));
+  land.add(...picks, merge(group), porch, grass(plan, input, paths), ...around(input));
   return land;
 }
 
@@ -644,7 +648,7 @@ export function buildHouse(plan, design, work = null) {
   const plinth = new Faces();
   plinth.box(-0.06, -0.06, w + 0.06, d + 0.06, 0, BASE - 0.01);
   if (stage > STEP.poydevor) group.add(plinth.mesh(stage < STEP.fasad ? raw.concrete(true) : mat('#8a857c', { map: 'tosh', yard: true })));
-  else group.add(buildWalls(plan, { ...design, openings: [] }, 0, BASE, stage));
+  else if (stage === STEP.poydevor) group.add(buildWalls(plan, { ...design, openings: [] }, 0, BASE, stage));
   if (stage < DONE) group.add(siteYard(plan, design, stage, work.lot));
 
   const floors = plan.floors.map((f, k) => {
@@ -652,7 +656,7 @@ export function buildHouse(plan, design, work = null) {
     const cut = new Group();
     const ceilings = new Group();
     const base = new Group();
-    if (stage === STEP.poydevor) return { group: new Group(), full, cut, ceilings };
+    if (stage <= STEP.poydevor) return { group: new Group(), full, cut, ceilings };
     full.add(buildWalls(plan, design, k, null, stage));
     cut.add(buildWalls(plan, design, k, CUT, stage));
     if (stage < DONE) base.add(siteFloor(plan, design, k, stage));
@@ -686,7 +690,7 @@ export function buildHouse(plan, design, work = null) {
           }
           rest.flat(r.x, r.y, r.x + r.w, r.y + r.d, 0, 1);
         } else (stage > turn ? faces : rest).flat(r.x, r.y, r.x + r.w, r.y + r.d, 0, 1);
-        for (const [f, m] of [[faces, floorMat(floor)], [rest, raw.screed()]]) {
+        for (const [f, m] of [[faces, floorMat(design.rooms[r.id])], [rest, raw.screed()]]) {
           if (f.pos.length) base.add(f.mesh(m, { cast: false, pick: { kind: 'floor', room: r.id, floor: k } }));
         }
       }

@@ -73,15 +73,16 @@ export const WORKS = [
   },
 ];
 export const STEP = Object.fromEntries(WORKS.map((w, i) => [w.id, i]));
-const PLANTS = ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor'];
+export const PLANTS = ['daraxt', 'keksaDaraxt', 'archa', 'buta', 'gulzor'];
 
-/** Shu bosqichda buyum uyda bormi. stage null - uy bitgan. */
-export function present(type, stage) {
-  if (stage === null || stage >= STEP.mebel) return true;
+/** Shu bosqichda buyum uyda bormi. stage null - uy bitgan, 5.5 - 5-bosqich tugagan, keyingisi boshlanmagan. */
+export function present(type, exact) {
+  if (exact === null || exact >= STEP.mebel) return true;
+  const stage = Math.floor(exact);
   const { group, place } = ITEMS[type];
   if (place === 'yard') return PLANTS.includes(type);
   if (place === 'ceiling') return stage === STEP.elektrik || stage > STEP.pol;
-  return group === 'bath' && place === 'floor' && (stage === STEP.santexnik || stage >= STEP.malyar);
+  return group === 'bath' && (stage === STEP.santexnik || stage >= STEP.malyar);
 }
 
 // ---------- Xona devori bo'ylab yo'l ----------
@@ -176,8 +177,8 @@ export function wiring(plan, design) {
   });
 }
 
-const HOT = ['rakovina', 'osmaRakovina', 'vanna', 'erkinVanna', 'dush', 'garnitur', 'neoGarnitur', 'mattGarnitur'];
-const COLD = ['unitaz', 'osmaUnitaz', 'kirMashina'];
+const HOT = ['shishaDush', 'ikkiRakovina', 'tulipRakovina', 'bide', 'rakovina', 'osmaRakovina', 'vanna', 'erkinVanna', 'dush', 'garnitur', 'neoGarnitur', 'mattGarnitur'];
+const COLD = ['unitaz', 'osmaUnitaz', 'kirMashina', 'kirKolonna'];
 
 /** Quvurlar: har hammom va oshxonada bitta tik quvur, undan devor bo'ylab jihozlargacha. */
 export function piping(plan, design) {

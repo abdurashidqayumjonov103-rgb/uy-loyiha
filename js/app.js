@@ -1,7 +1,7 @@
 import { generatePlans, LIMITS } from './layout.js';
 import { renderFloor, renderSite, meters } from './plan-svg.js';
 import {
-  createDesign, checkDesign, designKey, loadStore, saveStore, planWithDesign,
+  scratchDesign, checkDesign, designKey, loadStore, saveStore, planWithDesign,
 } from './design.js';
 import { createStudio } from './studio.js';
 
@@ -112,7 +112,7 @@ function showView(view, floor = state.floor) {
 function openPlan() {
   const plan = currentPlan();
   const saved = store.designs[designKey(plan, state.input)];
-  state.design = (saved && checkDesign(plan, state.input, saved)) || createDesign(plan, state.input);
+  state.design = (saved && checkDesign(plan, state.input, saved)) || scratchDesign(plan, state.input);
   drawVariants();
   // Oyna ko'rinib turganda yuklanadi, aks holda o'lchami nol bo'ladi.
   $('studio').hidden = false;

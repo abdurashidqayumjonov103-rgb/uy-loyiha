@@ -6,10 +6,11 @@ import {
 } from '../vendor/three.js';
 import { ITEMS } from './catalog.js';
 import {
-  mat, wood, cloth, chrome, mirror, ceramic, glass, random, scanned, rugMat,
+  mat, wood, cloth, chrome, tap, mirror, ceramic, glass, random, scanned, rugMat,
 } from './materials.js';
 import { instance } from './assets.js';
 import { trend } from './trend.js';
+import { bathModels } from './bath.js';
 
 const SOON = new MeshBasicMaterial({ color: '#00a2ad', transparent: true, opacity: 0.35, depthWrite: false });
 const DARK = '#1d1f22';
@@ -302,12 +303,12 @@ function books(k, x0, x1, y, z, seed) {
 }
 
 const faucet = (k, x, y, z, reach = 0.13, h = 0.16) => {
-  k.cyl(0.02, 0.02, x, y, z, chrome());
-  k.cyl(0.011, h, x, y, z, chrome());
-  const arc = k.add(new TorusGeometry(reach / 2, 0.011, 12, 24, Math.PI), chrome(), x, y + h, z + reach / 2);
+  k.cyl(0.02, 0.02, x, y, z, tap());
+  k.cyl(0.011, h, x, y, z, tap());
+  const arc = k.add(new TorusGeometry(reach / 2, 0.011, 12, 24, Math.PI), tap(), x, y + h, z + reach / 2);
   arc.rotation.y = Math.PI / 2;
-  k.cyl(0.011, 0.03, x, y + h - 0.03, z + reach, chrome());
-  k.slab(0.012, 0.012, 0.06, x + 0.035, y + 0.03, z, chrome());
+  k.cyl(0.011, 0.03, x, y + h - 0.03, z + reach, tap());
+  k.slab(0.012, 0.012, 0.06, x + 0.035, y + 0.03, z, tap());
 };
 
 const yard = { yard: true };
@@ -494,20 +495,20 @@ const MODELS = {
     const h = 1.92;
     k.box(t.w - 0.03, h, 0.008, 0, 0.09, t.d / 2 - 0.02, glass());
     for (const s of [-1, 1]) k.box(0.008, h, t.d - 0.03, s * (t.w / 2 - 0.02), 0.09, 0, glass());
-    for (const x of [-1, 1]) k.slab(0.022, h + 0.02, 0.022, x * (t.w / 2 - 0.02), 0.09, t.d / 2 - 0.02, chrome());
-    k.slab(t.w - 0.02, 0.02, 0.022, 0, h + 0.09, t.d / 2 - 0.02, chrome());
-    k.slab(0.012, 0.3, 0.04, 0.12, 0.95, t.d / 2, chrome());
-    k.cyl(0.011, 1.15, 0, 0.95, -t.d / 2 + 0.05, chrome());
-    k.slab(0.2, 0.05, 0.05, 0, 1.0, -t.d / 2 + 0.05, chrome(), 0.02);
-    k.slab(0.02, 0.02, 0.2, 0, 2.08, -t.d / 2 + 0.14, chrome());
-    k.cyl(0.12, 0.012, 0, 2.05, -t.d / 2 + 0.24, chrome());
+    for (const x of [-1, 1]) k.slab(0.022, h + 0.02, 0.022, x * (t.w / 2 - 0.02), 0.09, t.d / 2 - 0.02, tap());
+    k.slab(t.w - 0.02, 0.02, 0.022, 0, h + 0.09, t.d / 2 - 0.02, tap());
+    k.slab(0.012, 0.3, 0.04, 0.12, 0.95, t.d / 2, tap());
+    k.cyl(0.011, 1.15, 0, 0.95, -t.d / 2 + 0.05, tap());
+    k.slab(0.2, 0.05, 0.05, 0, 1.0, -t.d / 2 + 0.05, tap(), 0.02);
+    k.slab(0.02, 0.02, 0.2, 0, 2.08, -t.d / 2 + 0.14, tap());
+    k.cyl(0.12, 0.012, 0, 2.05, -t.d / 2 + 0.24, tap());
   },
   unitaz(k, c, t) {
     const m = ceramic(c);
     const back = -t.d / 2;
     k.soft(0.37, 0.36, 0.16, 0, 0.42, back + 0.09, m, 0.035);
     k.soft(0.38, 0.03, 0.175, 0, 0.775, back + 0.09, m, 0.014);
-    k.cyl(0.02, 0.008, 0, 0.805, back + 0.09, chrome());
+    k.cyl(0.02, 0.008, 0, 0.805, back + 0.09, tap());
     const bowl = k.lathe([[0, 0], [0.115, 0], [0.11, 0.1], [0.12, 0.2], [0.165, 0.32], [0.18, 0.39], [0.17, 0.4], [0, 0.4]], 0, 0, 0.09, m);
     bowl.scale.set(1, 1, 1.3);
     k.soft(0.23, 0.4, 0.3, 0, 0, back + 0.19, m, 0.05);
@@ -660,7 +661,7 @@ const MODELS = {
   },
 };
 
-Object.assign(MODELS, trend({ kit, pillow, cabinet, prism, rounded, oval, tv, lampShade, books, shade, faucet, duvet }));
+Object.assign(MODELS, bathModels({ kit, cabinet, prism, rounded, oval, faucet }), trend({ kit, pillow, cabinet, prism, rounded, oval, tv, lampShade, books, shade, faucet, duvet }));
 
 // Bir marta yig'ilgan buyum eslab qolinadi, keyin faqat nusxasi olinadi.
 const ready = new Map();

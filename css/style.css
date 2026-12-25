@@ -142,6 +142,21 @@ input[aria-invalid='true'] { border-color: var(--anor); box-shadow: inset 0 0 0 
 .tools .ware { display: flex; flex-direction: column; padding: 0.3rem 0.3rem 0.5rem; text-align: left; line-height: 1.25; font-size: 0.875rem; }
 .ware img { width: 100%; height: auto; border-radius: 2px; }
 .ware span { padding: 0.35rem 0.25rem 0; }
+.tools .main { background: var(--firuza); border-color: var(--firuza); color: var(--oq); font-size: 1rem; }
+.tools button:disabled { color: #8a95a6; cursor: default; }
+.panel-body > p { max-width: 65ch; margin: 0.4rem 0 0.9rem; }
+.panel-body h3 + .actions { margin: 0.6rem 0 1rem; }
+.note-line { margin-top: 0.6rem; max-width: 70ch; }
+.goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.1rem 1.25rem; align-items: start; }
+.good { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0.75rem; }
+.good img { width: 100%; height: auto; border-radius: 2px; }
+.good h5 { margin: 0; font-size: 1rem; }
+.good p { margin: 0.15rem 0 0.5rem; font-size: 0.9rem; }
+.good summary { padding: 0.6rem 0; color: var(--firuza); font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.facts { margin: 0; font-size: 0.9rem; }
+.facts div + div { margin-top: 0.45rem; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0; max-width: 70ch; }
 .works { list-style: none; margin: 0 0 1.1rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .works button b { margin-right: 0.4rem; color: var(--firuza); }
 .works button[aria-pressed='true'] b { color: inherit; }

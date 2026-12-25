@@ -68,7 +68,7 @@ const FINAL = `
   varying vec2 vUv;
   uniform sampler2D color, ao, depth;
   uniform float strength, near, far;
-  uniform vec3 haze;
+  uniform vec3 haze, balance;
   uniform vec2 texel;
   uniform float sharp;
   void main() {
@@ -88,15 +88,17 @@ const FINAL = `
     // Uzoqdagi narsalar havoda xiralashadi, ufq osmonga singib ketadi.
     float d = texture2D(depth, vUv).r;
     float away = near * far / (far - (far - near) * d);
-    if (d < 1.0) c = mix(c, haze, 1.0 - exp(-max(0.0, away - 45.0) / 420.0));
-    gl_FragColor = vec4(c, 1.0);
+    if (d < 1.0) c = mix(c, haze, 1.0 - exp(-max(0.0, away - 60.0) / 800.0));
+    gl_FragColor = vec4(c * balance, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     vec2 q = vUv - 0.5;
     vec3 s = gl_FragColor.rgb;
     s = mix(vec3(dot(s, vec3(0.2126, 0.7152, 0.0722))), s, 1.2);
     s = clamp(s, 0.0, 1.0);
-    s = mix(s, s * s * (3.0 - 2.0 * s), 0.65);
+    // Kontrast faqat yorug'likka beriladi, aks holda ranglar bo'yalib ketadi.
+    float g = dot(s, vec3(0.2126, 0.7152, 0.0722));
+    s = clamp(s * mix(1.0, g * (3.0 - 2.0 * g), 0.9), 0.0, 1.0);
     gl_FragColor.rgb = s * (1.0 - dot(q, q) * 0.22);
     gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   }`;
@@ -124,7 +126,7 @@ export function createPipeline(renderer) {
   const ao = pass(AO, { depth: { value: null }, proj: { value: new Matrix4() }, inv: { value: new Matrix4() }, size: { value: new Vector2() }, radius: { value: 0.6 } });
   const blur = pass(BLUR, { ao: { value: null }, dir: { value: new Vector2() } });
   const final = pass(FINAL, {
-    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, haze: { value: new Vector3(0.95, 1.08, 1.25) }, texel: { value: new Vector2() }, sharp: { value: 0 },
+    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, haze: { value: new Vector3(0.95, 1.08, 1.25) }, balance: { value: new Vector3(1, 1, 1) }, texel: { value: new Vector2() }, sharp: { value: 0 },
   }, { toneMapped: true });
   const run = (material, to) => {
     quad.material = material;
@@ -132,6 +134,8 @@ export function createPipeline(renderer) {
     renderer.render(screen, flat);
   };
   return {
+    /** Oq rang muvozanati (chiziqli RGB ko'paytma). */
+    balance: final.uniforms.balance.value,
     /** Hamma shaderlarni oldindan tayyorlaydi, birinchi harakatda qotmaydi. */
     async compile(scene, camera) {
       renderer.setRenderTarget(fine);
@@ -237,7 +241,9 @@ export function createProbe(renderer, scene) {
     renderer.shadowMap.needsUpdate = again;
   };
   const gather = () => pmrem.fromCubemap(cube.texture, spare.pop() ?? null);
+  /** O'rtacha yorug'lik va o'rtacha rang. */
   const level = () => {
+    const rgb = [0, 0, 0];
     let sum = 0;
     let n = 0;
     for (const f of [0, 1, 4, 5]) {
@@ -246,11 +252,12 @@ export function createProbe(renderer, scene) {
         for (let i = 0; i < px.length; i += 32) {
           // Deraza juda yorqin, u o'rtachani buzmasin.
           sum += Math.log(0.002 + Math.min(4, half(px[i]) * 0.21 + half(px[i + 1]) * 0.72 + half(px[i + 2]) * 0.07));
+          for (let j = 0; j < 3; j++) rgb[j] += Math.min(1.5, half(px[i + j]));
           n++;
         }
       }
     }
-    return Math.exp(sum / n);
+    return { level: Math.exp(sum / n), rgb: rgb.map((v) => v / n + 1e-4) };
   };
   const free = (target) => { if (target) spare.push(target); };
   return {

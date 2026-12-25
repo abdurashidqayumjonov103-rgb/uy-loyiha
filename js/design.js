@@ -1,26 +1,55 @@
 // Tanlangan dizayn: buyumlar, romlar, ranglar. Saqlash va qayta o'qish ham shu yerda.
 import {
-  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS, TILES, FINISHES,
+  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, alternatives,
 } from './catalog.js';
 import {
   clampToRoom, roomAt, fitOpening, SIDES, wallPoint, sideSpan, openingsOn, footprint, overlaps,
 } from './geometry.js';
 import { furnishRoom, furnishYard, roomSpace, clampToYard } from './furnish.js';
 
+import { PLANTS, WORKS } from './works.js';
+
+const DONE = WORKS.length; // hamma bosqich bitgan
 const KEY = 'uy-loyiha/v1';
 const MAX_SAVED = 12;
 
 const ROOM_STYLE = {
-  living: { wall: '#e6dfd0', floor: 'laminat' },
-  kitchen: { wall: '#dfe0d6', floor: 'oqKafel' },
-  bedroom: { wall: '#d3d8dc', floor: 'laminat' },
-  bathroom: { wall: '#cfd8d8', floor: 'kulrangKafel' },
-  extra: { wall: '#ddd6cb', floor: 'parket' },
-  corridor: { wall: '#f7f4ec', floor: 'eman' },
-  hall: { wall: '#f7f4ec', floor: 'kulrangKafel' },
+  living: { wall: '#a8927a', floor: 'eman' },
+  kitchen: { wall: '#7f8a76', floor: 'granitKafel', floorTone: 'moka' },
+  bedroom: { wall: '#6b7680', floor: 'yongoqPol' },
+  bathroom: { wall: '#8fa3a0', floor: 'granitKafel' },
+  extra: { wall: '#8d7f6f', floor: 'parket' },
+  corridor: { wall: '#b5a48c', floor: 'eman' },
+  hall: { wall: '#b5a48c', floor: 'granitKafel' },
 };
-const FINISH = { tile: 'koshin', finish: 'boyoq' };
-const PLAIN = { wall: '#f7f4ec', floor: 'laminat' };
+const FINISH = { tile: 'marmarOq', tone: 'kulrang', floorTone: 'grafit', grout: 'mos', surface: 'asl', finish: 'boyoq' };
+const PLAIN = { wall: '#b5a48c', floor: 'eman' };
+const HOUSE = { facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#5a2f24', frame: '#4a3222', door: '#5a3a24', tap: 'xrom' };
+const LOOK = 2; // ranglar to'qlashtirilgan nashr
+
+// Oldingi nashrdagi och ranglar: odam o'zi tanlamagan bo'lsa, yangisiga almashadi.
+const PALE = {
+  wall: {'living': '#e6dfd0', 'kitchen': '#dfe0d6', 'bedroom': '#d3d8dc', 'bathroom': '#cfd8d8', 'extra': '#ddd6cb', 'corridor': '#f7f4ec', 'hall': '#f7f4ec'},
+  house: { facadeColor: '#e2d8c4', roofColor: '#7a4030', frame: '#ffffff', door: '#86684c' },
+  item: {
+    divan: '#c9c4b8', burchakDivan: '#8d8778', kreslo: '#c9c4b8', stenka: '#a98a66', kitobJavon: '#8a6a49', ovqatStoli: '#8d6844', bukleDivan: '#e2dccf', modulDivan: '#a79f92', kravat: '#7d8a99', birKravat: '#7f927f', shkaf: '#c2ad90', tryumo: '#b0906a', ishStoli: '#a07a52', karetkaKravat: '#8a7f78', bukleKravat: '#ded6c8', kupeShkaf: '#a98a66', garnitur: '#d5d8d3', orolcha: '#4d5a53', kichikStol: '#a37b52', mattGarnitur: '#3c4440', neoGarnitur: '#efebe0', parda: '#b8ab97', javon: '#9a6b42', poyabzal: '#a07a52', rakovina: '#8a6a49', osmaRakovina: '#8a6a49', vitrina: '#efece4', neoKomod: '#efece4', muzlatgich: '#b4b8bb', tvReyka: '#9a7750', reykaPanel: '#9a7750', oqGilam: '#e6e0d3', belanchak: '#b9b09c', rotang: '#e3dccb',
+  },
+};
+const MOVED = { metroYashil: ['metro', 'yashil'], marmarQora: ['marmarOq', 'qora'] };
+function deepen(plan, raw) {
+  if (raw.look === LOOK) return;
+  for (const r of plan.floors.flatMap((f) => f.rooms)) {
+    const s = raw.rooms[r.id];
+    const own = { ...FINISH, ...(ROOM_STYLE[r.type] ?? PLAIN) };
+    if (s.wall === (PALE.wall[r.type] ?? '#f7f4ec')) s.wall = own.wall;
+    if (r.type === 'bathroom' && (s.tile ?? 'koshin') === 'koshin') s.tile = own.tile;
+    if (MOVED[s.tile]) [s.tile, s.tone] = MOVED[s.tile];
+    if (s.floor === 'qoraMarmar') [s.floor, s.floorTone] = ['marmarKafel', 'qora'];
+  }
+  for (const [k, v] of Object.entries(PALE.house)) if (raw.house[k] === v) raw.house[k] = HOUSE[k];
+  for (const i of raw.items) if (i.color === PALE.item[i.type]) i.color = ITEMS[i.type].color;
+  raw.look = LOOK;
+}
 
 /** Rejadagi derazaga eng yaqin rom turi. */
 const windowType = (w) => (w < 0.7 ? 'fortochka' : w < 1.15 ? 'rom1' : w < 1.7 ? 'rom2' : 'rom3');
@@ -56,12 +85,48 @@ export function createDesign(plan, input) {
     items: items.map(({ type, floor, x, y, rot }, i) => ({ id: `i${i + 1}`, type, floor, x, y, rot, color: ITEMS[type].color })),
     openings,
     rooms,
-    house: {
-      facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#7a4030',
-      frame: '#ffffff', door: '#86684c',
-    },
+    house: { ...HOUSE },
     stairs: { ...STAIRS },
+    look: LOOK,
+    built: DONE,
   };
+}
+
+/** Bo'sh yer: faqat reja va daraxtlar. Uyni odam o'zi bosqichma-bosqich quradi. */
+export function scratchDesign(plan, input) {
+  const design = createDesign(plan, input);
+  design.items = design.items.filter((i) => PLANTS.includes(i.type));
+  design.built = -1;
+  return design;
+}
+
+/** Xonani tayyor jihozlaydi. Shu turdagi narsa bor bo'lsa yoki joy band bo'lsa, tegmaydi. only: (type) => bool */
+export function autoFurnish(plan, input, design, roomId = null, only = () => true) {
+  let added = 0;
+  plan.floors.forEach((f, floor) => {
+    for (const room of f.rooms) {
+      if (roomId && room.id !== roomId) continue;
+      const mine = () => design.items.filter((i) => i.floor === floor && roomAt(f, i.x, i.y) === room);
+      const had = new Set(mine().flatMap((i) => [i.type, ...(ITEMS[i.type].place === 'wall' ? [] : alternatives(i.type))]));
+      for (const n of furnishRoom(plan, design.openings, floor, room)) {
+        if (!only(n.type) || had.has(n.type)) continue;
+        if (ITEMS[n.type].place === 'floor' && mine().some((i) => ITEMS[i.type].place === 'floor' && overlaps(footprint(i), footprint(n)))) continue;
+        design.items.push({ id: newId(design, 'i'), type: n.type, floor, x: n.x, y: n.y, rot: n.rot, color: ITEMS[n.type].color });
+        added++;
+      }
+      if (room.type === 'bathroom') {
+        for (const type of ['sochiqQuritgich', 'sorgich', 'hammomTokcha']) if (only(type) && !had.has(type) && addItem(plan, input, design, type, { floor, room })) added++;
+      }
+    }
+  });
+  if (!roomId && !design.items.some((i) => i.floor < 0 && !PLANTS.includes(i.type))) {
+    for (const n of furnishYard(plan, input)) {
+      if (PLANTS.includes(n.type) || !only(n.type) || design.items.some((i) => i.floor < 0 && overlaps(footprint(i), footprint(n)))) continue;
+      design.items.push({ id: newId(design, 'i'), type: n.type, floor: -1, x: n.x, y: n.y, rot: n.rot, color: ITEMS[n.type].color });
+      added++;
+    }
+  }
+  return added;
 }
 
 const newId = (design, prefix) => `${prefix}n${design.next++}`;
@@ -277,12 +342,19 @@ export function checkDesign(plan, input, raw) {
       && [o.a, o.b].every((id) => id === 'outside' || Object.hasOwn(fresh.rooms, id));
     if (!raw.items.every(okItem) || !raw.openings.every(okOpening)) return null;
     if (raw.openings.filter((o) => o.base).length !== fresh.openings.filter((o) => o.base).length) return null;
+    deepen(plan, raw);
+    raw.built ??= DONE;
+    if (!Number.isInteger(raw.built) || raw.built < -1 || raw.built > DONE) return null;
     for (const id of Object.keys(fresh.rooms)) {
       raw.rooms[id] = { ...FINISH, ...raw.rooms[id] }; // eski loyihada bo'lmasligi mumkin
       if (!Object.hasOwn(TILES, raw.rooms[id].tile) || !Object.hasOwn(FINISHES, raw.rooms[id].finish)) return null;
+      if (!Object.hasOwn(GROUTS, raw.rooms[id].grout) || !Object.hasOwn(SURFACES, raw.rooms[id].surface)) return null;
+      if (![raw.rooms[id].tone, raw.rooms[id].floorTone].every((t) => typeof t === 'string' && /^\w*$/.test(t))) return null;
       if (!isColor(raw.rooms[id].wall) || !Object.hasOwn(FLOORS, raw.rooms[id].floor)) return null;
     }
     const h = raw.house;
+    h.tap ??= HOUSE.tap;
+    if (!Object.hasOwn(TAPS, h.tap)) return null;
     if (!Object.hasOwn(FACADES, h.facade) || !Object.hasOwn(ROOFS, h.roof)) return null;
     if (![h.facadeColor, h.roofColor, h.frame, h.door].every(isColor)) return null;
     // Zina keyin qo'shilgan: eski saqlangan loyihada bo'lmasligi mumkin.
