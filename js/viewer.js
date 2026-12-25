@@ -1,6 +1,6 @@
 // 3D oyna: kamera, yurish, buyumni tanlash va surish.
 import {
-  WebGLRenderer, Scene, Group, PerspectiveCamera, DirectionalLight, AmbientLight, PointLight, PMREMGenerator, AgXToneMapping,
+  Color, WebGLRenderer, Scene, Group, PerspectiveCamera, DirectionalLight, AmbientLight, PointLight, PMREMGenerator, AgXToneMapping,
   Raycaster, Vector2, Vector3, Plane, Box3, BoxGeometry, EdgesGeometry, LineSegments, LineBasicMaterial,
   SRGBColorSpace, PCFShadowMap, OrbitControls,
 } from '../vendor/three.js';
@@ -14,8 +14,9 @@ import { fitOnWall } from './design.js';
 import { buildHouse, buildLand, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
 import { preload } from './models.js';
 import { present } from './works.js';
-import { loadSky, settled, loading, setGpu, whenModel } from './assets.js';
-import { setTap, setSky, glassUniform } from './materials.js';
+import { SKY_TURN, loadSky, settled, loading, setGpu, whenModel } from './assets.js';
+import { setTap, setSky, glassUniform, isOutdoor } from './materials.js';
+import { createLight, giUniforms, lit as teach } from './gi.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
@@ -48,7 +49,7 @@ export function createViewer(box, hooks) {
   box.append(canvas);
 
   const scene = new Scene();
-  const sun = new DirectionalLight('#fff0dc', 5.2);
+  const sun = new DirectionalLight('#ffeed6', 6.2);
   sun.castShadow = true;
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
   sun.shadow.mapSize.setScalar(small ? 1536 : 3072);
@@ -62,13 +63,15 @@ export function createViewer(box, hooks) {
   const pipeline = createPipeline(renderer);
   const probe = createProbe(renderer, scene);
   let sky = null; // osmondan keladigan yorug'lik
+  let skyMap = null; // uning kichik nusxasi, nur hisobi uchun
   setGpu(renderer);
-  const skyReady = loadSky().then(({ dome, light: hdr }) => {
+  const skyReady = loadSky().then(({ dome, light: hdr, small: tiny }) => {
+    skyMap = tiny;
     const pmrem = new PMREMGenerator(renderer);
     sky = pmrem.fromEquirectangular(hdr).texture;
     hdr.dispose();
     setSky(sky);
-    scene.add(createDome(dome));
+    scene.add(createDome(dome, SKY_TURN));
     lit = undefined;
   }).catch(() => {});
 
@@ -155,6 +158,7 @@ export function createViewer(box, hooks) {
     }
     if (!ready || !canvas.clientWidth) return;
     const moving = performance.now() < busyUntil;
+    rays.pause(moving && quality.level > 1); // sekin kompyuterda avval yurish ravon bo'lsin
     const calm = lit;
     light(moving);
     const busy = !lit || calm !== lit || (ahead && ahead.key !== lit && moving); // xona nuri hisoblangan kadr sekin, u o'lchovga kirmaydi
@@ -214,6 +218,10 @@ export function createViewer(box, hooks) {
   const record = (room) => {
     const r = { key: keyOf(room), at: new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2), lamp: 0, side: -1, step: 0, pass: 0, env: null, tone: roomTone(room, design.rooms[room.id], work, design.house.wallKind) };
     r.lampY = floorY(view.floor) + 2.45;
+    if (room.type !== 'stairs') {
+      const [x, y, z] = [home.position.x + room.x, floorY(view.floor), home.position.z + room.y];
+      r.box = [new Vector3(x, y, z), new Vector3(x + room.w, y + 2.8, z + room.d)];
+    }
     if (room.type === 'stairs') {
       // Zinaxona ikki qavatga bitta: maydoncha chetidan qaraladi.
       const { shape } = route;
@@ -260,18 +268,23 @@ export function createViewer(box, hooks) {
     }
     lit = key;
     glassUniform.value = view.mode === 'walk' ? 0.05 : 0.32;
+    giUniforms.giOn.value = view.mode === 'top' ? 0 : 1;
+    giUniforms.giEye.value.w = 0;
+    giUniforms.giSoft.value = room ? 0.3 : 0;
     if (!room) {
+      giUniforms.giGain.value = 1;
       fill.intensity = 0;
       lamp.intensity = 0;
       scene.environment = sky;
       // Tashqaridan qaralganda xona ichi qorong'iroq bo'ladi.
       scene.environmentIntensity = view.mode === 'outside' ? 0.35 : 1;
       pipeline.balance.set(1, 1, 1);
-      renderer.toneMappingExposure = view.mode === 'top' ? EXPOSURE * 0.88 : EXPOSURE;
+      pipeline.grade(view.mode === 'top' ? 0.35 : 0.7, 1);
+      renderer.toneMappingExposure = view.mode === 'top' ? EXPOSURE * 1.25 : EXPOSURE * 1.05;
       return;
     }
     const known = rooms.get(key);
-    if (known && !known.old) {
+    if (known && !known.old && !known.dim) {
       use(known);
       return;
     }
@@ -290,10 +303,139 @@ export function createViewer(box, hooks) {
     rooms.set(key, r);
     use(r);
   }
+
+  // ---------- Xonaga tushgan nur ----------
+
+  const rays = createLight((key) => {
+    const r = rooms.get(key);
+    if (r) r.dim = true; // yangi nur keldi, ekspozitsiya qayta o'lchanadi
+    if (key === lit) lit = null;
+    draw();
+  });
+  let wallsNew = true;
+  let bakeTimer;
+  /** Uy yoki mebel o'zgardi: nur qayta hisoblanadi. */
+  function rebake(walls) {
+    wallsNew ||= walls;
+    clearTimeout(bakeTimer);
+    bakeTimer = setTimeout(bake, 250);
+  }
+  const LAMP = ['#ffd9a6', '#ffe2ba'].map((c) => new Color(c));
+  function bake() {
+    dirtyLight = true;
+    if (!ready || !skyMap || drag || view.mode !== 'walk') return; // xonaga kirilganda boshlanadi
+    dirtyLight = false;
+    const inverse = home.matrixWorld.clone().invert();
+    const list = (roots) => {
+      const all = [];
+      for (const root of roots) {
+        root.traverse((o) => {
+          if (!o.isMesh || !o.geometry?.attributes.position || o.parent?.userData.far) return;
+          o.userData.home = o.matrixWorld.clone().premultiply(inverse);
+          all.push(o);
+        });
+      }
+      return all;
+    };
+    const wallRoots = [...house.group.children.filter((g) => !house.floors.some((f) => f.group === g)), ...house.floors.flatMap((f) => f.group.children.filter((g) => g !== f.cut))];
+    const lamps = new Map();
+    const windows = new Map();
+    plan.floors.forEach((f, floor) => {
+      for (const room of f.rooms) {
+        const id = `${floor}|${room.id}`;
+        const y = floorY(floor);
+        const glassy = [];
+        for (const o of design.openings) {
+          if (o.kind !== 'window' || o.floor !== floor) continue;
+          const near = o.dir === 'h' ? o.x > room.x && o.x < room.x + room.w && (Math.abs(o.y - room.y) < 0.45 || Math.abs(o.y - room.y - room.d) < 0.45)
+            : o.y > room.y && o.y < room.y + room.d && (Math.abs(o.x - room.x) < 0.45 || Math.abs(o.x - room.x - room.w) < 0.45);
+          if (near) glassy.push({ dir: o.dir, x: o.x, z: o.y, y: y + o.sill, width: o.width, height: o.height });
+        }
+        windows.set(id, glassy);
+        const bright = glassy.reduce((s, w) => s + w.width * w.height, 0) / (room.w * room.d);
+        const power = bright > 0.05 ? 0.035 : 0.3;
+        const bulbs = [];
+        const lamp = (x, z, h, r, share) => bulbs.push({ x, z, y: y + h, r, color: LAMP[0].toArray().map((v) => v * power * share) });
+        for (const it of design.items) {
+          if (it.floor === floor && ITEMS[it.type].place === 'ceiling' && it.type !== 'ventilyator' && here(it.type) && roomAt(f, it.x, it.y) === room) lamp(it.x, it.y, 2.8 - ITEMS[it.type].h * 0.75, 0.2, 1);
+        }
+        if (!bulbs.length && room.type !== 'living' && room.type !== 'bedroom') lamp(room.x + room.w / 2, room.y + room.d / 2, 2.66, 0.12, 0.8);
+        lamps.set(id, bulbs);
+      }
+    });
+    const sunE = sun.color.toArray().map((v) => v * sun.intensity);
+    const skyE = [0, 0, 0];
+    for (let y = 0; y < skyMap.h / 2; y++) {
+      const t = ((y + 0.5) / skyMap.h) * Math.PI;
+      const area = Math.sin(t) * (Math.PI / skyMap.h) * ((2 * Math.PI) / skyMap.w);
+      for (let x = 0; x < skyMap.w; x++) for (let a = 0; a < 3; a++) skyE[a] += skyMap.data[(y * skyMap.w + x) * 3 + a] * Math.cos(t) * area;
+    }
+    giUniforms.giAt.value.set(home.position.x, floorY(0), home.position.z);
+    rays.update({
+      plan,
+      walls: wallsNew ? list([...wallRoots, yardWalls()]) : null,
+      items: list([...items.values()].filter((g) => here(g.userData.item.type) && g.userData.item.floor >= 0)),
+      lamps,
+      env: { windows, sky: skyMap, skyE, sunE, sun: inside.toArray() },
+    });
+    wallsNew = false;
+    rays.sort(wanted());
+  }
+  /** Ichkaridagi materiallar xona nurini o'qiydi, ko'chadagilar osmondan yoritiladi. */
+  function indoorLight() {
+    home.traverse((o) => { if (o.isMesh && !isOutdoor(o.material)) teach(o.material); });
+  }
+  function focusLight() {
+    placeSun();
+    if (dirtyLight) rebake(false);
+    else rays.sort(wanted());
+  }
+
+  // Quyosh: ko'chadan qaralganda old tomonni, ichkarida esa mehmonxona derazasini yoritadi.
+  const OUT = new Vector3(0.42, 0.6, 0.66).normalize();
+  let inside = OUT;
+  let reach = 20;
+  function indoorSun() {
+    const weight = { living: 3, kitchen: 1.4, bedroom: 1 };
+    let best = { score: -1, dir: OUT };
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI) / 18;
+      const [x, z] = [Math.cos(a), Math.sin(a)];
+      let score = 0;
+      for (const o of design.openings) {
+        if (o.kind !== 'window') continue;
+        const room = plan.floors[o.floor].rooms.find((r) => r.id === o.b) ?? plan.floors[o.floor].rooms.find((r) => r.id === o.a);
+        const out = o.dir === 'h' ? [0, o.y > plan.house.d / 2 ? 1 : -1] : [o.x > plan.house.w / 2 ? 1 : -1, 0];
+        // 35-40 gradus yondan tushgan quyosh polda eng chiroyli iz qoldiradi
+        const face = out[0] * x + out[1] * z;
+        if (face > 0) score += (weight[room?.type] ?? 0.2) * o.width * o.height * Math.sin(Math.min(1, face * 1.15) * Math.PI * 0.62);
+      }
+      if (score > best.score) best = { score, dir: new Vector3(x, 0.62, z).normalize() };
+    }
+    return best.dir;
+  }
+  function placeSun() {
+    const to = (view.mode === 'walk' ? inside : OUT).clone().multiplyScalar(reach * 1.9);
+    if (to.distanceTo(sun.position) < 1e-3) return;
+    sun.position.copy(to);
+    // Ko'chadan qaralganda qo'shni uy va daraxtlar ham soya tashlaydi.
+    const r = view.mode === 'walk' ? reach : reach * 1.7;
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: -reach * 2, far: reach * 6 });
+    sun.shadow.camera.updateProjectionMatrix();
+    shadows();
+  }
+  let dirtyLight = true;
+  const yardWalls = () => landRoot;
+  /** Avval turgan xona, keyin qo'shnilar. */
+  function wanted() {
+    const room = roomNow();
+    return room ? [...new Set([room.id, ...near])].map((id) => `${view.floor}|${id}`) : [];
+  }
+
   const bare = (job) => without([...items.values(), ...plants(), outline], job);
   /** Derazasiz xonada chiroq yoqiladi. */
   function tooDark(r) {
-    if (r.lamp || probe.level().level >= 0.008) return false;
+    if (r.lamp || rays.get(r.key) || probe.level().level >= 0.008) return false;
     r.lamp = 1.5;
     return true;
   }
@@ -301,7 +443,7 @@ export function createViewer(box, hooks) {
   function balance(r) {
     const { level, rgb } = probe.level();
     // To'q xona to'q ko'rinsin: moslashish devor va pol rangiga qarab to'xtaydi.
-    const gain = clamp((0.8 * lightness(r.tone) ** 0.9) / level, 0.6, 50);
+    const gain = clamp(((rays.get(r.key) ? 1.02 * lightness(r.tone) ** 0.55 : 0.8 * lightness(r.tone) ** 0.9)) / level, 0.6, 900);
     // Nurning rangi: o'lchangan rang / sirtlar rangi. Shu tus olib tashlanadi, ozgina iliqligi qoladi.
     const tint = rgb.map((v, i) => v / r.tone[i]);
     const mid = lightness(tint);
@@ -316,14 +458,31 @@ export function createViewer(box, hooks) {
     fill.intensity = 0;
     lamp.intensity = r.lamp;
     lamp.position.set(r.at.x, r.lampY, r.at.z);
+    const known = rays.get(r.key);
+    if (known) {
+      lamp.intensity = 0; // chiroq nuri hisobning ichida
+      scene.environmentIntensity = 1;
+    }
+    giUniforms.giGain.value = 1;
+    giUniforms.giMean.value = known?.mean ?? 1;
+    giUniforms.giEye.value.w = 0;
   }
   function use(r) {
     expose(r);
     scene.environment = r.env.texture;
     scene.environmentIntensity = r.env2;
     fill.intensity = r.fill;
+    giUniforms.giGain.value = r.env2;
+    giUniforms.giMean.value *= r.env2;
+    if (r.box) {
+      giUniforms.giEye.value.set(r.at.x, r.at.y, r.at.z, 1);
+      giUniforms.giLo.value.copy(r.box[0]);
+      giUniforms.giHi.value.copy(r.box[1]);
+    }
     renderer.toneMappingExposure = r.exposure;
     pipeline.balance.set(...r.white);
+    if (rays.get(r.key)) pipeline.grade(0.4, 0.55);
+    else pipeline.grade(0.9, 1);
   }
 
   // Bo'sh paytda, har safar faqat bitta tomoni suratga olinadi: avval shu xona mebeli bilan
@@ -423,11 +582,14 @@ export function createViewer(box, hooks) {
       home.remove(house.group);
       disposeTree(house.group);
     }
+    wallsNew = true;
     setTap(TAPS[design.house.tap]);
     showPorch();
     house = buildHouse(plan, design, work !== null && { stage: work, lot: { w: input.lotW, d: input.lotD } });
     home.add(house.group);
     home.updateMatrixWorld(true); // tanlov ramkasi va kamera yangi o'rinni darrov ko'rsin
+    indoorLight();
+    rebake(true);
     applyMode();
   }
 
@@ -454,14 +616,21 @@ export function createViewer(box, hooks) {
     }
     items = next;
     home.updateMatrixWorld(true);
+    indoorLight();
+    rebake(false);
     refurnish();
     applyMode();
   }
 
+  /** Ko'cha narigi tomoni tashqi ko'rinishda uyni to'sib qo'yadi, faqat ichkaridan ko'rinadi. */
+  function showStreet() {
+    for (const g of landRoot.children) for (const o of g.children) if (o.userData.only) o.visible = (o.userData.only === 'walk') === (view.mode === 'walk');
+  }
   function applyMode() {
     if (!house) return;
     const top = view.mode === 'top';
     house.roof.visible = !top;
+    showStreet();
     house.floors.forEach((f, k) => {
       f.group.visible = !top || k <= view.floor;
       f.full.visible = !top || k < view.floor;
@@ -527,6 +696,7 @@ export function createViewer(box, hooks) {
   const wake = (mine) => {
     if (mine !== version) return;
     ready = true;
+    if (dirtyLight) rebake(false);
     hooks.onBusy(null);
     draw();
   };
@@ -559,9 +729,9 @@ export function createViewer(box, hooks) {
     landRoot.position.set(-cx, 0, -cz);
     home.position.set(plan.house.x - cx, 0, plan.house.y - cz);
     const r = Math.hypot(cx, cz) + 3;
-    sun.position.set(-r * 1.2, r * 1.39, r * 0.44);
-    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 4 });
-    sun.shadow.camera.updateProjectionMatrix();
+    reach = r;
+    inside = indoorSun();
+    placeSun();
     view.selected = null;
     view.floor = Math.min(view.floor, plan.floors.length - 1);
     rebuildHouse();
@@ -595,6 +765,7 @@ export function createViewer(box, hooks) {
     landRoot.clear();
     landRoot.add(buildLand(plan, input));
     showPorch();
+    showStreet();
     // Minglab maysa va daraxt sichqoncha ostida tekshirilmaydi.
     landRoot.traverse((o) => { if (o.isInstancedMesh) o.raycast = () => {}; });
   }
@@ -709,6 +880,7 @@ export function createViewer(box, hooks) {
     const now = roomNow();
     if (now === before) return;
     reveal();
+    focusLight();
     shadows();
     if (now && now.type !== 'stairs') hooks.onRoom(now.id);
   }
@@ -821,6 +993,7 @@ export function createViewer(box, hooks) {
     setLens();
     applyMode();
     placeWalker();
+    focusLight();
     hooks.onRoom(roomId);
   }
 
@@ -841,6 +1014,7 @@ export function createViewer(box, hooks) {
       return;
     }
     view.mode = mode;
+    placeSun();
     applyMode();
     aim();
   }
@@ -971,6 +1145,7 @@ export function createViewer(box, hooks) {
         rebuildHouse();
         relight();
       } else refurnish();
+      rebake(Boolean(drag.target.opening));
       reveal();
       shadows();
       hooks.onChange();

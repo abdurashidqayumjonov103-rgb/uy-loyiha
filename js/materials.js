@@ -44,9 +44,11 @@ export function setSky(texture) {
     m.needsUpdate = true;
   });
 }
+export const isOutdoor = (m) => outdoor.has(m);
 export function outside(m) {
   outdoor.add(m);
   m.envMap = sky;
+  m.envMapIntensity = 0.62; // soya quyoshdan aniq ajralib tursin
   return m;
 }
 
@@ -131,6 +133,7 @@ export function scanned(source, { tint = null, yard = false } = {}) {
     const m = source.clone();
     if (m.alphaTest) m.alphaTest = 0.4;
     if (tint) {
+      m.userData.tone = tint.color;
       const c = new Color(tint.color);
       const light = tint.light ? 'smoothstep(0.1, 0.32, g)' : '1.0';
       m.onBeforeCompile = (s) => {

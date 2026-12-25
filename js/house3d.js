@@ -10,9 +10,10 @@ import { buildModel, buildWindow, buildDoor, kit, merge } from './models.js';
 import { instance } from './assets.js';
 import { tileMat, wallMat } from './tiles.js';
 import { STEP } from './works.js';
+import { lightUv, BASE } from './gi.js';
 import { raw, floorMat, tileOf, siteFloor, siteYard, rafters } from './site3d.js';
 
-export const BASE = 0.3; // birinchi qavat poli yerdan shuncha baland
+export { BASE };
 export const CUT = 1.2; // tepadan ko'rinishda devor shu balandlikda kesiladi
 export const floorY = (k) => BASE + k * STOREY;
 const SKIN = 0.005;
@@ -57,11 +58,12 @@ class Faces {
     this.flat(x0, z0, x1, z1, y0, -1);
   }
 
-  mesh(material, { cast = true, pick = null } = {}) {
+  mesh(material, { cast = true, pick = null, light = null } = {}) {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
+    if (light) g.setAttribute('lm', new Float32BufferAttribute(lightUv(...light, this.pos), 2));
     material.shadowSide = DoubleSide; // burchakdan quyosh sizmasin
     const m = new Mesh(g, material);
     m.castShadow = cast;
@@ -250,7 +252,7 @@ function buildWalls(plan, design, k, cut, stage = DONE) {
       }
       wall(at, hi, -0.02, h + over);
       for (const [f, m] of [[faces, material], [rest, before]]) {
-        if (f.pos.length) group.add(f.mesh(m, { cast: false, pick: { kind: 'wall', room: room.id, floor: k, side } }));
+        if (f.pos.length) group.add(f.mesh(m, { cast: false, pick: { kind: 'wall', room: room.id, floor: k, side }, light: [plan, k, room, side] }));
       }
     }
   }
@@ -488,29 +490,98 @@ function grass(plan, { lotW: W, lotD: D }, paths) {
   return mesh;
 }
 
-/** Atrofdagi mahalla: devor ortidagi daraxtlar. Bitta model ko'p joyga qo'yiladi. */
+/** Atrofdagi mahalla: qo'shni uylar, devorlar va daraxtlar. Ko'cha narigi tomoni faqat ichkaridan ko'rinadi. */
 function around({ lotW: W, lotD: D }) {
   const rnd = random(5);
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
   const spots = {}; // tomon va tur bo'yicha: kamera orqasidagilar umuman chizilmaydi
   const plant = (part, x, z, size = 1) => {
-    if (small && rnd() < 0.55) return;
+    if (small && rnd() < 0.5) return;
     const m = new Matrix4().makeRotationY(rnd() * 6.28);
-    const s = size * (1.1 + rnd() * 0.8);
-    m.scale(new Vector3(s, s, s)).setPosition(x, -0.03, z);
-    const name = ['daraxtUzoq', 'daraxt2Uzoq', 'daraxtUzoq', 'archaUzoq'][Math.floor(rnd() * 4)];
+    const s = size * (1 + rnd() * 0.6);
+    m.scale(new Vector3(s * 1.15, s, s * 1.15)).setPosition(x, -0.03, z);
+    const name = ['daraxtUzoq', 'daraxt2Uzoq', 'daraxt2Uzoq', 'archaUzoq'][Math.floor(rnd() * 4)];
     (spots[`${name}|${part}`] ??= []).push(m);
   };
-  // Orqa tomonda qalin, yonlarda siyrak, ko'cha tomoni ochiq: uyni to'smaydi.
-  for (let x = -40; x < W + 40; x += 5) {
-    const part = x < W / 2 ? 'b1' : 'b2';
-    plant(part, x + rnd() * 3, -5 - rnd() * 6);
-    plant(part, x + rnd() * 3, -17 - rnd() * 14, 1.5);
+  const blocks = {}; // tomonlar bo'yicha: ko'rinmaydigani chizilmaydi
+  const block = (part) => (blocks[part] ??= kit());
+  const glassy = mat('#26323a', { rough: 0.06, metal: 0.55, yard: true });
+  const wall = mat('#cfc5b1', { map: 'suvoq', yard: true });
+  const cap = mat('#7d5140', { map: 'gisht', yard: true });
+  const hedge = (k, w, d, x, z) => {
+    k.box(w, 1.7, d, x, 0, z, wall);
+    k.box(w + 0.1, 0.06, d + 0.1, x, 1.7, z, cap);
+  };
+  const home = (part, x0, z0, face, side = 0) => {
+    // side: yonimizdagi hovli, uyi bizdan narida va ichkariroqda turadi
+    // face: 1 - ko'cha old tomonda (+z), -1 - orqada
+    const k = block(part);
+    const w = Math.min(W * (side ? 0.5 : 0.8), 8.5 + rnd() * 4);
+    const d = Math.min(D * 0.5, 7.5 + rnd() * 3);
+    const x = x0 + ((side ? side < 0 : rnd() < 0.5) ? 0.4 : W - w - 0.4);
+    const z = face > 0 ? z0 + D - d - 1.6 - rnd() * 2 - (side ? 3.5 : 0) : z0 + 1.6 + rnd() * 2;
+    const h = !side && rnd() < 0.22 ? 6 : 3.3;
+    const paint = mat(pick(['#c9b694', '#d8cfbe', '#b9a184', '#cdbfae', '#a9826a']), { map: 'suvoq', yard: true });
+    const frame = mat(pick(['#4a3222', '#e4e2dc']), { rough: 0.5, yard: true });
+    k.box(w, h, d, x + w / 2, 0, z + d / 2, paint);
+    for (let y = 1.1; y < h; y += 3) {
+      const n = Math.max(2, Math.round(w / 3.2));
+      for (const [zz, s] of [[z, -1], [z + d, 1]]) {
+        for (let i = 0; i < n; i++) {
+          const wx = x + ((i + 0.5) * w) / n;
+          k.box(1.7, 1.5, 0.08, wx, y - 0.05, zz + s * 0.01, frame);
+          for (const e of [-0.4, 0.4]) k.box(0.7, 1.3, 0.1, wx + e, y + 0.05, zz + s * 0.012, glassy);
+        }
+      }
+      for (const [xx, s] of [[x, -1], [x + w, 1]]) {
+        for (const t of [0.3, 0.7]) {
+          k.box(0.08, 1.5, 1.4, xx + s * 0.01, y - 0.05, z + d * t, frame);
+          k.box(0.1, 1.3, 1.16, xx + s * 0.012, y + 0.05, z + d * t, glassy);
+        }
+      }
+    }
+    const roof = buildRoof({ house: { w, d } }, { house: { roof: pick(['shatyor', 'shatyor', 'ikkiNishab']), roofColor: pick(['#5a2f24', '#55595d', '#6b3a2a', '#2f4a39']), facade: 'suvoq', facadeColor: '#c9b694' } }, DONE);
+    roof.position.set(x, h, z);
+    k.group.add(roof);
+    // Bog': uyning orqasidagi bo'sh joy
+    const [g0, g1] = face > 0 ? [z0 + 1.5, z - 1.5] : [z + d + 1.5, z0 + D - 1.5];
+    for (let i = 0; i < (part[0] === 'o' ? 1 : 4); i++) plant(part, x0 + 1.5 + rnd() * (W - 3), g0 + rnd() * Math.max(0, g1 - g0), 0.7 + rnd() * 0.4);
+  };
+  const reach = Math.ceil((small ? 45 : 70) / W);
+  for (let i = -reach; i <= reach; i++) {
+    const x0 = i * W;
+    const far = Math.abs(i) > 2; // uzoqdagilari ichkaridan ko'rinmaydi
+    const side = i < 0 ? 'l' : 'r';
+    const part = far ? `c${side}` : side;
+    const back = far ? part : `b${side}`;
+    if (i) {
+      home(part, x0, 0, 1, Math.abs(i) === 1 ? i : 0);
+      hedge(block(part), 0.14, D, x0 + (i < 0 ? 0 : W), D / 2);
+    }
+    home(back, x0, -D, -1);
+    hedge(block(back), 0.14, D, x0, -D / 2);
+    // Uzoqroq qatorlar: tomlar va daraxtlar
+    if (!small) home(`c${side}`, x0 + W * 0.3, -2 * D - 7, 1);
+    if (!far) home(`o${side}`, x0 + W * 0.2, D + 9.5, -1);
   }
-  for (let z = 0; z < D * 0.75; z += 6.5) for (const s of [-1, 1]) for (const [near, size] of [[4.5, 0.9], [14, 1.2], [26, 1.4]]) plant(s < 0 ? 'l' : 'r', s < 0 ? -near - rnd() * 5 : W + near + rnd() * 5, z + rnd() * 3, size);
-  const list = [];
+  const wide = (2 * reach + 1) * W;
+  hedge(block('bl'), wide, 0.14, W / 2, -D);
+  hedge(block('ol'), wide, 0.14, W / 2, D + 9.5);
+  // Olisda daraxtzor: ufq yalang bo'lib qolmaydi
+  for (let i = 0; i < (small ? 24 : 70); i++) {
+    const a = Math.PI * (0.96 + 1.08 * (i / 70) * (small ? 70 / 24 : 1));
+    const r = 82 + rnd() * 45;
+    plant(a < Math.PI * 1.5 ? 'f1' : 'f2', W / 2 + Math.cos(a) * r, D / 2 + Math.sin(a) * r, 1.5 + rnd());
+  }
+  const inside = { o: 'walk', c: 'outside', f: 'outside' }; // qaysi ko'rinishda kerak
+  const list = Object.entries(blocks).map(([part, k]) => {
+    const g = merge(k.group);
+    Object.assign(g.userData, { far: true, only: inside[part[0]] });
+    return g;
+  });
   for (const [key, places] of Object.entries(spots)) {
-    const [name] = key.split('|');
+    const [name, part] = key.split('|');
     const g = instance(name, (m) => scanned(m, { yard: true }));
     if (!g || !places.length) continue;
     g.updateMatrixWorld(true);
@@ -519,6 +590,9 @@ function around({ lotW: W, lotD: D }) {
       const mesh = new InstancedMesh(o.geometry, o.material, places.length);
       places.forEach((m, i) => mesh.setMatrixAt(i, m.clone().multiply(o.matrixWorld)));
       mesh.raycast = () => {};
+      mesh.castShadow = part.length < 3 && part[0] !== 'f' && part[0] !== 'c';
+      mesh.receiveShadow = true;
+      mesh.userData.only = inside[part[0]];
       list.push(mesh);
     });
   }
@@ -588,7 +662,7 @@ export function buildLand(plan, input) {
     .map(([a, b]) => [Math.max(0.15, house.x + a), Math.min(W - 0.15, house.x + b)])
     .sort((a, b) => a[0] - b[0]);
   // Qo'shnilar devori ko'cha bo'ylab davom etadi.
-  for (const [a, b] of [[-46, -0.2], [W + 0.2, W + 46]]) side(a, D, b, D, 1.7);
+  for (const [a, b] of [[-90, -0.2], [W + 0.2, W + 90]]) side(a, D, b, D, 1.7);
   let x = 0;
   const iron = mat('#1f2624', { rough: 0.45, metal: 0.7, yard: true });
   for (const [a, b] of cuts) {
@@ -691,13 +765,13 @@ export function buildHouse(plan, design, work = null) {
           rest.flat(r.x, r.y, r.x + r.w, r.y + r.d, 0, 1);
         } else (stage > turn ? faces : rest).flat(r.x, r.y, r.x + r.w, r.y + r.d, 0, 1);
         for (const [f, m] of [[faces, floorMat(design.rooms[r.id])], [rest, raw.screed()]]) {
-          if (f.pos.length) base.add(f.mesh(m, { cast: false, pick: { kind: 'floor', room: r.id, floor: k } }));
+          if (f.pos.length) base.add(f.mesh(m, { cast: false, pick: { kind: 'floor', room: r.id, floor: k }, light: [plan, k, r, 'floor'] }));
         }
       }
       if (!(hole && k < plan.floors.length - 1)) {
         const faces = new Faces();
         faces.flat(r.x, r.y, r.x + r.w, r.y + r.d, WALL_H, -1);
-        ceilings.add(faces.mesh(stage < STEP.suvoq ? raw.concrete() : stage < STEP.malyar ? raw.plaster() : mat('#f3f1ec', { map: 'boyoq' }), { pick: { kind: 'ceiling', room: r.id, floor: k } }));
+        ceilings.add(faces.mesh(stage < STEP.suvoq ? raw.concrete() : stage < STEP.malyar ? raw.plaster() : mat('#f3f1ec', { map: 'boyoq' }), { pick: { kind: 'ceiling', room: r.id, floor: k }, light: [plan, k, r, 'top'] }));
         if (r.type !== 'living' && r.type !== 'bedroom' && stage > STEP.malyar) {
           // Yassi shift chirog'i
           const light = kit();

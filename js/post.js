@@ -67,7 +67,7 @@ const BLUR = `
 const FINAL = `
   varying vec2 vUv;
   uniform sampler2D color, ao, depth;
-  uniform float strength, near, far;
+  uniform float strength, near, far, contrast;
   uniform vec3 haze, balance;
   uniform vec2 texel;
   uniform float sharp;
@@ -80,7 +80,7 @@ const FINAL = `
       vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
       c = clamp(c + (c - (n + s + e + w) * 0.25) * sharp, lo, hi);
     }
-    float a = strength > 0.0 ? texture2D(ao, vUv).r : 0.97;
+    float a = strength > 0.0 ? mix(1.0, texture2D(ao, vUv).r, strength) : 0.97;
     // Soyada rang yo'qolmaydi: och sirtlarda soya yumshoqroq.
     vec3 albedo = clamp(c / (max(max(c.r, c.g), c.b) + 1e-4), 0.0, 1.0) * 0.55;
     vec3 k = max(vec3(a), ((a * (2.0404 * albedo - 0.3324) - (4.7951 * albedo - 0.6417)) * a + (2.7552 * albedo + 0.6903)) * a);
@@ -88,7 +88,7 @@ const FINAL = `
     // Uzoqdagi narsalar havoda xiralashadi, ufq osmonga singib ketadi.
     float d = texture2D(depth, vUv).r;
     float away = near * far / (far - (far - near) * d);
-    if (d < 1.0) c = mix(c, haze, 1.0 - exp(-max(0.0, away - 60.0) / 800.0));
+    if (d < 1.0) c = mix(c, haze, 1.0 - exp(-max(0.0, away - 60.0) / 850.0));
     gl_FragColor = vec4(c * balance, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -98,7 +98,7 @@ const FINAL = `
     s = clamp(s, 0.0, 1.0);
     // Kontrast faqat yorug'likka beriladi, aks holda ranglar bo'yalib ketadi.
     float g = dot(s, vec3(0.2126, 0.7152, 0.0722));
-    s = clamp(s * mix(1.0, g * (3.0 - 2.0 * g), 0.9), 0.0, 1.0);
+    s = clamp(s * mix(1.0, g * (3.0 - 2.0 * g), contrast), 0.0, 1.0);
     gl_FragColor.rgb = s * (1.0 - dot(q, q) * 0.22);
     gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   }`;
@@ -126,14 +126,20 @@ export function createPipeline(renderer) {
   const ao = pass(AO, { depth: { value: null }, proj: { value: new Matrix4() }, inv: { value: new Matrix4() }, size: { value: new Vector2() }, radius: { value: 0.6 } });
   const blur = pass(BLUR, { ao: { value: null }, dir: { value: new Vector2() } });
   const final = pass(FINAL, {
-    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, haze: { value: new Vector3(0.95, 1.08, 1.25) }, balance: { value: new Vector3(1, 1, 1) }, texel: { value: new Vector2() }, sharp: { value: 0 },
+    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, contrast: { value: 0.9 }, haze: { value: new Vector3(1.0, 1.28, 1.5) }, balance: { value: new Vector3(1, 1, 1) }, texel: { value: new Vector2() }, sharp: { value: 0 },
   }, { toneMapped: true });
   const run = (material, to) => {
     quad.material = material;
     renderer.setRenderTarget(to);
     renderer.render(screen, flat);
   };
+  let soft = 1;
   return {
+    /** Kontrast va burchak soyasining kuchi: nuri hisoblangan xonada ikkalasi ham kam kerak. */
+    grade(contrast, shade) {
+      final.uniforms.contrast.value = contrast;
+      soft = shade;
+    },
     /** Oq rang muvozanati (chiziqli RGB ko'paytma). */
     balance: final.uniforms.balance.value,
     /** Hamma shaderlarni oldindan tayyorlaydi, birinchi harakatda qotmaydi. */
@@ -174,7 +180,7 @@ export function createPipeline(renderer) {
       u.depth.value = main.depthTexture;
       u.near.value = camera.near;
       u.far.value = camera.far;
-      u.strength.value = shade ? 1 : 0;
+      u.strength.value = shade ? soft : 0;
       u.texel.value.set(1 / W, 1 / H);
       u.sharp.value = scale < 1 ? 0.6 : 0;
       run(final, null);
@@ -183,20 +189,21 @@ export function createPipeline(renderer) {
 }
 
 /** Suratdan olingan osmon gumbazi. */
-export function createDome(texture) {
+export function createDome(texture, turn = 0) {
   const m = new ShaderMaterial({
-    uniforms: { sky: { value: texture } },
+    uniforms: { sky: { value: texture }, turn: { value: turn } },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
     fragmentShader: `
       varying vec3 vDir;
       uniform sampler2D sky;
+      uniform float turn;
       void main() {
         vec3 d = normalize(vDir);
-        vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+        vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5 + turn, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
         vec3 c = textureLod(sky, uv, 0.0).rgb; // choksiz, webp ichida c / (1 + c)
         c = c / max(1.0 - c, 0.02);
         float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        gl_FragColor = vec4(max(vec3(0.0), mix(vec3(g), c, 1.45)) * 1.9, 1.0);
+        gl_FragColor = vec4(max(vec3(0.0), mix(vec3(g), c, 1.6)) * vec3(1.55, 1.95, 2.15), 1.0);
       }`,
     side: BackSide,
     depthWrite: false,
@@ -251,7 +258,7 @@ export function createProbe(renderer, scene) {
         renderer.readRenderTargetPixels(cube, 0, y, SIDE, 4, px, f);
         for (let i = 0; i < px.length; i += 32) {
           // Deraza juda yorqin, u o'rtachani buzmasin.
-          sum += Math.log(0.002 + Math.min(4, half(px[i]) * 0.21 + half(px[i + 1]) * 0.72 + half(px[i + 2]) * 0.07));
+          sum += Math.log(0.0002 + Math.min(4, half(px[i]) * 0.21 + half(px[i + 1]) * 0.72 + half(px[i + 2]) * 0.07));
           for (let j = 0; j < 3; j++) rgb[j] += Math.min(1.5, half(px[i + j]));
           n++;
         }

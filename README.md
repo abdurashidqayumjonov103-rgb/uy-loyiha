@@ -50,6 +50,7 @@ npm test
 - `js/site3d.js`, `js/tiles.js`: qurilish payti ko'rinishi, kafel naqshlari
 - `js/assets.js`: suratlar va skaner qilingan modellarni yuklaydi
 - `js/post.js`: osmon, burchak soyalari, xona nuri
+- `js/gi.js`, `js/gi-worker.js`: xonaga tushadigan nurning haqiqiy yo'li (derazadan kirgan osmon va quyosh nuri, chiroqlar, devordan qaytgan nur). Orqa fonda hisoblanadi
 - `js/viewer.js`: kamera, yurish, tanlash va surish
 - `js/studio.js`, `js/app.js`, `js/plan-svg.js`: ekran
 - `assets/`: materiallar, modellar, osmon va kichik rasmlar

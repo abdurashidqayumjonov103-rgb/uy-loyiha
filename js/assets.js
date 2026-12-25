@@ -1,7 +1,7 @@
 // Haqiqiy buyumlardan skaner qilingan modellar va suratdan olingan osmon.
 import {
   Texture, TextureLoader, GLTFLoader, HDRLoader, MeshoptDecoder, Mesh, Group, Matrix4,
-  RepeatWrapping, SRGBColorSpace, EquirectangularReflectionMapping,
+  RepeatWrapping, SRGBColorSpace, DataUtils, EquirectangularReflectionMapping,
 } from '../vendor/three.js';
 
 const ROOT = new URL('../assets/', import.meta.url).href;
@@ -70,14 +70,43 @@ export function photo(file, meters, color, anisotropy = 8) {
   return t;
 }
 
+/** Osmonning kichik nusxasi (32 x 16): xona nurini hisoblash uchun. */
+function shrink({ data, width, height }) {
+  const [w, h] = [32, 16];
+  const out = new Float32Array(w * h * 3);
+  const [kx, ky] = [width / w, height / h];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = (Math.floor(y / ky) * w + Math.floor(x / kx)) * 3;
+      for (let a = 0; a < 3; a++) out[o + a] += DataUtils.fromHalfFloat(data[(y * width + x) * 4 + a]) / (kx * ky);
+    }
+  }
+  // Fotoapparat oq rangni moslaydi: derazadan tushgan osmon nuri ko'm-ko'k chiqmaydi.
+  for (let i = 0; i < out.length; i += 3) {
+    const g = out[i] * 0.2126 + out[i + 1] * 0.7152 + out[i + 2] * 0.0722;
+    for (let a = 0; a < 3; a++) out[i + a] += (g - out[i + a]) * 0.6;
+  }
+  return { data: out, w, h };
+}
+
+export const SKY_TURN = 0.229; // aylananing ulushi
 export const loadSky = () => track(Promise.all([
   textureLoader.loadAsync(`${ROOT}sky.webp`),
   new HDRLoader().loadAsync(`${ROOT}sky.hdr`),
 ])).then(([dome, light]) => {
   dome.colorSpace = SRGBColorSpace;
   dome.wrapS = RepeatWrapping;
+  // Suratdagi quyosh sahnadagi quyosh tomonga buriladi.
+  const { data, width, height } = light.image;
+  const shift = Math.round(width * SKY_TURN) * 4;
+  for (let y = 0; y < height; y++) {
+    const row = data.subarray(y * width * 4, (y + 1) * width * 4);
+    const old = row.slice();
+    row.set(old.subarray(shift), 0);
+    row.set(old.subarray(0, shift), old.length - shift);
+  }
   light.mapping = EquirectangularReflectionMapping;
-  return { dome, light };
+  return { dome, light, small: shrink(light.image) };
 });
 
 const models = new Map(); // nom -> null (yuklanmoqda), false (xato) yoki bo'laklar
