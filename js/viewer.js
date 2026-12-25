@@ -12,7 +12,7 @@ import { clampToYard } from './furnish.js';
 import { fitOnWall } from './design.js';
 import { buildHouse, buildLand, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
 import { preload } from './models.js';
-import { loadSky, settled, loading } from './assets.js';
+import { loadSky, settled, loading, setGpu, whenModel } from './assets.js';
 import { setSky, glassUniform } from './materials.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 
@@ -40,7 +40,7 @@ export function createViewer(box, hooks) {
   const sun = new DirectionalLight('#fff0dc', 5.2);
   sun.castShadow = true;
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  sun.shadow.mapSize.setScalar(small ? 2048 : 4096);
+  sun.shadow.mapSize.setScalar(small ? 1536 : 3072);
   sun.shadow.radius = 2;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
@@ -51,20 +51,21 @@ export function createViewer(box, hooks) {
   const pipeline = createPipeline(renderer);
   const probe = createProbe(renderer, scene);
   let sky = null; // osmondan keladigan yorug'lik
-  loadSky().then(({ dome, light }) => {
+  setGpu(renderer);
+  const skyReady = loadSky().then(({ dome, light: hdr }) => {
     const pmrem = new PMREMGenerator(renderer);
-    sky = pmrem.fromEquirectangular(light).texture;
-    light.dispose();
+    sky = pmrem.fromEquirectangular(hdr).texture;
+    hdr.dispose();
     setSky(sky);
     scene.add(createDome(dome));
-    relight();
+    lit = undefined;
   }).catch(() => {});
 
   const camera = new PerspectiveCamera(45, 1, 0.08, 400);
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = false;
   orbit.screenSpacePanning = false;
-  orbit.addEventListener('change', () => draw());
+  orbit.addEventListener('change', () => motion());
 
   const outline = new LineSegments(new EdgesGeometry(new BoxGeometry(1, 1, 1)), new LineBasicMaterial({ color: '#00a2ad', depthTest: false }));
   outline.renderOrder = 10;
@@ -87,10 +88,31 @@ export function createViewer(box, hooks) {
 
   // ---------- Chizish ----------
 
+  // Sifat darajalari. move: harakatdagi aniqlik, still: to'xtagandagi aniqlik.
+  const LEVELS = [
+    { move: 1, still: 1, shade: true, grass: true },
+    { move: 0.8, still: 1, shade: true, grass: true },
+    { move: 0.7, still: 1, shade: false, grass: true },
+    { move: 0.55, still: 0.8, shade: false, grass: false },
+    { move: 0.45, still: 0.7, shade: false, grass: false },
+  ];
+  const quality = { level: 1, slow: 0, fast: 0, floor: 0 };
+  const REST = 180; // ms: shuncha vaqt qimirlamasa, tiniq kadr chiziladi
+  let ready = false; // birinchi yuklash tugaguncha chizilmaydi
   let frame = 0;
   let last = 0;
+  let busyUntil = 0; // shu paytgacha harakat davom etyapti
+  let wasMoving = false;
+  let restTimer;
+  let shadowDirty = true;
+  let shadowAt = 0;
   function draw() {
     if (!frame) frame = requestAnimationFrame(render);
+  }
+  /** Harakat: tez kadrlar chiziladi, to'xtagach bitta tiniq kadr. */
+  function motion() {
+    busyUntil = performance.now() + REST;
+    draw();
   }
   function render(now) {
     frame = 0;
@@ -98,89 +120,213 @@ export function createViewer(box, hooks) {
     const dt = Math.min(0.05, gap / 1000);
     last = now;
     if (view.mode === 'walk' && held.size) {
+      motion();
       stepWalk(dt);
-      draw();
     }
-    if (!canvas.clientWidth) return;
-    if (stale && !drag?.started) {
-      // Xona nuri og'ir hisob: ketma-ket o'zgarishlar tugashini kutadi, xona almashsa darhol.
-      const same = view.mode === 'walk' && lit && plan && roomNow() === lit;
-      if (!same || now - changed > 300) light();
-      else draw();
+    if (!ready || !canvas.clientWidth) return;
+    const moving = performance.now() < busyUntil;
+    light(moving);
+    if (shadowDirty && (!moving || (quality.level < 2 && now - shadowAt > 120))) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+      shadowAt = now;
     }
-    pipeline.render(scene, camera);
-    pace(gap);
+    const q = LEVELS[quality.level];
+    pipeline.render(scene, camera, moving ? { moving, scale: q.move, shade: q.shade } : { scale: q.still });
+    if (moving) {
+      if (wasMoving) pace(gap);
+      clearTimeout(restTimer);
+      restTimer = setTimeout(draw, REST + 20);
+    } else schedule();
+    wasMoving = moving;
   }
-  // Kompyuter ulgurmasa, avval aniqlik, keyin burchak soyalari kamayadi.
-  let slow = 0;
+  /** Kompyuter ulgurmasa sifat tushadi, bemalol ulgursa bir pog'ona ko'tariladi. */
   function pace(gap) {
-    if (gap > 700) return; // oldingi kadrdan keyin to'xtab turgan
-    slow = gap > 55 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow < 12) return;
-    slow = 0;
-    const ratio = renderer.getPixelRatio();
-    if (ratio > 1) {
-      renderer.setPixelRatio(Math.max(1, ratio - 0.5));
-      resize();
-    } else pipeline.state.ao = false;
+    if (gap > 34) {
+      quality.fast = 0;
+      quality.slow += gap > 90 ? 3 : 1;
+    } else {
+      quality.slow = Math.max(0, quality.slow - 0.5);
+      quality.fast = gap < 19 ? quality.fast + 1 : 0;
+    }
+    if (quality.slow >= 6 && quality.level < LEVELS.length - 1) {
+      quality.level++;
+      quality.floor = quality.level; // qaytib ko'tarilib, yana qotmasin
+    } else if (quality.fast >= 90 && quality.level > quality.floor) quality.level--;
+    else return;
+    quality.slow = 0;
+    quality.fast = 0;
+    reveal();
   }
   const shadows = () => {
-    renderer.shadowMap.needsUpdate = true;
-    relight();
+    shadowDirty = true;
+    draw();
   };
 
   // ---------- Yorug'lik ----------
 
-  let stale = true; // yorug'lik eskirgan
-  let lit = null; // qaysi xona uchun hisoblangan
-  let changed = 0;
+  // Har bir xonaning nuri bir marta hisoblanib, eslab qolinadi.
+  const rooms = new Map();
+  let lit; // hozir qo'yilgan nur: xona id si yoki rejim nomi
+  let stale = false; // uy o'zgargan, nurlar eskirgan
+  let staleAt = 0;
   const relight = () => {
     stale = true;
-    changed = performance.now();
+    staleAt = performance.now();
+    setTimeout(draw, 320);
     draw();
   };
-  function light() {
-    stale = false;
-    const room = view.mode === 'walk' && plan ? roomNow() ?? lit : null;
-    lit = room;
+  const center = (room) => new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2);
+
+  /** Berilgan narsalarni yashirib, ish tugagach qaytaradi. */
+  function without(list, job) {
+    const off = list.filter((o) => o.visible);
+    off.forEach((o) => { o.visible = false; });
+    const result = job();
+    off.forEach((o) => { o.visible = true; });
+    return result;
+  }
+  const plants = () => landRoot.children.flatMap((g) => g.children).filter((o) => o.isInstancedMesh);
+
+  function light(moving) {
+    if (stale && !drag?.started && !moving && performance.now() - staleAt > 300) {
+      stale = false;
+      drop();
+      rooms.forEach((r) => { r.old = true; });
+      lit = null;
+    }
+    const room = view.mode === 'walk' ? roomNow() : null;
+    const key = room ? `${view.floor}|${room.id}` : view.mode;
+    if (key === lit) return;
+    lit = key;
     glassUniform.value = view.mode === 'walk' ? 0.05 : 0.32;
-    fill.intensity = 0;
-    lamp.intensity = 0;
-    if (!room || !roomNow()) {
+    if (!room) {
+      fill.intensity = 0;
+      lamp.intensity = 0;
       scene.environment = sky;
       // Tashqaridan qaralganda xona ichi qorong'iroq bo'ladi.
       scene.environmentIntensity = view.mode === 'outside' ? 0.35 : 1;
       renderer.toneMappingExposure = view.mode === 'top' ? EXPOSURE * 0.88 : EXPOSURE;
       return;
     }
-    scene.environmentIntensity = 1.25;
-    const at = new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2);
-    outline.visible = false;
-    // Maysa va qo'shni daraxtlar xona nuriga ta'sir qilmaydi, ularsiz tezroq.
-    const heavy = [];
-    landRoot.traverse((o) => { if (o.isInstancedMesh && o.visible) heavy.push(o); });
-    // Boshqa xonalardagi buyumlar ham bu yerdan ko'rinmaydi.
-    for (const [id, g] of items) {
-      const it = design.items.find((i) => i.id === id);
-      const near = it && it.floor === view.floor && it.x > room.x - 0.1 && it.x < room.x + room.w + 0.1 && it.y > room.y - 0.1 && it.y < room.y + room.d + 0.1;
-      if (!near && g.visible) heavy.push(g);
+    const known = rooms.get(key);
+    if (known && !known.old) {
+      use(known);
+      return;
     }
-    heavy.forEach((o) => { o.visible = false; });
-    let level = probe.capture(at, 2);
-    if (level < 0.008) {
-      lamp.intensity = 1.5;
-      lamp.position.set(at.x, floorY(view.floor) + 2.45, at.z);
-    }
-    level = probe.capture(at, 3);
-    heavy.forEach((o) => { o.visible = true; });
-    // Ko'zimiz xonaga moslashgandek: xona yorug', deraza ortidagi hovli esa butunlay oqarib ketmaydi.
-    const gain = clamp(0.56 / level, 1, 50);
-    const exposure = Math.min(gain, 2.8);
-    renderer.toneMappingExposure = exposure;
-    scene.environmentIntensity = gain / exposure;
-    fill.intensity = (Math.PI * level * gain * 0.4) / exposure;
-    mark();
+    // Avval bo'sh xona: devor, pol, shift va derazalar. Bu juda tez.
+    drop();
+    const r = { key, at: center(room), lamp: 0, side: -1 };
+    bare(() => {
+      expose(r);
+      r.env = probe.capture(r.at, known ? 1 : 2, known?.env);
+      if (tooDark(r)) {
+        expose(r);
+        r.env = probe.capture(r.at, 2, r.env);
+      }
+      balance(r);
+    });
+    rooms.set(key, r);
+    use(r);
   }
+  const bare = (job) => without([...items.values(), ...plants(), outline], job);
+  /** Derazasiz xonada chiroq yoqiladi. */
+  function tooDark(r) {
+    if (r.lamp || probe.level() >= 0.008) return false;
+    r.lamp = 1.5;
+    return true;
+  }
+  /** Ko'zimiz xonaga moslashgandek: xona yorug', deraza ortidagi hovli esa butunlay oqarib ketmaydi. */
+  function balance(r) {
+    const level = probe.level();
+    const gain = clamp(0.56 / level, 1, 50);
+    r.exposure = Math.min(gain, 2.8);
+    r.env2 = gain / r.exposure;
+    r.fill = (Math.PI * level * gain * 0.4) / r.exposure;
+  }
+  /** Xonani suratga olish uchun sozlash. */
+  function expose(r) {
+    scene.environmentIntensity = 1.25;
+    fill.intensity = 0;
+    lamp.intensity = r.lamp;
+    lamp.position.set(r.at.x, floorY(view.floor) + 2.45, r.at.z);
+  }
+  function use(r) {
+    expose(r);
+    scene.environment = r.env.texture;
+    scene.environmentIntensity = r.env2;
+    fill.intensity = r.fill;
+    renderer.toneMappingExposure = r.exposure;
+  }
+
+  // Bo'sh paytda, har safar faqat bitta tomoni suratga olinadi: avval shu xona mebeli bilan
+  // (ko'zguda ko'rinishi uchun), keyin qo'shni xonalar - ularga kirganda kutilmaydi.
+  let job;
+  let ahead = null; // tayyorlanayotgan qo'shni xona
+  function drop() {
+    if (ahead) probe.free(ahead.env);
+    ahead = null;
+  }
+  function neighbour() {
+    if (ahead) return ahead;
+    const floor = plan.floors[view.floor];
+    const room = floor.rooms.find((r) => {
+      const known = rooms.get(`${view.floor}|${r.id}`);
+      return r.type !== 'stairs' && near.has(r.id) && (!known || known.old);
+    });
+    if (room) ahead = { key: `${view.floor}|${room.id}`, at: center(room), lamp: 0, side: -1, step: 0, pass: 0, env: null };
+    return ahead;
+  }
+  function schedule(wait = 500) {
+    clearTimeout(job);
+    const r = view.mode === 'walk' && rooms.get(lit);
+    if (!r || drag || quality.level > 3 || (r.side > 5 && !neighbour())) return;
+    job = setTimeout(() => {
+      if (rooms.get(lit) !== r || performance.now() < busyUntil || drag || stale) return;
+      const own = r.side <= 5;
+      if (own) {
+        drop();
+        furnished(r);
+      } else if (neighbour()) prepare(ahead);
+      use(r);
+      if (own && r.side > 5) draw();
+      else schedule(40);
+    }, wait);
+  }
+  function furnished(r) {
+    r.side = Math.max(0, r.side);
+    without([...plants(), outline], () => {
+      expose(r);
+      probe.side(r.at, r.side++, r.env);
+    });
+    if (r.side <= 5) return;
+    const env = probe.gather();
+    probe.free(r.env);
+    r.env = env;
+  }
+  function prepare(r) {
+    bare(() => {
+      expose(r);
+      probe.side(r.at, r.step++, r.env);
+    });
+    if (r.step <= 5) return;
+    r.step = 0;
+    const env = probe.gather();
+    probe.free(r.env);
+    r.env = env;
+    if (++r.pass < 2) return;
+    if (tooDark(r)) {
+      r.pass = 0;
+      return;
+    }
+    balance(r);
+    const old = rooms.get(r.key);
+    if (old) probe.free(old.env);
+    rooms.set(r.key, r);
+    ahead = null;
+  }
+  /** Mebel o'zgardi: ko'zgudagi aks yangilansin. */
+  const refurnish = () => rooms.forEach((r) => { r.side = -1; });
 
   function resize() {
     const { clientWidth: w, clientHeight: h } = box;
@@ -212,18 +358,30 @@ export function createViewer(box, hooks) {
     applyMode();
   }
 
+  /** Faqat o'zgargan buyumlar qayta yig'iladi. */
   function rebuildItems() {
+    const next = new Map();
+    for (const item of design.items) {
+      const key = `${item.type}|${item.color}`;
+      let g = items.get(item.id);
+      if (g && g.userData.key === key && !g.userData.partial) {
+        items.delete(item.id);
+        g.userData.item = item;
+        placeItem(g, item);
+      } else {
+        g = buildItem(item);
+        g.userData.key = key;
+        home.add(g);
+      }
+      next.set(item.id, g);
+    }
     for (const g of items.values()) {
       home.remove(g);
       disposeTree(g);
     }
-    items = new Map();
-    for (const item of design.items) {
-      const g = buildItem(item);
-      items.set(item.id, g);
-      home.add(g);
-    }
+    items = next;
     home.updateMatrixWorld(true);
+    refurnish();
     applyMode();
   }
 
@@ -237,14 +395,35 @@ export function createViewer(box, hooks) {
       f.cut.visible = top && k === view.floor;
       f.ceilings.visible = !top || k < view.floor;
     });
-    for (const g of items.values()) {
-      const { floor, type } = g.userData.item;
-      const def = ITEMS[type];
-      const high = def.place === 'ceiling' || (def.place === 'wall' && (def.over || def.z > CUT - 0.3));
-      g.visible = floor < 0 || !top || (floor === view.floor && !high);
-    }
+    reveal();
     mark();
     shadows();
+  }
+
+  let near = new Set(); // shu xona va unga eshigi bor xonalar
+  /** Faqat ko'rinishi mumkin bo'lgan narsalar chiziladi: shu xona va eshik ortidagi xonalar. */
+  function reveal() {
+    const { mode, floor } = view;
+    const room = mode === 'walk' ? roomNow() : null;
+    near = new Set(room ? [room.id] : []);
+    if (room) {
+      for (const o of design.openings) {
+        if (o.kind !== 'door' || o.floor !== floor) continue;
+        if (o.a === room.id) near.add(o.b);
+        if (o.b === room.id) near.add(o.a);
+      }
+    }
+    for (const g of items.values()) {
+      const it = g.userData.item;
+      const def = ITEMS[it.type];
+      if (it.floor < 0) g.visible = true;
+      else if (mode === 'top') {
+        const high = def.place === 'ceiling' || (def.place === 'wall' && (def.over || def.z > CUT - 0.3));
+        g.visible = it.floor === floor && !high;
+      } else if (def.over) g.visible = true; // parda ko'chadan ham ko'rinadi
+      else g.visible = Boolean(room) && it.floor === floor && near.has(roomAt(plan.floors[floor], it.x, it.y)?.id);
+    }
+    for (const o of plants()) if (o.userData.grass) o.visible = !room && LEVELS[quality.level].grass;
   }
 
   function mark() {
@@ -271,21 +450,33 @@ export function createViewer(box, hooks) {
   }
 
   let version = 0;
+  const wake = (mine) => {
+    if (mine !== version) return;
+    ready = true;
+    hooks.onBusy(null);
+    draw();
+  };
   function load(next) {
     ({ plan, input, design } = next);
     preload(['daraxt', 'keksaDaraxt', 'archa', ...design.items.map((i) => i.type)]);
     const mine = ++version;
+    buildYardOnce();
     const wait = loading();
-    if (wait || yardOf !== plan) buildYard();
-    hooks.onBusy(wait);
-    if (wait) {
-      settled().then(() => {
-        if (mine !== version) return;
-        buildYard();
-        rebuildItems();
-        hooks.onBusy(false);
-      });
-    }
+    if (wait) hooks.onBusy('Haqiqiy mebel va materiallar yuklanmoqda…');
+    Promise.all([skyReady, settled()]).then(async () => {
+      if (mine !== version) return;
+      if (wait) buildYard();
+      rebuildItems();
+      if (!ready) {
+        hooks.onBusy('Uy tayyorlanmoqda…');
+        await pipeline.compile(scene, camera);
+      }
+      wake(mine);
+    });
+    drop();
+    rooms.forEach((r) => probe.free(r.env));
+    rooms.clear();
+    lit = undefined;
     const cx = input.lotW / 2;
     const cz = input.lotD / 2;
     landRoot.position.set(-cx, 0, -cz);
@@ -303,6 +494,23 @@ export function createViewer(box, hooks) {
     else aim();
   }
 
+  // Keyin qo'shilgan buyumning modeli yuklangach, o'rniga qo'yiladi.
+  function arrived() {
+    if (!ready || !plan) return;
+    rebuildItems();
+    waiting();
+  }
+  whenModel(() => {
+    clearTimeout(arrival);
+    arrival = setTimeout(arrived, 30);
+  });
+  let arrival;
+  function waiting() {
+    const late = [...items.values()].find((g) => g.userData.partial);
+    hooks.onBusy(late ? `${ITEMS[late.userData.item.type].name} yuklanmoqda…` : null);
+  }
+
+  const buildYardOnce = () => { if (yardOf !== plan) buildYard(); };
   let yardOf = null; // hovli qaysi reja uchun chizilgan
   function buildYard() {
     yardOf = plan;
@@ -403,7 +611,8 @@ export function createViewer(box, hooks) {
       else if (free(walk.x, walk.y + dy)) walk.y += dy;
       const now = roomNow();
       if (now !== before) {
-        relight();
+        reveal();
+        shadows();
         if (now) hooks.onRoom(now.id);
       }
     }
@@ -562,6 +771,7 @@ export function createViewer(box, hooks) {
       const k = 0.0045;
       walk.yaw -= (e.clientX - drag.lx) * k;
       walk.pitch = clamp(walk.pitch + (e.clientY - drag.ly) * k, -1.2, 1.2);
+      motion();
       placeWalker();
     }
     drag.lx = e.clientX;
@@ -570,7 +780,11 @@ export function createViewer(box, hooks) {
 
   function endDrag() {
     if (drag?.started) {
-      if (drag.target.opening) rebuildHouse();
+      if (drag.target.opening) {
+        rebuildHouse();
+        relight();
+      } else refurnish();
+      reveal();
       shadows();
       hooks.onChange();
     }
@@ -605,6 +819,7 @@ export function createViewer(box, hooks) {
       if (!fit || (fit.x === o.x && fit.y === o.y && fit.dir === o.dir)) return;
       Object.assign(o, fit);
       rebuildHouse();
+      motion();
       return;
     }
     const { item, object } = target;
@@ -633,6 +848,7 @@ export function createViewer(box, hooks) {
     }
     placeItem(object, item);
     mark();
+    motion();
     shadows();
   }
 
@@ -679,13 +895,20 @@ export function createViewer(box, hooks) {
     select,
     hold,
     resize,
+    /** Buyumlar guruhi ochilganda modellarini oldindan yuklab qo'yadi. */
+    warm(types) {
+      settled().then(() => preload(types));
+    },
     refresh(what) {
-      if (what !== 'items') rebuildHouse();
-      if (what !== 'house') {
-        preload(design.items.map((i) => i.type));
-        rebuildItems();
+      if (what !== 'items') {
+        rebuildHouse();
+        relight();
+        if (loading()) settled().then(relight); // yangi material surati keldi
       }
-      if (loading()) settled().then(rebuildItems);
+      if (what !== 'house') {
+        rebuildItems();
+        waiting();
+      }
       if (view.selected && !find(view.selected)) select(null);
     },
     /** Yangi buyum qayerga qo'yilsin: qaralayotgan devor va xona. */
@@ -701,7 +924,42 @@ export function createViewer(box, hooks) {
     lookAt(id) {
       const t = find(id);
       if (!t || view.mode !== 'walk') return;
-      const c = new Box3().setFromObject(t.object).getCenter(new Vector3()).sub(camera.position);
+      const bounds = new Box3().setFromObject(t.object);
+      const middle = bounds.getCenter(new Vector3());
+      const ideal = 1.2 + bounds.getSize(new Vector3()).length() * 0.75; // butunlay ko'rinadigan masofa
+      // Eshik yoki shkaf to'sib tursa, ko'rinadigan joyga o'tib qaraydi.
+      const clear = (x, y) => {
+        const from = new Vector3(home.position.x + x, camera.position.y, home.position.z + y);
+        const to = middle.clone().sub(from);
+        const reach = to.length();
+        const probeRay = new Raycaster(from, to.normalize(), 0.05, reach);
+        for (const hit of probeRay.intersectObject(home, true)) {
+          if (!shown(hit.object)) continue;
+          for (let o = hit.object; o; o = o.parent) if (o === t.object) return true;
+          return false;
+        }
+        return true;
+      };
+      const room = roomNow();
+      const now = Math.hypot(camera.position.x - middle.x, camera.position.z - middle.z);
+      if (room && (now < ideal * 0.7 || !clear(walk.x, walk.y))) {
+        const spots = [];
+        for (let i = 0; i <= 6; i++) {
+          for (let j = 0; j <= 6; j++) {
+            const x = room.x + 0.4 + ((room.w - 0.8) * i) / 6;
+            const y = room.y + 0.4 + ((room.d - 0.8) * j) / 6;
+            const far = Math.hypot(home.position.x + x - middle.x, home.position.z + y - middle.z);
+            spots.push({ x, y, score: Math.abs(far - ideal) });
+          }
+        }
+        const spot = spots.sort((a, b) => a.score - b.score).find((p) => free(p.x, p.y) && clear(p.x, p.y));
+        if (spot) {
+          walk.x = spot.x;
+          walk.y = spot.y;
+          placeWalker();
+        }
+      }
+      const c = middle.sub(camera.position);
       if (Math.hypot(c.x, c.z) < 0.3) return;
       walk.yaw = Math.atan2(c.x, -c.z);
       walk.pitch = clamp(Math.atan2(c.y, Math.hypot(c.x, c.z)), -0.7, 0.4);
@@ -710,7 +968,7 @@ export function createViewer(box, hooks) {
     picture() {
       const was = outline.visible;
       outline.visible = false;
-      if (stale) light();
+      light(false);
       pipeline.render(scene, camera);
       const url = canvas.toDataURL('image/png');
       outline.visible = was;

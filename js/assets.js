@@ -1,6 +1,6 @@
 // Haqiqiy buyumlardan skaner qilingan modellar va suratdan olingan osmon.
 import {
-  TextureLoader, GLTFLoader, HDRLoader, MeshoptDecoder, Mesh, Group, Matrix4, BufferGeometry, Float32BufferAttribute,
+  Texture, TextureLoader, GLTFLoader, HDRLoader, MeshoptDecoder, Mesh, Group, Matrix4,
   RepeatWrapping, SRGBColorSpace, EquirectangularReflectionMapping,
 } from '../vendor/three.js';
 
@@ -24,16 +24,49 @@ export const loading = () => pending > 0;
 /** Boshlangan hamma yuklashlar tugashini kutadi (xato bo'lsa ham to'xtamaydi). */
 export const settled = () => (pending ? new Promise((ok) => { waiting.add(ok); }) : Promise.resolve());
 
+// Suratlar videokartaga oz-ozdan yuboriladi, ekran qotib qolmaydi.
+let gpu = null;
+const queue = [];
+let pumping = false;
+function pump() {
+  if (pumping || !gpu || !queue.length) return;
+  pumping = true;
+  setTimeout(() => {
+    pumping = false;
+    const start = performance.now();
+    while (queue.length && performance.now() - start < 6) {
+      const [texture, done] = queue.shift();
+      gpu.initTexture(texture);
+      done();
+    }
+    pump();
+  }, 0);
+}
+export function setGpu(renderer) {
+  gpu = renderer;
+  pump();
+}
+const upload = (texture) => new Promise((ok) => {
+  queue.push([texture, ok]);
+  pump();
+});
+
 /** Suratdan olingan tekstura. meters: bitta takror necha metr. */
-export function photo(file, meters, color, anisotropy = 8) {
-  let done;
-  track(new Promise((ok) => { done = ok; }));
-  const t = textureLoader.load(`${ROOT}textures/${file}.webp`, () => done(), undefined, () => done());
+export function photo(file, meters, color, anisotropy = 4) {
+  const t = new Texture();
+  t.flipY = false; // rasm ochilayotganda ag'dariladi
   t.wrapS = RepeatWrapping;
   t.wrapT = RepeatWrapping;
   t.repeat.set(1 / meters, 1 / meters);
   if (color) t.colorSpace = SRGBColorSpace;
   t.anisotropy = anisotropy;
+  track((async () => {
+    const res = await fetch(`${ROOT}textures/${file}.webp`);
+    if (!res.ok) return;
+    t.image = await createImageBitmap(await res.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    t.needsUpdate = true;
+    await upload(t);
+  })().catch(() => {}));
   return t;
 }
 
@@ -49,20 +82,28 @@ export const loadSky = () => track(Promise.all([
 
 const models = new Map(); // nom -> null (yuklanmoqda), false (xato) yoki bo'laklar
 
+let onModel = () => {};
+/** Model yuklanib bo'lganda chaqiriladi. */
+export const whenModel = (f) => { onModel = f; };
+
 /** Model bo'laklari: [{geometry, material, matrix}]. Hali yuklanmagan bo'lsa null. */
 export function model(name) {
   if (!models.has(name)) {
     models.set(name, null);
-    track(gltf.loadAsync(`${ROOT}models/${name}.glb`)).then(({ scene }) => {
+    track(gltf.loadAsync(`${ROOT}models/${name}.glb`).then(async ({ scene }) => {
       scene.updateMatrixWorld(true);
       const parts = [];
+      const maps = new Set();
       scene.traverse((o) => {
         if (!o.isMesh) return;
         o.geometry.userData.shared = true;
         parts.push({ geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() });
+        if (o.material.map) o.material.map.anisotropy = 4;
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (o.material[k]) maps.add(o.material[k]);
       });
+      await Promise.all([...maps].map(upload));
       models.set(name, parts);
-    }).catch(() => models.set(name, false));
+    }).catch(() => { models.set(name, false); })).then(() => onModel());
   }
   return models.get(name);
 }
@@ -82,60 +123,3 @@ export function instance(name, paint) {
   return g;
 }
 
-/** Uzoqdagi daraxt uchun yengil nusxa: barglari kamroq va yirikroq, mayda novdalarsiz. */
-export function thin(geometry, { leaves }) {
-  geometry.userData.thin ??= build(geometry, leaves);
-  return geometry.userData.thin;
-}
-
-function build(source, leaves) {
-  const { index, attributes: { position: p } } = source;
-  // Bir-biriga ulangan uchburchaklar - bitta barg yoki bitta novda.
-  const root = Int32Array.from({ length: p.count }, (_, i) => i);
-  const find = (i) => {
-    while (root[i] !== i) {
-      root[i] = root[root[i]];
-      i = root[i];
-    }
-    return i;
-  };
-  for (let i = 0; i < index.count; i += 3) {
-    const a = find(index.getX(i));
-    root[find(index.getX(i + 1))] = a;
-    root[find(index.getX(i + 2))] = a;
-  }
-  const pieces = new Map();
-  for (let i = 0; i < p.count; i++) {
-    const r = find(i);
-    if (!pieces.has(r)) pieces.set(r, { n: 0, mid: [0, 0, 0], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
-    const c = pieces.get(r);
-    c.n++;
-    [p.getX(i), p.getY(i), p.getZ(i)].forEach((v, k) => {
-      c.mid[k] += v;
-      c.lo[k] = Math.min(c.lo[k], v);
-      c.hi[k] = Math.max(c.hi[k], v);
-    });
-  }
-  const list = [...pieces.values()];
-  for (const c of list) c.size = Math.hypot(...c.hi.map((v, k) => v - c.lo[k]));
-  const edge = list.map((c) => c.size).sort((a, b) => b - a)[Math.floor(list.length * 0.2)] ?? 0;
-  list.forEach((c, i) => { c.keep = leaves ? i % 4 === 0 : c.size >= edge; });
-  const grow = leaves ? 1.75 : 1;
-  const out = { position: [], normal: [], uv: [] };
-  for (let i = 0; i < index.count; i++) {
-    const v = index.getX(i);
-    const c = pieces.get(find(v));
-    if (!c.keep) continue;
-    [p.getX(v), p.getY(v), p.getZ(v)].forEach((x, k) => {
-      const mid = c.mid[k] / c.n;
-      out.position.push(mid + (x - mid) * grow);
-    });
-    const { normal, uv } = source.attributes;
-    out.normal.push(normal.getX(v), normal.getY(v), normal.getZ(v));
-    out.uv.push(uv.getX(v), uv.getY(v));
-  }
-  const g = new BufferGeometry();
-  for (const [name, data] of Object.entries(out)) g.setAttribute(name, new Float32BufferAttribute(data, name === 'uv' ? 2 : 3));
-  g.userData.shared = true;
-  return g;
-}

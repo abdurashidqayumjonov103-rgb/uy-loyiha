@@ -13,8 +13,9 @@ await page.goto('http://localhost:8123/tools/');
 const thumbs = await page.evaluate(async (only) => {
   const at = (f) => import(`/js/${f}.js`);
   const T = await import('/vendor/three.js');
-  const [{ ITEMS }, { buildModel, buildWindow, buildDoor, preload }, { loadSky, settled }, { setSky }] = await Promise.all(['catalog', 'models', 'assets', 'materials'].map(at));
+  const [{ ITEMS }, { buildModel, buildWindow, buildDoor, preload }, { loadSky, settled, setGpu }, { setSky }] = await Promise.all(['catalog', 'models', 'assets', 'materials'].map(at));
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  setGpu(renderer);
   renderer.setSize(400, 300);
   renderer.toneMapping = T.AgXToneMapping;
   renderer.toneMappingExposure = 1.5;

@@ -7,7 +7,7 @@ import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn } from './geometr
 import { yardPaths } from './furnish.js';
 import { mat, wood, chrome, random, scanned } from './materials.js';
 import { buildModel, buildWindow, buildDoor, kit, merge } from './models.js';
-import { instance, thin } from './assets.js';
+import { instance } from './assets.js';
 
 export const BASE = 0.3; // birinchi qavat poli yerdan shuncha baland
 export const CUT = 1.2; // tepadan ko'rinishda devor shu balandlikda kesiladi
@@ -321,23 +321,19 @@ function grass(plan, { lotW: W, lotD: D }, paths) {
   const rnd = random(77);
   const pos = [];
   const nor = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 9; i++) {
     const a = rnd() * 6.28;
-    const [bx, bz] = [(rnd() - 0.5) * 0.14, (rnd() - 0.5) * 0.14];
-    const [dx, dz] = [Math.cos(a) * 0.0045, Math.sin(a) * 0.0045];
-    const h = 0.045 + rnd() * 0.05;
-    const [lx, lz] = [Math.sin(a) * h * 0.55, -Math.cos(a) * h * 0.55];
-    const p = [[bx - dx, 0, bz - dz], [bx + dx, 0, bz + dz], [bx + lx * 0.35 + dx * 0.7, h * 0.6, bz + lz * 0.35 + dz * 0.7], [bx + lx * 0.35 - dx * 0.7, h * 0.6, bz + lz * 0.35 - dz * 0.7], [bx + lx, h, bz + lz]];
-    for (const q of [0, 1, 2, 0, 2, 3, 3, 2, 4]) {
-      pos.push(...p[q]);
-      nor.push(0, 1, 0); // yer bilan bir xil yoritiladi
-    }
+    const [bx, bz] = [(rnd() - 0.5) * 0.24, (rnd() - 0.5) * 0.24];
+    const [dx, dz] = [Math.cos(a) * 0.006, Math.sin(a) * 0.006];
+    const h = 0.05 + rnd() * 0.05;
+    pos.push(bx - dx, 0, bz - dz, bx + dx, 0, bz + dz, bx + Math.sin(a) * h * 0.5, h, bz - Math.cos(a) * h * 0.5);
+    nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); // yer bilan bir xil yoritiladi
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  const want = Math.min(small ? 9000 : 42000, Math.round(W * D * (small ? 30 : 110)));
+  const want = Math.min(small ? 7000 : 24000, Math.round(W * D * (small ? 25 : 80)));
   const blocked = [
     { x: house.x - 0.55, y: house.y - 0.55, w: house.w + 1.1, d: house.d + 1.1 },
     ...paths.map((p) => ({ x: house.x + p.x - 0.05, y: house.y + p.y - 0.05, w: p.w + 0.1, d: p.d + 0.1 })),
@@ -360,6 +356,7 @@ function grass(plan, { lotW: W, lotD: D }, paths) {
     n++;
   }
   mesh.count = n;
+  mesh.userData.grass = true;
   mesh.receiveShadow = true;
   mesh.raycast = () => {};
   return mesh;
@@ -369,28 +366,31 @@ function grass(plan, { lotW: W, lotD: D }, paths) {
 function around({ lotW: W, lotD: D }) {
   const rnd = random(5);
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  const spots = { daraxt: [], daraxt2: [], archa: [] };
-  const plant = (x, z, size = 1) => {
+  const spots = {}; // tomon va tur bo'yicha: kamera orqasidagilar umuman chizilmaydi
+  const plant = (part, x, z, size = 1) => {
     if (small && rnd() < 0.55) return;
     const m = new Matrix4().makeRotationY(rnd() * 6.28);
     const s = size * (1.1 + rnd() * 0.8);
     m.scale(new Vector3(s, s, s)).setPosition(x, -0.03, z);
-    spots[['daraxt', 'daraxt2', 'daraxt', 'archa'][Math.floor(rnd() * 4)]].push(m);
+    const name = ['daraxtUzoq', 'daraxt2Uzoq', 'daraxtUzoq', 'archaUzoq'][Math.floor(rnd() * 4)];
+    (spots[`${name}|${part}`] ??= []).push(m);
   };
   // Orqa tomonda qalin, yonlarda siyrak, ko'cha tomoni ochiq: uyni to'smaydi.
   for (let x = -40; x < W + 40; x += 5) {
-    plant(x + rnd() * 3, -5 - rnd() * 6);
-    plant(x + rnd() * 3, -17 - rnd() * 14, 1.5);
+    const part = x < W / 2 ? 'b1' : 'b2';
+    plant(part, x + rnd() * 3, -5 - rnd() * 6);
+    plant(part, x + rnd() * 3, -17 - rnd() * 14, 1.5);
   }
-  for (let z = 0; z < D * 0.75; z += 6.5) for (const s of [-1, 1]) for (const [near, size] of [[4.5, 0.9], [14, 1.2], [26, 1.4]]) plant(s < 0 ? -near - rnd() * 5 : W + near + rnd() * 5, z + rnd() * 3, size);
+  for (let z = 0; z < D * 0.75; z += 6.5) for (const s of [-1, 1]) for (const [near, size] of [[4.5, 0.9], [14, 1.2], [26, 1.4]]) plant(s < 0 ? 'l' : 'r', s < 0 ? -near - rnd() * 5 : W + near + rnd() * 5, z + rnd() * 3, size);
   const list = [];
-  for (const [name, places] of Object.entries(spots)) {
+  for (const [key, places] of Object.entries(spots)) {
+    const [name] = key.split('|');
     const g = instance(name, (m) => scanned(m, { yard: true }));
     if (!g || !places.length) continue;
     g.updateMatrixWorld(true);
     g.traverse((o) => {
       if (!o.isMesh) return;
-      const mesh = new InstancedMesh(thin(o.geometry, { leaves: o.material.alphaTest > 0 }), o.material, places.length);
+      const mesh = new InstancedMesh(o.geometry, o.material, places.length);
       places.forEach((m, i) => mesh.setMatrixAt(i, m.clone().multiply(o.matrixWorld)));
       mesh.raycast = () => {};
       list.push(mesh);

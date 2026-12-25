@@ -1,16 +1,16 @@
 // Buyumlarning 3D ko'rinishi. Ko'pi skaner qilingan haqiqiy mebel, qolgani suratli materiallardan yig'iladi.
 // Har bir model polda (y = 0), orqasi -z tomonda turadi.
 import {
-  Group, Mesh, Vector3, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, PlaneGeometry, LatheGeometry,
+  Group, Mesh, MeshBasicMaterial, Vector3, BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, PlaneGeometry, LatheGeometry,
   ExtrudeGeometry, Shape, Path, Vector2, RoundedBoxGeometry, Color, BufferAttribute, mergeGeometries,
 } from '../vendor/three.js';
 import { ITEMS } from './catalog.js';
 import {
   mat, wood, cloth, chrome, mirror, ceramic, glass, random, scanned, rugMat,
 } from './materials.js';
-import { instance, loading } from './assets.js';
+import { instance } from './assets.js';
 
-const WHITE = '#efeeea';
+const SOON = new MeshBasicMaterial({ color: '#00a2ad', transparent: true, opacity: 0.35, depthWrite: false });
 const DARK = '#1d1f22';
 const OAK = '#8d6844';
 const shade = (hex, k) => `#${new Color(hex).multiplyScalar(k).getHexString()}`;
@@ -74,6 +74,8 @@ export function merge(group) {
   return group;
 }
 
+let missing = false; // skaneri hali yuklanmagan bo'lagi bor
+
 /** Shakl yig'uvchi: y har doim bo'lakning pastki nuqtasi. */
 export function kit(group = new Group()) {
   const add = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -89,7 +91,7 @@ export function kit(group = new Group()) {
     box: (w, h, d, x, y, z, m) => add(new BoxGeometry(w, h, d), m, x, y + h / 2, z),
     /** Qirrasi salgina yumaloqlangan taxta: haqiqiy mebelda o'tkir burchak bo'lmaydi. */
     slab: (w, h, d, x, y, z, m, r = 0.004) => add(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y + h / 2, z),
-    soft: (w, h, d, x, y, z, m, r = 0.06) => add(new RoundedBoxGeometry(w, h, d, 5, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y + h / 2, z),
+    soft: (w, h, d, x, y, z, m, r = 0.06) => add(new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y + h / 2, z),
     cyl: (r, h, x, y, z, m, r2 = r) => add(new CylinderGeometry(r2, r, h, 32), m, x, y + h / 2, z),
     ball: (r, x, y, z, m) => add(new SphereGeometry(r, 24, 16), m, x, y, z),
     lathe: (points, x, y, z, m) => add(new LatheGeometry(points.map(([a, b]) => new Vector2(a, b)), 40), m, x, y, z),
@@ -99,7 +101,10 @@ export function kit(group = new Group()) {
     /** Skaner qilingan modelni qo'shadi. */
     scan(name, x = 0, y = 0, z = 0, turn = 0, { tint = null, yard = false, scale = 1 } = {}) {
       const g = instance(name, (m) => scanned(m, { tint, yard }));
-      if (!g) return null;
+      if (!g) {
+        missing = true;
+        return null;
+      }
       g.position.set(x, y, z);
       g.rotation.y = turn;
       if (Array.isArray(scale)) g.scale.set(...scale);
@@ -116,7 +121,7 @@ const wave = (x, z, s) => Math.sin(x * 9 + z * 4 + s) * 0.5 + Math.sin(x * 21 - 
 
 /** Shishirilgan yostiq: o'rtasi qalin, chetlari yupqa, salgina g'ijim. */
 function pillow(w, h, d, seed = 1) {
-  const g = new BoxGeometry(1, 1, 1, 22, 6, 22);
+  const g = new BoxGeometry(1, 1, 1, 16, 4, 16);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i) * 2;
@@ -133,7 +138,7 @@ function pillow(w, h, d, seed = 1) {
 
 /** Karavotga yopilgan ko'rpa: usti yumshoq, yon tomoni osilib turadi. */
 function duvet(w, d, thick, hang) {
-  const g = new PlaneGeometry(1, 1, 90, 90);
+  const g = new PlaneGeometry(1, 1, 56, 56);
   const p = g.attributes.position;
   const half = w / 2;
   const round = 0.07;
@@ -658,8 +663,12 @@ const MODELS = {
 const ready = new Map();
 function remember(key, build) {
   if (ready.has(key)) return ready.get(key).clone();
+  missing = false;
   const g = build();
-  if (loading()) return g; // skanerlar hali to'liq emas
+  if (missing) {
+    g.userData.partial = true; // yuklangach qayta yig'iladi
+    return g;
+  }
   g.traverse((o) => { if (o.geometry) o.geometry.userData.shared = true; });
   ready.set(key, g);
   if (ready.size > 240) ready.delete(ready.keys().next().value);
@@ -673,10 +682,10 @@ export const buildDoor = (o, color, open, cutAt = null) => remember(`eshik|${o.w
 function makeModel(type, color) {
   const k = kit();
   MODELS[type](k, color, ITEMS[type]);
-  // Skaner hali yuklanmagan bo'lsa, o'rnida ko'rinmas quti turadi: tanlasa, sursa bo'ladi.
+  // Skaner hali yuklanmagan bo'lsa, o'rnida shaffof quti turadi: tanlasa, sursa bo'ladi.
   if (!k.group.children.length) {
     const { w, d, h } = ITEMS[type];
-    k.box(w, h, d, 0, 0, 0, mat('#d9dcde')).visible = false;
+    k.box(w, h, d, 0, 0, 0, SOON);
     return k.group;
   }
   return merge(k.group);

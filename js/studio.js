@@ -63,7 +63,10 @@ export function createStudio(root, hooks) {
     onStart: () => remember(),
     onChange: () => changed(),
     onKey,
-    onBusy: (busy) => { $('busy').hidden = !busy; },
+    onBusy: (message) => {
+      $('busy').hidden = !message;
+      $('busy').textContent = message ?? '';
+    },
   });
 
   const allRooms = () => plan.floors.flatMap((f, floor) => f.rooms.map((room) => ({ floor, room })));
@@ -258,6 +261,7 @@ export function createStudio(root, hooks) {
     const body = $('panel-body');
     if (state.panel === 'add') {
       const types = Object.keys(ITEMS).filter((t) => ITEMS[t].group === state.group);
+      viewer.warm(types.filter((t) => !['window', 'door'].includes(ITEMS[t].place)));
       body.innerHTML = `
         <div class="chips">${GROUPS.map((g) => `<button type="button" data-group="${g.id}" aria-pressed="${g.id === state.group}">${g.name}</button>`).join('')}</div>
         <div class="shelf">${types.map((t) => `

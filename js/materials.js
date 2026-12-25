@@ -121,7 +121,6 @@ export function scanned(source, { tint = null, yard = false } = {}) {
   const key = [source.uuid, tint?.color, yard].join('|');
   if (!painted.has(key)) {
     const m = source.clone();
-    if (m.map) m.map.anisotropy = 4;
     if (m.alphaTest) m.alphaTest = 0.4;
     if (tint) {
       const c = new Color(tint.color);
@@ -214,7 +213,7 @@ export function rugMat(w, d, color) {
     t.wrapT = RepeatWrapping;
     t.repeat.set(1 / w, 1 / d);
     t.offset.set(0.5, 0.5);
-    t.anisotropy = 8;
+    t.anisotropy = 4;
     const m = new MeshStandardMaterial({ map: t, normalMap: photos('jun').normalMap, roughness: 1 });
     m.normalScale.setScalar(1.6);
     m.userData.metres = true;

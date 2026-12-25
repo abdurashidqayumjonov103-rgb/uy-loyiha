@@ -1,7 +1,7 @@
 // Suratga o'xshatish: burchaklardagi soya (AO), osmon, xona ichidagi qaytgan yorug'lik va kamera ekspozitsiyasi.
 import {
   WebGLRenderTarget, WebGLCubeRenderTarget, CubeCamera, PMREMGenerator, DepthTexture, ShaderMaterial, Mesh, PlaneGeometry,
-  SphereGeometry, OrthographicCamera, Scene, Vector2, Vector3, Matrix4, HalfFloatType, UnsignedIntType, LinearMipmapLinearFilter, BackSide, NoToneMapping, ShaderChunk, ShaderLib,
+  SphereGeometry, OrthographicCamera, Scene, Vector2, Vector3, Matrix4, HalfFloatType, UnsignedIntType, BackSide, NoToneMapping, ShaderChunk, ShaderLib,
 } from '../vendor/three.js';
 
 // Silliqlashda (MSAA) qirradan tashqaridagi nuqta hisoblanib, oq uchqun chiqmasin.
@@ -66,19 +66,20 @@ const BLUR = `
 
 const FINAL = `
   varying vec2 vUv;
-  uniform sampler2D color, ao;
-  uniform float strength;
+  uniform sampler2D color, ao, depth;
+  uniform float strength, near, far;
   uniform vec3 haze;
   void main() {
     vec3 c = texture2D(color, vUv).rgb;
-    float a = mix(1.0, texture2D(ao, vUv).r, strength);
+    float a = strength > 0.0 ? texture2D(ao, vUv).r : 0.97;
     // Soyada rang yo'qolmaydi: och sirtlarda soya yumshoqroq.
     vec3 albedo = clamp(c / (max(max(c.r, c.g), c.b) + 1e-4), 0.0, 1.0) * 0.55;
     vec3 k = max(vec3(a), ((a * (2.0404 * albedo - 0.3324) - (4.7951 * albedo - 0.6417)) * a + (2.7552 * albedo + 0.6903)) * a);
     c *= k;
     // Uzoqdagi narsalar havoda xiralashadi, ufq osmonga singib ketadi.
-    float far = texture2D(ao, vUv).g * 100.0;
-    if (strength > 0.0) c = mix(c, haze, (1.0 - exp(-max(0.0, far - 45.0) / 420.0)));
+    float d = texture2D(depth, vUv).r;
+    float away = near * far / (far - (far - near) * d);
+    if (d < 1.0) c = mix(c, haze, 1.0 - exp(-max(0.0, away - 45.0) / 420.0));
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -100,44 +101,66 @@ export function createPipeline(renderer) {
   const quad = new Mesh(new PlaneGeometry(2, 2));
   quad.frustumCulled = false;
   screen.add(quad);
-  const main = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
-  main.depthTexture = new DepthTexture(4, 4, UnsignedIntType);
+  const target = (samples) => {
+    const t = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples });
+    t.depthTexture = new DepthTexture(4, 4, UnsignedIntType);
+    return t;
+  };
+  // Tiniq kadr (to'xtaganda) va tez kadr (harakatda) alohida, har safar qayta yaratilmaydi.
+  const fine = target(4);
+  const quick = target(0);
   const a = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false });
   const b = a.clone();
-  const ao = pass(AO, { depth: { value: main.depthTexture }, proj: { value: new Matrix4() }, inv: { value: new Matrix4() }, size: { value: new Vector2() }, radius: { value: 0.6 } });
+  const ao = pass(AO, { depth: { value: null }, proj: { value: new Matrix4() }, inv: { value: new Matrix4() }, size: { value: new Vector2() }, radius: { value: 0.6 } });
   const blur = pass(BLUR, { ao: { value: null }, dir: { value: new Vector2() } });
-  const final = pass(FINAL, { color: { value: main.texture }, ao: { value: a.texture }, strength: { value: 1 }, haze: { value: new Vector3(0.95, 1.08, 1.25) } }, { toneMapped: true });
-  const run = (material, target) => {
+  const final = pass(FINAL, {
+    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, haze: { value: new Vector3(0.95, 1.08, 1.25) },
+  }, { toneMapped: true });
+  const run = (material, to) => {
     quad.material = material;
-    renderer.setRenderTarget(target);
+    renderer.setRenderTarget(to);
     renderer.render(screen, flat);
   };
-  const state = { ao: true };
   return {
-    state,
-    render(scene, camera) {
+    /** Hamma shaderlarni oldindan tayyorlaydi, birinchi harakatda qotmaydi. */
+    async compile(scene, camera) {
+      renderer.setRenderTarget(fine);
+      const wait = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await Promise.race([wait, new Promise((ok) => { setTimeout(ok, 8000); })]);
+    },
+    /** scale: ekran aniqligining ulushi. shade: burchak soyalari chizilsinmi. */
+    render(scene, camera, { scale = 1, shade = true, moving = false } = {}) {
       renderer.getDrawingBufferSize(size);
-      if (main.width !== size.x || main.height !== size.y) {
-        main.setSize(size.x, size.y);
-        const [w, h] = [Math.ceil(size.x / 1.5), Math.ceil(size.y / 1.5)];
-        a.setSize(w, h);
-        b.setSize(w, h);
-      }
+      const main = moving ? quick : fine;
+      const [W, H] = [Math.max(2, Math.round(size.x * scale)), Math.max(2, Math.round(size.y * scale))];
+      if (main.width !== W || main.height !== H) main.setSize(W, H);
       renderer.setRenderTarget(main);
       renderer.render(scene, camera);
-      if (state.ao) {
+      if (shade) {
+        const [w, h] = [Math.ceil(W / 1.5), Math.ceil(H / 1.5)];
+        if (a.width !== w || a.height !== h) {
+          a.setSize(w, h);
+          b.setSize(w, h);
+        }
+        ao.uniforms.depth.value = main.depthTexture;
         ao.uniforms.proj.value.copy(camera.projectionMatrix);
         ao.uniforms.inv.value.copy(camera.projectionMatrixInverse);
-        ao.uniforms.size.value.set(a.width, a.height);
+        ao.uniforms.size.value.set(w, h);
         run(ao, a);
         blur.uniforms.ao.value = a.texture;
-        blur.uniforms.dir.value.set(1 / a.width, 0);
+        blur.uniforms.dir.value.set(1 / w, 0);
         run(blur, b);
         blur.uniforms.ao.value = b.texture;
-        blur.uniforms.dir.value.set(0, 1 / a.height);
+        blur.uniforms.dir.value.set(0, 1 / h);
         run(blur, a);
       }
-      final.uniforms.strength.value = state.ao ? 1 : 0;
+      const u = final.uniforms;
+      u.color.value = main.texture;
+      u.depth.value = main.depthTexture;
+      u.near.value = camera.near;
+      u.far.value = camera.far;
+      u.strength.value = shade ? 1 : 0;
       run(final, null);
     },
   };
@@ -174,44 +197,74 @@ const half = (v) => {
   return (v & 32768 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : 2 ** -14 * (f / 1024));
 };
 
+const SIDE = 128; // osmon bilan bir xil o'lcham: shaderlar qayta tuzilmaydi
+
 /**
  * Xona nuri: xona o'rtasidan 6 tomonga surat olinadi va shu surat devor hamda mebelni yoritadi.
  * Bir necha marta takrorlanadi, nur devordan devorga qaytadi.
  */
 export function createProbe(renderer, scene) {
-  const cube = new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+  const cube = new WebGLCubeRenderTarget(SIDE, { type: HalfFloatType });
   const eye = new CubeCamera(0.05, 300, cube);
+  eye.coordinateSystem = renderer.coordinateSystem;
+  eye.updateCoordinateSystem();
   const pmrem = new PMREMGenerator(renderer);
-  const px = new Uint16Array(256 * 4 * 8);
-  let target = null;
-  return {
-    /** Xonani yoritadi va o'rtacha yorqinligini qaytaradi. */
-    capture(position, bounces) {
-      const tone = renderer.toneMapping;
-      renderer.toneMapping = NoToneMapping;
-      eye.position.copy(position);
-      scene.environment = null;
-      for (let i = 0; i < bounces; i++) {
-        eye.update(renderer, scene);
-        renderer.shadowMap.needsUpdate = false;
-        const next = pmrem.fromCubemap(cube.texture, target);
-        target = next;
-        scene.environment = target.texture;
-      }
-      let sum = 0;
-      let n = 0;
-      for (const face of [0, 1, 4, 5]) {
-        for (const y of [60, 100, 140]) {
-          renderer.readRenderTargetPixels(cube, 0, y, 256, 8, px, face);
-          for (let i = 0; i < px.length; i += 64) {
-            // Deraza juda yorqin, u o'rtachani buzmasin.
-            sum += Math.log(0.002 + Math.min(4, half(px[i]) * 0.21 + half(px[i + 1]) * 0.72 + half(px[i + 2]) * 0.07));
-            n++;
-          }
+  const px = new Uint16Array(SIDE * 4 * 4);
+  const spare = [];
+  let dark = null;
+  const place = (position) => {
+    eye.position.copy(position);
+    eye.updateMatrixWorld(true);
+  };
+  const face = (i) => {
+    const again = renderer.shadowMap.needsUpdate;
+    renderer.shadowMap.needsUpdate = false; // soya asosiy kadrda chiziladi
+    renderer.setRenderTarget(cube, i);
+    renderer.render(scene, eye.children[i]);
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.needsUpdate = again;
+  };
+  const gather = () => pmrem.fromCubemap(cube.texture, spare.pop() ?? null);
+  const level = () => {
+    let sum = 0;
+    let n = 0;
+    for (const f of [0, 1, 4, 5]) {
+      for (const y of [30, 50, 70]) {
+        renderer.readRenderTargetPixels(cube, 0, y, SIDE, 4, px, f);
+        for (let i = 0; i < px.length; i += 32) {
+          // Deraza juda yorqin, u o'rtachani buzmasin.
+          sum += Math.log(0.002 + Math.min(4, half(px[i]) * 0.21 + half(px[i + 1]) * 0.72 + half(px[i + 2]) * 0.07));
+          n++;
         }
       }
-      renderer.toneMapping = tone;
-      return Math.exp(sum / n);
+    }
+    return Math.exp(sum / n);
+  };
+  const free = (target) => { if (target) spare.push(target); };
+  return {
+    free,
+    level,
+    /** Birdaniga hisoblaydi. from: avvalgi nur, bo'lsa kam takror yetadi. */
+    capture(position, bounces, from = null) {
+      dark ??= pmrem.fromScene(new Scene(), 0, 0.1, 10, { size: SIDE });
+      place(position);
+      let target = from;
+      for (let i = 0; i < bounces; i++) {
+        scene.environment = (target ?? dark).texture;
+        for (let f = 0; f < 6; f++) face(f);
+        const next = gather();
+        free(target);
+        target = next;
+      }
+      return target;
     },
+    /** Bitta tomonini chizadi (0-5). from: shu paytgacha yig'ilgan nur. */
+    side(position, i, from) {
+      dark ??= pmrem.fromScene(new Scene(), 0, 0.1, 10, { size: SIDE });
+      scene.environment = (from ?? dark).texture;
+      place(position);
+      face(i);
+    },
+    gather,
   };
 }

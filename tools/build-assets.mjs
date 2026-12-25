@@ -134,42 +134,75 @@ async function sky() {
 // nomi: [Poly Haven nomi, {w,h,d} dan biri bo'yicha masshtab yoki aniq o'lcham, burish, tekstura o'lchami, uchburchaklar soni]
 const MODELS = {
   divan: ['Sofa_01', { w: 2.15, d: 0.92, h: 0.96 }, 0, 1024],
-  charmDivan: ['sofa_03', { w: 2.45 }, 0, 1024],
-  kreslo: ['ArmChair_01', { w: 0.84, d: 0.8, h: 0.98 }, 0, 1024],
-  zamonaviyKreslo: ['modern_arm_chair_01', { w: 0.78 }, 0, 1024],
-  jurnalStoli: ['modern_coffee_table_01', { w: 1.1 }, 90, 1024],
-  tumbaPast: ['modern_wooden_cabinet', { w: 1.8, d: 0.42, h: 0.5 }, 0, 1024],
-  stul: ['dining_chair_02', { h: 0.97 }, 0, 1024, 9000],
-  davraStol: ['round_wooden_table_01', { w: 1.1, d: 1.1, h: 0.76 }, 0, 1024],
+  charmDivan: ['sofa_03', { w: 2.45 }, 0, 1024, 6000],
+  kreslo: ['ArmChair_01', { w: 0.84, d: 0.8, h: 0.98 }, 0, 1024, 4500],
+  zamonaviyKreslo: ['modern_arm_chair_01', { w: 0.78 }, 0, 1024, 5000],
+  jurnalStoli: ['modern_coffee_table_01', { w: 1.1 }, 90, 1024, 2000],
+  tumbaPast: ['modern_wooden_cabinet', { w: 1.8, d: 0.42, h: 0.5 }, 0, 1024, 7000],
+  stul: ['dining_chair_02', { h: 0.97 }, 0, 1024, 3500],
+  davraStol: ['round_wooden_table_01', { w: 1.1, d: 1.1, h: 0.76 }, 0, 1024, 3000],
   tungiStol: ['side_table_01', { w: 0.46, d: 0.4, h: 0.5 }, 0, 512],
-  tortma: ['drawer_cabinet', { w: 1.1 }, 0, 1024, 14000],
-  kitoblar: ['book_encyclopedia_set_01', { w: 0.5 }, 0, 512, 5000],
-  kursi: ['bar_chair_round_01', { h: 0.76 }, 0, 512, 7000],
-  yostiq: ['throw_pillows_01', { w: 0.95 }, 0, 512],
-  gul: ['potted_plant_01', { h: 1.35 }, 0, 1024, 60000],
-  bargliGul: ['potted_plant_02', { h: 0.84 }, 0, 1024, 45000],
-  kaktus: ['potted_plant_04', { h: 0.27 }, 0, 512],
-  lyustra: ['Chandelier_02', { h: 0.8 }, 0, 1024, 16000],
-  osmaChiroq: ['modern_ceiling_lamp_01', { h: 0.95 }, 0, 512],
-  ventilyator: ['ceiling_fan', { w: 1.3 }, 0, 512, 9000],
+  tortma: ['drawer_cabinet', { w: 1.1 }, 0, 1024, 6000],
+  kitoblar: ['book_encyclopedia_set_01', { w: 0.5 }, 0, 512, 3000],
+  kursi: ['bar_chair_round_01', { h: 0.76 }, 0, 512, 3500],
+  yostiq: ['throw_pillows_01', { w: 0.95 }, 0, 512, 2500],
+  gul: ['potted_plant_01', { h: 1.35 }, 0, 1024, 15000],
+  bargliGul: ['potted_plant_02', { h: 0.84 }, 0, 1024, 15000],
+  kaktus: ['potted_plant_04', { h: 0.27 }, 0, 512, 2500],
+  lyustra: ['Chandelier_02', { h: 0.8 }, 0, 1024, 7000],
+  osmaChiroq: ['modern_ceiling_lamp_01', { h: 0.95 }, 0, 512, 2500],
+  ventilyator: ['ceiling_fan', { w: 1.3 }, 0, 512, 4000],
   rasm: ['fancy_picture_frame_01', { w: 1 }, 0, 1024],
-  oyna: ['ornate_mirror_01', { h: 1.5 }, 0, 1024, 8000],
+  oyna: ['ornate_mirror_01', { h: 1.5 }, 0, 1024, 4000],
   soat: ['wall_clock', { w: 0.34 }, 0, 512],
-  vaza: ['ceramic_vase_02', { h: 0.28 }, 0, 512],
-  uzunVaza: ['ceramic_vase_01', { h: 0.36 }, 0, 512],
-  plita: ['electric_stove', { w: 0.55 }, 0, 1024, 12000],
+  vaza: ['ceramic_vase_02', { h: 0.28 }, 0, 512, 1800],
+  uzunVaza: ['ceramic_vase_01', { h: 0.36 }, 0, 512, 1600],
+  plita: ['electric_stove', { w: 0.55 }, 0, 1024, 5000],
   skameyka: ['painted_wooden_bench', { w: 1.3 }, 0, 1024],
-  bogStoli: ['outdoor_table_chair_set_01', { d: 1.83 }, 0, 1024],
-  yashik: ['planter_box_01', { w: 1 }, 0, 512, 5000],
-  binafsha: ['periwinkle_plant', { h: 0.36 }, 0, 512, 22000],
-  gazaniya: ['flower_gazania', { h: 0.36 }, 0, 512, 16000],
-  mashina: ['covered_car', { d: 4.4 }, 0, 1024],
+  bogStoli: ['outdoor_table_chair_set_01', { d: 1.83 }, 0, 1024, 5000],
+  yashik: ['planter_box_01', { w: 1 }, 0, 512, 2000],
+  binafsha: ['periwinkle_plant', { h: 0.36 }, 0, 512, 5000],
+  gazaniya: ['flower_gazania', { h: 0.36 }, 0, 512, 4000],
+  mashina: ['covered_car', { d: 4.4 }, 0, 1024, 6000],
   // Daraxtlar @dgreenheck/ez-tree bilan yasalgan
   daraxt: ['trees/daraxt.glb', { h: 4.3 }, 0, 512],
   daraxt2: ['trees/daraxt2.glb', { h: 4.6 }, 0, 512],
   archa: ['trees/archa.glb', { h: 4.6 }, 0, 512, 16000],
   buta: ['trees/gulbuta.glb', { h: 1.1 }, 0, 512, 9000],
+  daraxtUzoq: ['trees/daraxt.glb', { h: 4.3 }, 0, 256, 0, true],
+  daraxt2Uzoq: ['trees/daraxt2.glb', { h: 4.6 }, 0, 256, 0, true],
+  archaUzoq: ['trees/archa.glb', { h: 4.6 }, 0, 256, 0, true],
 };
+
+/** Uzoqdan ko'rinadigan daraxt: barglari siyrak va yirik, novdalari soddalashtirilgan. */
+function farTree(root, simplifier) {
+  for (const prim of root.listMeshes().flatMap((m) => m.listPrimitives())) {
+    const index = prim.getIndices();
+    const pos = prim.getAttribute('POSITION');
+    const ids = index.getArray();
+    if (prim.getMaterial().getAlphaMode() === 'OPAQUE') {
+      const [less] = simplifier.simplify(new Uint32Array(ids), new Float32Array(pos.getArray()), 3, 900 * 3, 0.08, ['Prune']);
+      index.setArray(less);
+      continue;
+    }
+    // Har bir barg alohida bo'lak: har uchinchisi qoladi va biroz kattalashadi.
+    const up = Int32Array.from({ length: pos.getCount() }, (_, i) => i);
+    const find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (let i = 0; i < ids.length; i += 3) for (const k of [1, 2]) up[find(ids[i + k])] = find(ids[i]);
+    const leaves = new Map();
+    up.forEach((_, i) => { const r = find(i); leaves.set(r, [...(leaves.get(r) ?? []), i]); });
+    const keep = new Set();
+    let n = 0;
+    for (const [r, list] of leaves) {
+      if (n++ % 3) continue;
+      keep.add(r);
+      const at = list.map((i) => pos.getElement(i, []));
+      const mid = [0, 1, 2].map((k) => at.reduce((q, v) => q + v[k], 0) / at.length);
+      list.forEach((i, j) => pos.setElement(i, at[j].map((v, k) => mid[k] + (v - mid[k]) * 1.45)));
+    }
+    index.setArray(new Uint32Array([...ids].filter((v) => keep.has(find(v)))));
+  }
+}
 
 async function models(filter) {
   const { NodeIO, getBounds } = await import('@gltf-transform/core');
@@ -178,7 +211,7 @@ async function models(filter) {
   const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = await import('meshoptimizer');
   await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-  for (const [name, [src, fit, turn, tex, max]] of Object.entries(MODELS)) {
+  for (const [name, [src, fit, turn, tex, max, far]] of Object.entries(MODELS)) {
     if (filter && !filter.includes(name)) continue;
     const doc = await io.read(src.endsWith('.glb') ? path.join(SRC, src) : path.join(SRC, 'm', src, `${src}.gltf`));
     const root = doc.getRoot();
@@ -201,10 +234,14 @@ async function models(filter) {
     top.setScale(['w', 'h', 'd'].map((k) => (keys.length > 1 && fit[k] ? fit[k] / size[k] : one)));
     ({ min, max: hi } = getBounds(scene));
     top.setTranslation([-(min[0] + hi[0]) / 2, -min[1], -(min[2] + hi[2]) / 2]);
+    // Kitoblarda har bir yuza alohida: normalsiz ulanadi, keyin tekis normal beriladi.
+    if (name === 'kitoblar') for (const p of root.listMeshes().flatMap((m) => m.listPrimitives())) p.setAttribute('NORMAL', null).setAttribute('TANGENT', null);
     await doc.transform(F.dedup(), F.flatten(), F.join({ keepNamed: false }), F.weld());
     const count = () => root.listMeshes().flatMap((m) => m.listPrimitives()).reduce((s, p) => s + p.getIndices().getCount() / 3, 0);
     const before = count();
-    if (max && before > max) await doc.transform(F.simplify({ simplifier: MeshoptSimplifier, ratio: max / before, error: 0.004 }));
+    if (far) farTree(root, MeshoptSimplifier);
+    if (max && before > max) await doc.transform(F.simplify({ simplifier: MeshoptSimplifier, ratio: max / before, error: 0.12 }));
+    if (name === 'kitoblar') await doc.transform(F.unweld(), F.normals({ overwrite: true }), F.weld());
     await doc.transform(
       F.textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [tex, tex], quality: 80 }),
       F.prune(),
