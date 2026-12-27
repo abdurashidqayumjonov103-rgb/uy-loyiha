@@ -1,7 +1,7 @@
 // Sotuvchi sozlaydigan joy: Telegram, narxlar va do'konlar.
 
 /** Buyurtma keladigan Telegram nomi, @ belgisisiz. Bo'sh bo'lsa, sotib olish tugmalari chiqmaydi. */
-export const TELEGRAM = '';
+export const TELEGRAM = 'uychi_ad';
 
 /** Premium kodlarni tekshiradigan ochiq kalit. Maxfiy yarmi faqat sotuvchida, bu yerga yozilmaydi. */
 export const PUBLIC_KEY = { kty: 'EC', crv: 'P-256', x: 'XuehwhUx_yZZiu8WSAJ4mvW41uBVKBoXMTJ2islvH-U', y: '907ial7ek0V7riiJjtOaSu5PvwQvvAgbqt7VOrkBm1U' };
