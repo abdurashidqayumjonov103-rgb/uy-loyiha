@@ -94,6 +94,7 @@ test("PDF paketda chizma, ustalar va smeta bor, begona matn kod bo'lib qolmaydi"
     assert.equal(own.match(/<figure/g).length, list.length);
     assert.ok(own.includes("tasdiqlangan qurilish hujjati emas"));
     assert.ok(pay({ sample: true }).includes('NAMUNA'));
+    assert.ok(pay({}).includes('<b>Uychi</b>') && !own.includes('Uychi'), "ustaning PDF ida faqat o'z nomi turadi");
   }
 });
 

@@ -1,4 +1,4 @@
-# Uy loyiha
+# Uychi
 
 Yer va uy o'lchamini, xonalar sonini kiritasiz. Sayt 2-3 xil uy rejasini chizadi va uyni 3D ko'rsatadi:
 

@@ -55,7 +55,7 @@ export function albumHtml({ plan, input, design, prices, pictures, brand = null,
   return `<div class="album${sample ? ' sample' : ''}">
     ${sample ? '<div class="mark" aria-hidden="true">NAMUNA</div>' : ''}
     <section class="page cover">
-      ${brand?.company || brand?.logo ? `<header>${brand.logo ? `<img src="${escape(brand.logo)}" alt="">` : ''}<div><b>${escape(brand.company ?? '')}</b><span>${escape(brand.phone ?? '')}</span></div></header>` : ''}
+      ${brand?.company || brand?.logo ? `<header>${brand.logo ? `<img src="${escape(brand.logo)}" alt="">` : ''}<div><b>${escape(brand.company ?? '')}</b><span>${escape(brand.phone ?? '')}</span></div></header>` : '<header><div><b>Uychi</b></div></header>'}
       <h1>Uy loyihasi</h1><p>${escape(plan.name)}${client ? `. Buyurtmachi: ${escape(client)}` : ''}. ${day}</p>
       ${front ? figure(front) : ''}
       <dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>

@@ -17,7 +17,7 @@ const cost = (t) => (t.price ? `${number(t.price)} so'm` : "0 so'm");
 
 /** Buyumni sotadigan hamkor do'konlar. */
 export const sellers = (type, shops = SHOPS) => shops.filter((s) => Object.hasOwn(s.goods, type)).map((s) => ({ ...s, item: s.goods[type] }));
-export const shopLinks = (type, shops = SHOPS) => sellers(type, shops).map((s) => `<a class="shop" target="_blank" rel="noopener" href="${telegram(s.telegram, `Salom! Uy loyiha saytidan yozyapman. Menga kerak: ${s.item.name}, ${number(s.item.price)} so'm. Bormi?`)}"><b>${escape(s.item.name)}</b><span>${number(s.item.price)} so'm, ${escape(s.name)}, ${escape(s.city)}</span></a>`).join('');
+export const shopLinks = (type, shops = SHOPS) => sellers(type, shops).map((s) => `<a class="shop" target="_blank" rel="noopener" href="${telegram(s.telegram, `Salom! Uychi saytidan yozyapman. Menga kerak: ${s.item.name}, ${number(s.item.price)} so'm. Bormi?`)}"><b>${escape(s.item.name)}</b><span>${number(s.item.price)} so'm, ${escape(s.name)}, ${escape(s.city)}</span></a>`).join('');
 
 /**
  * app: store, save(), project() -> {input, plan, design, prices, yard} yoki null, open(loyiha), studio, guest() -> bool.
@@ -160,7 +160,7 @@ export function createPremium(app) {
   }
   function print() {
     const was = document.title;
-    document.title = `Uy loyihasi${client ? `, ${client}` : ''}`; // PDF fayl nomi shundan olinadi
+    document.title = `${can('brand') && (store.brand.company || store.brand.logo) ? 'Uy loyihasi' : 'Uychi, uy loyihasi'}${client ? `, ${client}` : ''}`; // PDF fayl nomi shundan olinadi
     window.print();
     document.title = was;
   }
@@ -249,7 +249,7 @@ export function createPremium(app) {
       <form class="line" id="code-form"><input name="code" autocomplete="off" spellcheck="false" aria-label="Premium kod" placeholder="Kodni shu yerga qo'ying"><button>Kodni ochish</button></form>
       ${license ? `<p class="note-line">${TARIFFS[license.plan].name}${license.name ? `, ${escape(license.name)}` : ''}. ${license.expired ? `Muddati ${escape(license.until)} da tugagan.` : license.until ? `${escape(license.until)} gacha ishlaydi.` : 'Muddatsiz.'}</p>` : ''}
       <p id="premium-note" role="status"></p>
-      ${TELEGRAM ? `<h3>Do'kon va firmalarga</h3><p>Mebel, rom, kafel yoki santexnika sotasizmi? Mahsulotingiz shu saytda o'z narxi bilan turadi, buyurtma to'g'ridan-to'g'ri sizning Telegramingizga boradi. <a target="_blank" rel="noopener" href="${telegram(TELEGRAM, "Salom! Do'konimni Uy loyiha saytiga qo'shmoqchiman.")}">Hamkor bo'lish</a></p>` : ''}`;
+      ${TELEGRAM ? `<h3>Do'kon va firmalarga</h3><p>Mebel, rom, kafel yoki santexnika sotasizmi? Mahsulotingiz shu saytda o'z narxi bilan turadi, buyurtma to'g'ridan-to'g'ri sizning Telegramingizga boradi. <a target="_blank" rel="noopener" href="${telegram(TELEGRAM, "Salom! Do'konimni Uychi saytiga qo'shmoqchiman.")}">Hamkor bo'lish</a></p>` : ''}`;
     for (const b of document.querySelectorAll('[data-premium="brand"]')) b.hidden = !can('brand');
   }
   root.addEventListener('submit', async (e) => {
