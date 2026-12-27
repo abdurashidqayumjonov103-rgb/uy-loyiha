@@ -16,6 +16,7 @@ import { STYLES } from './styles.js';
 import { bill, total, crewTime, compareWalls, report, asText, asCsv, money, tidy, number } from './cost.js';
 import { reportPanel, costTable, printable } from './report.js';
 import { tileIcon, wallIcon } from './tiles.js';
+import { shopLinks } from './premium.js';
 import { PLUMBING, PRODUCTS, PIPES, TILE_NOTES, TILE_RULES, WARM_FLOOR, YARD_RULES, BOILER_RULES } from './guide.js';
 
 const PANELS = [
@@ -333,6 +334,7 @@ export function createStudio(root, hooks) {
         <button type="button" data-act="close">Yopish</button>
       </span>
       ${opening && !state.swap ? sizeBox(it) : ''}
+      ${state.swap ? '' : shopLinks(it.type)}
       ${state.swap ? `<div class="swap" role="group" aria-label="O'rniga qo'yish">${swaps(it).map((t) => ware(t, 'swap')).join('')}</div>` : ''}
       ${state.swap || opening || ITEMS[it.type].fixed ? '' : swatches('item', COLORS.item, it.color, 'Buyum rangi')}`;
   }
@@ -1114,6 +1116,20 @@ export function createStudio(root, hooks) {
 
   return {
     viewer,
+    /** PDF uchun rasmlar. Tugagach odam turgan joyga qaytadi. */
+    async shoot(list, options) {
+      stopShow();
+      const hidden = root.hidden;
+      root.hidden = false;
+      const { room } = state;
+      try {
+        return await viewer.shoot(list, options);
+      } finally {
+        root.hidden = hidden;
+        setRoom(room);
+        if (building() || state.panel === 'crew') drawCrew();
+      }
+    },
     load(next) {
       ({ plan, input, design } = next);
       state.history = [];

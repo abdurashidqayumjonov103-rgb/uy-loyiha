@@ -13,7 +13,14 @@
   <header class="top">
     <h1>Uyingizni noldan o'zingiz quring</h1>
     <p>Yer o'lchamini kiriting, rejani tanlang va poydevordan hovligacha xohlaganingizdek ko'taring.</p>
+    <nav aria-label="Loyiha">
+      <button type="button" data-premium="saves">Loyihalarim</button>
+      <button type="button" data-premium="album">PDF paket</button>
+      <button type="button" data-premium="brand" hidden>Usta Pro</button>
+      <a href="#tariflar">Tariflar</a>
+    </nav>
   </header>
+  <div id="guest" class="guest" hidden></div>
 
   <main class="layout">
     <form id="form" class="panel" novalidate>
@@ -131,6 +138,8 @@
       <p class="warning">Bu reja tanlash uchun g'oya. Qurishdan oldin uni muhandis tekshirishi kerak: poydevor, devorlar va qoidalar bo'yicha.</p>
     </section>
   </main>
+
+  <section id="tariflar" class="tariff-part" aria-label="Tariflar"></section>
 
   <div id="print"></div>
   <noscript>Rejani chizish uchun brauzerda JavaScript yoqilgan bo'lishi kerak.</noscript>

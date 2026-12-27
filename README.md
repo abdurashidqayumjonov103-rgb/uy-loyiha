@@ -23,6 +23,19 @@ Pol, devor va tom materiallari haqiqiy suratlardan, mebelning ko'pi haqiqiy buyu
 
 Reja tanlash uchun g'oya beradi. Qurishdan oldin uni muhandis tekshirishi kerak.
 
+## Premium
+
+Uch tarif bor: Bepul, Loyiha paketi va Usta Pro. PDF paket (chizma, 3D rasmlar, ustalar, smeta), bir nechta loyihani saqlash, usta logotipi va mijozga havola shunga kiradi.
+
+`js/config.js` da sozlanadi:
+
+- `TELEGRAM`: buyurtma keladigan Telegram nomi. Bo'sh bo'lsa, sotib olish tugmalari chiqmaydi.
+- `TARIFFS`: narxlar va chegaralar.
+- `SHOPS`: hamkor do'konlar va ularning mahsulotlari.
+- `PUBLIC_KEY`: premium kodni tekshiradigan ochiq kalit. Kod yasaydigan maxfiy kalit sotuvchida turadi, bu repoga hech qachon qo'yilmaydi.
+
+Kod soxtalashtirib bo'lmaydigan qilib imzolanadi, lekin sayt serversiz ishlaydi: texnik odam o'z brauzerida tekshiruvni chetlab o'tishi mumkin. To'liq himoya va avtomatik to'lov uchun server kerak.
+
 ## Ishga tushirish
 
 O'rnatish shart emas, oddiy veb-server yetadi:
@@ -55,6 +68,9 @@ npm test
 - `js/heating.js`: tyopliy pol quvurlarining yo'li, qatori va metri
 - `js/cost.js`: material miqdori, narxlar, ish haqi va muddat. Narxlar taxminiy, sanasi `PRICE_DATE` da
 - `js/report.js`: hisobot oynasi va chop etish
+- `js/config.js`, `js/license.js`, `js/premium.js`: tariflar, premium kod va ularning oynalari
+- `js/album.js`: PDF paket
+- `js/share.js`: loyihani havolaga joylash
 - `js/styles.js`: remont turlari, rasmlari `assets/styles/` da
 - `js/site3d.js`, `js/tiles.js`: qurilish payti ko'rinishi, kafel naqshlari
 - `js/assets.js`: suratlar va skaner qilingan modellarni yuklaydi

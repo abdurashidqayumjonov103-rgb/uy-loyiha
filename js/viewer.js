@@ -556,8 +556,9 @@ export function createViewer(box, hooks) {
   /** Mebel o'zgardi: ko'zgudagi aks yangilansin. */
   const refurnish = () => rooms.forEach((r) => { r.side = -1; });
 
+  let shooting = null; // albom rasmlari ekrandan katta olinadi
   function resize() {
-    const { clientWidth: w, clientHeight: h } = box;
+    const { clientWidth: w, clientHeight: h } = shooting ? { clientWidth: shooting.w, clientHeight: shooting.h } : box;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -1395,12 +1396,69 @@ export function createViewer(box, hooks) {
       walk.pitch = clamp(Math.atan2(c.y, Math.hypot(c.x, c.z)), -0.7, 0.4);
       placeWalker();
     },
-    picture() {
+    /** Bir nechta joyni bitgan holida suratga oladi. onStep(n, jami) har rasmdan oldin; stop() true bo'lsa to'xtaydi. */
+    async shoot(list, { w = 1600, h = 1000, onStep = () => {}, stop = () => false, patience = 9000 } = {}) {
+      const nap = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+      const until = async (test, limit) => {
+        for (const end = performance.now() + limit; !stop() && !test() && performance.now() < end;) await nap(80);
+      };
+      const keep = { mode: view.mode, floor: view.floor, room: view.mode === 'walk' ? roomNow()?.id : null, walk: { ...walk }, at: camera.position.clone(), to: orbit.target.clone(), ratio: renderer.getPixelRatio(), work, workStep };
+      const done = [];
+      select(null);
+      try {
+        shooting = { w, h };
+        renderer.setPixelRatio(1);
+        this.setWork(null);
+        resize();
+        for (const shot of list) {
+          if (stop()) break;
+          onStep(done.length + 1, list.length);
+          if (shot.mode === 'walk') enter(shot.room);
+          else setMode(shot.mode, shot.floor ?? 0);
+          if (shot.mode === 'outside') {
+            const off = camera.position.clone().sub(orbit.target).multiplyScalar(0.78);
+            if (shot.back) off.applyAxisAngle(new Vector3(0, 1, 0), Math.PI * 0.85);
+            camera.position.copy(orbit.target).add(off);
+            orbit.update();
+          }
+          await until(() => ready && !loading(), 20000);
+          await nap(500);
+          // Xona nuri orqa fonda hisoblanadi, tayyor bo'lguncha kutiladi
+          if (shot.mode === 'walk') await until(() => rays.get(lit) && !rays.busy(), patience);
+          if (stop()) break;
+          shadows();
+          await nap(250);
+          done.push({ ...shot, src: this.picture('image/jpeg', 0.88) });
+        }
+      } finally {
+        shooting = null;
+        renderer.setPixelRatio(keep.ratio);
+        this.setWork(keep.work, keep.workStep);
+        resize();
+        if (keep.mode === 'walk') {
+          enter(keep.room ?? defaultRoom().id);
+          Object.assign(walk, keep.walk);
+          placeWalker();
+        } else {
+          setMode(keep.mode, keep.floor);
+          camera.position.copy(keep.at);
+          orbit.target.copy(keep.to);
+          orbit.update();
+        }
+        draw();
+      }
+      return done;
+    },
+    picture(type = 'image/png', quality = 1) {
       const was = outline.visible;
       outline.visible = false;
       light(false);
+      if (shadowDirty) {
+        renderer.shadowMap.needsUpdate = true;
+        shadowDirty = false;
+      }
       pipeline.render(scene, camera);
-      const url = canvas.toDataURL('image/png');
+      const url = canvas.toDataURL(type, quality);
       outline.visible = was;
       draw();
       return url;

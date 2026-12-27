@@ -7,6 +7,8 @@ import { createStudio } from './studio.js';
 import { isPriceKey } from './cost.js';
 import { yardPaths, furnishYard } from './garden.js';
 import { PLANTS, STEP, WORKS } from './works.js';
+import { createPremium } from './premium.js';
+import { unpack, escape } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -20,6 +22,7 @@ const store = loadStore(storage);
 store.prices = Object.fromEntries(Object.entries(store.prices ?? {}).filter(([k, v]) => isPriceKey(k) && Number.isFinite(v) && v > 0));
 const state = { input: null, plans: [], planId: null, floor: 0, view: 'outside', design: null };
 let studio = null;
+let guest = null; // havola bilan kelgan loyiha: odamning o'zinikini bosib ketmaydi
 
 /** "4,5" ham, "4.5" ham qabul qilinadi. Bo'sh maydon NaN bo'ladi. */
 function readNumber(value) {
@@ -67,9 +70,10 @@ function updateLotTotal({ lotW, lotD }) {
 const currentPlan = () => state.plans.find((p) => p.id === state.planId);
 
 function save() {
+  if (guest) return true;
   const key = state.design ? designKey(currentPlan(), state.input) : null;
   Object.assign(store, { input: state.input, planId: state.planId });
-  saveStore(storage, store, key, state.design);
+  return saveStore(storage, store, key, state.design);
 }
 
 // ---------- Ekran ----------
@@ -186,6 +190,59 @@ function update(keep = false) {
   $('status').textContent = `${res.plans.length} xil reja chizildi.`;
 }
 
+/** Saqlangan yoki havoladagi loyihani ochadi. */
+function openProject({ input, planId, design }) {
+  const res = generatePlans(input);
+  const plan = res.ok && res.plans.find((p) => p.id === planId);
+  const good = plan && checkDesign(plan, input, JSON.parse(JSON.stringify(design)));
+  if (!good) return false;
+  fillForm(input);
+  updateLotTotal(input);
+  showErrors([]);
+  $('empty').hidden = true;
+  $('result').hidden = false;
+  Object.assign(state, { input: readInput(), plans: res.plans, planId, floor: 0 });
+  store.designs[designKey(plan, state.input)] = good;
+  openPlan();
+  save();
+  return true;
+}
+
+/** #loyiha=... havolasi. Faqat ko'rish uchun, "O'zimga saqlash" bosilguncha hech narsa yozilmaydi. */
+async function openLink() {
+  if (!location.hash.startsWith('#loyiha=')) return;
+  const got = await unpack(location.hash.slice(8));
+  const bar = $('guest');
+  bar.hidden = false;
+  if (!got) {
+    bar.innerHTML = "<p>Bu havoladagi loyiha ochilmadi. Havola to'liq nusxalanmagan bo'lishi mumkin, yuborgan odamdan qaytadan so'rang.</p>";
+    return;
+  }
+  guest = got;
+  for (const k of Object.keys(store.prices)) delete store.prices[k];
+  Object.assign(store.prices, got.prices);
+  openProject(got);
+  const { company = '', phone = '' } = got.by ?? {};
+  const tel = phone.replace(/[^\d+]/g, '');
+  bar.innerHTML = `<p>${company ? `<b>${escape(company)}</b> siz uchun tayyorlagan loyiha.` : "Sizga yuborilgan loyihani ko'ryapsiz."}${tel ? ` <a href="tel:${tel}">${escape(phone)}</a>` : ''}</p>
+    <div class="actions"><button type="button" data-guest="keep">O'zimga saqlash</button><button type="button" data-guest="leave">O'z loyihamga qaytish</button></div>`;
+}
+$('guest').addEventListener('click', (e) => {
+  const what = e.target.closest('[data-guest]')?.dataset.guest;
+  if (!what) return;
+  if (what === 'keep') {
+    const mine = loadStore(storage); // o'z narxlari va kodi joyida qoladi
+    Object.assign(mine, { input: state.input, planId: state.planId });
+    if (!saveStore(storage, mine, designKey(currentPlan(), state.input), state.design)) {
+      $('guest').querySelector('p').textContent = "Saqlanmadi: brauzer xotirasi to'lgan yoki yopiq.";
+      return;
+    }
+  }
+  history.replaceState(null, '', location.pathname);
+  location.reload();
+});
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#loyiha=')) location.reload(); });
+
 // ---------- Hodisalar ----------
 
 let timer;
@@ -264,3 +321,20 @@ try {
   $('views').insertAdjacentHTML('afterend', '<p class="note">Bu brauzer 3D ko\'rsata olmadi, shuning uchun faqat chizma chiqdi. Brauzerni yangilab ko\'ring.</p>');
 }
 update();
+createPremium({
+  store,
+  save: () => {
+    if (!guest) return save();
+    const mine = loadStore(storage); // mehmonda faqat premium qismi yoziladi
+    return saveStore(storage, Object.assign(mine, { saves: store.saves, brand: store.brand, code: store.code }));
+  },
+  open: (p) => openProject(p),
+  get studio() { return studio; },
+  project: () => {
+    if (!state.input) return null;
+    const plan = currentPlan();
+    const { built, garden, items } = state.design;
+    return { input: state.input, plan, design: state.design, prices: store.prices, yard: built < STEP.hovli ? furnishYard(plan, state.input, garden) : items.filter((i) => i.floor < 0) };
+  },
+});
+openLink();

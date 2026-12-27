@@ -305,7 +305,92 @@ h4 { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
   #print section { break-inside: avoid; }
   #print th, #print td { padding: 0.15rem 0; }
   #print td { padding-left: 1rem; }
+
+  #print .album { position: relative; }
+  .album figure { margin: 0 0 0.6rem; break-inside: avoid; }
+  .album figure img { display: block; width: 100%; }
+  .album figcaption { padding-top: 0.2rem; font-size: 9pt; }
+  .album .page { break-after: page; break-inside: avoid; }
+  .album .page > h2, .album .start { margin: 0 0 0.6rem; font-size: 16pt; }
+  .album .plan, .album .site { display: block; width: 100%; max-height: 165mm; max-width: none; print-color-adjust: exact; }
+  .album .page .site { max-height: 225mm; }
+  .album tfoot { display: table-row-group; }
+  .album .rooms { margin-top: 0.8rem; font-size: 9pt; }
+  .album .cover header { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1.2rem; }
+  .album .cover header img { max-height: 22mm; max-width: 45mm; }
+  .album .cover header b, .album .cover header span { display: block; }
+  .album .cover header b { font-size: 14pt; }
+  #print .cover h1 { font-size: 28pt; }
+  .album .cover > p { margin-bottom: 0.8rem; }
+  .album .cover dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; margin: 1rem 0; }
+  .album .cover dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; border-bottom: 1px solid var(--chiziq); }
+  .album .cover dd { margin: 0; font-weight: 600; text-align: right; }
+  .album .sum { font-size: 14pt; font-weight: 700; }
+  .album .stage-cost h3 { margin: 1rem 0 0.2rem; }
+  .album .end { margin-top: 1.5rem; }
+  .album .mark { position: fixed; inset: 0; display: grid; place-items: center; font-size: 90pt; font-weight: 800; color: rgb(163 32 59 / 0.2); transform: rotate(-35deg); z-index: 5; }
 }
+@page { size: A4; margin: 14mm; }
+
+/* Tarif, saqlangan loyihalar, havola */
+.top nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.top nav > * { display: inline-grid; place-items: center; min-height: 44px; padding: 0 0.9rem; border: 1px solid #7f97c9; border-radius: 4px; background: none; color: var(--oq); font-weight: 600; text-decoration: none; cursor: pointer; }
+.top nav > *:hover { background: rgb(255 255 255 / 0.12); }
+.top nav > [hidden] { display: none; }
+.top :focus-visible { outline-color: var(--oq); }
+.guest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.8rem max(1rem, calc((100% - 1240px) / 2 + 1rem)); background: var(--oq); border-bottom: 2px solid var(--firuza); }
+.guest[hidden] { display: none; }
+.guest button, .sheet-box button, .tariff-part button {
+  min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--chiziq); border-radius: 4px; background: var(--oq); font-weight: 600; cursor: pointer;
+}
+.sheet-box button.main, .tariff-part button.main { background: var(--firuza); border-color: var(--firuza); color: var(--oq); }
+.sheet-box button:disabled { background: var(--osmon); border-color: var(--chiziq); color: var(--siyoh-och); cursor: default; }
+.sheet-box { width: min(38rem, calc(100% - 1.5rem)); max-height: 88dvh; padding: 0; border: 0; border-radius: 4px; color: var(--siyoh); }
+.sheet-box::backdrop { background: rgb(29 41 66 / 0.6); }
+.sheet-box header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.1rem; background: var(--oq); border-bottom: 1px solid var(--chiziq); }
+.box-body { display: grid; gap: 0.9rem; padding: 1.1rem; }
+.box-body > * { margin: 0; }
+.box-body .field { display: grid; gap: 0.3rem; font-size: 0.9rem; }
+.sheet-box input, .sheet-box textarea, .tariff-part input { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--siyoh-och); border-radius: 4px; background: var(--oq); font-size: 1rem; }
+.sheet-box textarea { font: 0.85rem/1.4 monospace; }
+.box-note, #premium-note { min-height: 1.5em; padding: 0 1.1rem 0.9rem; color: var(--firuza); font-weight: 600; }
+#premium-note { padding: 0.5rem 0 0; }
+.line { display: flex; gap: 0.5rem; }
+.line button { flex: none; }
+.sheet-box progress { width: 100%; accent-color: var(--firuza); }
+.saves { margin: 0; padding: 0; list-style: none; }
+.saves li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.7rem 0; border-bottom: 1px solid var(--chiziq); }
+.saves b, .saves small { display: block; }
+.saves small { color: var(--siyoh-och); font-size: 0.85rem; }
+.sheet-box .danger { color: var(--anor); }
+.logo { display: flex; align-items: center; gap: 1rem; }
+.logo img { max-height: 64px; max-width: 140px; }
+.tariff-part { max-width: 1240px; margin: 1rem auto 0; padding: 1.5rem 1rem 3rem; }
+.tariff-part > .actions { margin-top: 1.2rem; }
+.tariff-part > .line { max-width: 34rem; margin-top: 1.2rem; }
+.tariff-part > h3 { margin-top: 2rem; }
+.tariff-part > p { max-width: 65ch; }
+.scroll { overflow-x: auto; margin-top: 1rem; background: var(--oq); border-radius: 4px; }
+.tariffs { min-width: 640px; }
+.tariffs th, .tariffs td { padding: 0.8rem 1rem; vertical-align: top; }
+.tariffs tbody td, .tariffs thead th { width: 19%; text-align: left; white-space: normal; font-weight: 400; }
+.tariffs thead b, .tariffs thead span, .tariffs thead small { display: block; }
+.tariffs thead span { font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+.tariffs thead small { color: var(--siyoh-och); font-size: 0.85rem; }
+.tariffs .now { box-shadow: inset 0 3px 0 var(--firuza); }
+.tariffs tbody tr:last-child > * { border-bottom: 0; }
+@media (max-width: 620px) {
+  .scroll .tariffs { display: block; min-width: 0; }
+  .tariffs thead, .tariffs tbody { display: block; }
+  .tariffs tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--chiziq); }
+  .tariffs thead td { display: none; }
+  .tariffs tbody th { grid-column: 1 / -1; padding-bottom: 0; }
+  .tariffs tr > * { width: auto !important; border: 0; padding-inline: 0.75rem; }
+  .tariffs tbody td { padding-top: 0.2rem; font-weight: 600; }
+  .tariffs thead span { font-size: 1rem; }
+}
+.stage .shop { display: block; padding: 0.45rem 0.7rem; border: 1px solid var(--firuza); border-radius: 4px; color: var(--siyoh); text-decoration: none; font-size: 0.85rem; }
+.shop b, .shop span { display: block; }
 
 /* Natija */
 .variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
