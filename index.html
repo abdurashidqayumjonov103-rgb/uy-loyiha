@@ -11,6 +11,14 @@
   <meta name="theme-color" content="#20407f">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2320407f' d='M1 1h14v14H1z'/%3E%3Cpath fill='%23fff' d='M3 3h4v10H3zM9 3h4v4H9zM9 9h4v4H9z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Eski GitHub manzili: bu yerda loyihasi yo'q odam va mijoz havolalari darrov yangi manzilga o'tadi
+    if (location.hostname.endsWith('.github.io')) {
+      let own = false;
+      try { own = !!localStorage.getItem('uy-loyiha/v1'); } catch { /* xotira yopiq */ }
+      if (!own || location.hash.startsWith('#loyiha=')) location.replace('https://uychi-uz.pages.dev/' + location.hash);
+    }
+  </script>
 </head>
 <body>
   <header class="top">

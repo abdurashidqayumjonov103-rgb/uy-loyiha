@@ -1,7 +1,11 @@
 // Sotuvchi sozlaydigan joy: Telegram, narxlar va do'konlar.
 
+/** Saytning asosiy manzili. GitHub Pages dagi eski nusxada savdo yo'q, u odamni shu yerga yo'naltiradi. */
+export const SITE = 'https://uychi-uz.pages.dev/';
+export const isOldSite = (host = globalThis.location?.hostname ?? '') => host.endsWith('.github.io');
+
 /** Buyurtma keladigan Telegram nomi, @ belgisisiz. Bo'sh bo'lsa, sotib olish tugmalari chiqmaydi. */
-export const TELEGRAM = 'uychi_ad';
+export const TELEGRAM = isOldSite() ? '' : 'uychi_ad';
 
 /** Premium kodlarni tekshiradigan ochiq kalit. Maxfiy yarmi faqat sotuvchida, bu yerga yozilmaydi. */
 export const PUBLIC_KEY = { kty: 'EC', crv: 'P-256', x: 'XuehwhUx_yZZiu8WSAJ4mvW41uBVKBoXMTJ2islvH-U', y: '907ial7ek0V7riiJjtOaSu5PvwQvvAgbqt7VOrkBm1U' };

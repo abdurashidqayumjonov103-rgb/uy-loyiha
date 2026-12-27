@@ -8,7 +8,8 @@ import { isPriceKey } from './cost.js';
 import { yardPaths, furnishYard } from './garden.js';
 import { PLANTS, STEP, WORKS } from './works.js';
 import { createPremium } from './premium.js';
-import { unpack, escape } from './share.js';
+import { pack, unpack, escape } from './share.js';
+import { SITE, isOldSite } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -338,3 +339,13 @@ createPremium({
   },
 });
 openLink();
+
+/** Eski manzilda qolgan loyiha yangi manzilga havola ichida olib o'tiladi. */
+if (isOldSite() && !location.hash.startsWith('#loyiha=')) {
+  const bar = $('guest');
+  bar.hidden = false;
+  bar.innerHTML = `<p><b>Uychi yangi manzilga ko'chdi.</b> O'tsangiz, hozirgi uyingiz ham birga o'tadi, u yerda "O'zimga saqlash"ni bosing.</p><div class="actions"><button type="button" id="move">Yangi manzilga o'tish</button></div>`;
+  $('move').addEventListener('click', async () => {
+    location.href = state.input ? `${SITE}#loyiha=${await pack({ input: state.input, planId: state.planId, design: state.design, prices: store.prices })}` : SITE;
+  });
+}
