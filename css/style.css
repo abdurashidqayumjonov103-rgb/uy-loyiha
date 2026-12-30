@@ -490,5 +490,5 @@ td:last-child { font-weight: 600; padding-left: 0.75rem; }
 .surat-turns button { position: absolute; top: 50%; left: 0.6rem; min-width: 44px; font-size: 1.4rem; }
 .surat-turns button + button { left: auto; right: 0.6rem; }
 .surat-badge { left: 0.6rem; bottom: 0.6rem; max-width: calc(100% - 1.2rem); margin: 0; padding: 0.35rem 0.7rem; border-radius: 4px; background: rgb(16 22 36 / 0.78); color: var(--oq); font-size: 0.85rem; pointer-events: none; }
-.stage.photo-on .pad, .stage.photo-on .climb, .stage.photo-on .selection { display: none; }
+.stage.photo-on [data-act="undo"], .stage.photo-on .pad, .stage.photo-on .climb, .stage.photo-on .selection { display: none; }
 @media (prefers-reduced-motion: reduce) { .surat-layer, .surat-flat { transition: none; } }
