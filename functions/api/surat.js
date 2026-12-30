@@ -1,9 +1,10 @@
 // 3D ko'rinishdan suratdek rasm: Cloudflare Workers AI, FLUX.2 klein 4B. Kunlik bepul limit tugasa 429 qaytadi.
 const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
-const LIMIT = 600_000; // bayt
+const LIMIT = 1_500_000; // bayt
 const KEEP = 'Keep exactly the same camera angle, room or house shape, and the position, number, size and colour of every window, door, wall and object. Do not add or remove anything. No text, no watermark, no people.';
 const PROMPTS = {
   ichki: `Turn image 0, a computer render, into a real interior photograph taken by a professional photographer with a full-frame camera. Natural light, soft contact shadows, real wood grain, real fabric and leather texture, clean painted walls, subtle floor reflections. ${KEEP}`,
+  aylana: `Image 0 is a full 360 degree equirectangular panorama of a room, a computer render. Turn it into a real 360 degree equirectangular interior photograph taken by a professional photographer. Keep the equirectangular projection, every curve and the left and right edges exactly aligned. Natural light, soft contact shadows, real wood grain, real fabric and leather texture, clean painted walls, subtle floor reflections. ${KEEP}`,
   tashqi: `Turn image 0, a computer render, into a real photograph of this house taken with a professional camera in soft late-afternoon sun. Real plaster texture, real roof material, natural grass and dense real trees, glass reflecting the sky, realistic sky and soft shadows. The grey street in front stays a grey asphalt road with its white lane marks and paved sidewalk, lawns stay lawns, flat roofs stay flat, tiled roofs keep their colour. ${KEEP}`,
 };
 const no = (status, text) => Response.json({ error: text }, { status });
@@ -22,7 +23,7 @@ export async function onRequestPost({ request, env }) {
   ask.append('input_image_0', image);
   for (const [name, side] of [['width', 'w'], ['height', 'h']]) {
     const v = Number(form.get(side));
-    if (!Number.isInteger(v) || v < 256 || v > 1024 || v % 16) return no(400, 'O\'lcham noto\'g\'ri');
+    if (!Number.isInteger(v) || v < 256 || v > 2880 || v % 16) return no(400, 'O\'lcham noto\'g\'ri');
     ask.append(name, String(v));
   }
   const pack = new Response(ask);
