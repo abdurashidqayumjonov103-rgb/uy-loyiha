@@ -1,0 +1,35 @@
+// 3D ko'rinishdan suratdek rasm: Cloudflare Workers AI, FLUX.2 klein 4B. Kunlik bepul limit tugasa 429 qaytadi.
+const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+const LIMIT = 600_000; // bayt
+const KEEP = 'Keep exactly the same camera angle, room or house shape, and the position, number, size and colour of every window, door, wall and object. Do not add or remove anything. No text, no watermark, no people.';
+const PROMPTS = {
+  ichki: `Turn image 0, a computer render, into a real interior photograph taken by a professional photographer with a full-frame camera. Natural light, soft contact shadows, real wood grain, real fabric and leather texture, clean painted walls, subtle floor reflections. ${KEEP}`,
+  tashqi: `Turn image 0, a computer render, into a real photograph of this house taken with a professional camera in soft late-afternoon sun. Real plaster texture, real roof material, natural grass and dense real trees, glass reflecting the sky, realistic sky and soft shadows. ${KEEP}`,
+};
+const no = (status, text) => Response.json({ error: text }, { status });
+
+export async function onRequestPost({ request, env }) {
+  const origin = request.headers.get('origin');
+  if (origin && new URL(origin).host !== new URL(request.url).host) return no(403, 'Ruxsat yo\'q');
+  if (Number(request.headers.get('content-length')) > LIMIT) return no(413, 'Rasm juda katta');
+  let form;
+  try { form = await request.formData(); } catch { return no(400, 'Rasm kelmadi'); }
+  const image = form.get('rasm');
+  const prompt = Object.hasOwn(PROMPTS, form.get('joy')) && PROMPTS[form.get('joy')];
+  if (!prompt || !(image instanceof File) || image.size > LIMIT || !/^image\/(jpeg|png|webp)$/.test(image.type)) return no(400, 'Rasm noto\'g\'ri');
+  const ask = new FormData();
+  ask.append('prompt', prompt);
+  ask.append('input_image_0', image);
+  ask.append('width', '1024');
+  ask.append('height', '640');
+  const pack = new Response(ask);
+  try {
+    const { image: out } = await env.AI.run(MODEL, { multipart: { body: pack.body, contentType: pack.headers.get('content-type') } });
+    const bytes = Uint8Array.from(atob(out), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { 'content-type': bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', 'cache-control': 'no-store' } });
+  } catch (error) {
+    console.error('surat', error);
+    const busy = /limit|quota|neuron|4006|429/i.test(String(error));
+    return no(busy ? 429 : 502, busy ? 'Bugungi bepul suratlar tugadi' : `Surat chiqmadi: ${String(error).slice(0, 200)}`);
+  }
+}
