@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
   const prompt = Object.hasOwn(PROMPTS, form.get('joy')) && PROMPTS[form.get('joy')];
   if (!prompt || !(image instanceof File) || image.size > LIMIT || !/^image\/(jpeg|png|webp)$/.test(image.type)) return no(400, 'Rasm noto\'g\'ri');
   const roof = form.get('tom');
-  const facts = form.get('joy') === 'tashqi' ? (Object.hasOwn(ROOF_WORDS, roof) ? ` The main house in the middle has ${ROOF_WORDS[roof]}, its roof colour is ${colorWord(form.get('tomRang'))}, its walls are ${colorWord(form.get('devorRang'))}.` : '') : thingsText(form.get('buyumlar'));
+  const facts = form.get('joy') === 'tashqi' ? (Object.hasOwn(ROOF_WORDS, roof) ? ` The main house in the middle has ${ROOF_WORDS[roof]}, its roof colour is ${colorWord(form.get('tomRang'))}, its walls are ${colorWord(form.get('devorRang'))}. All neighbouring houses keep their own different roof colours of image 0.` : '') : thingsText(form.get('buyumlar'));
   const before = form.get('oldingi'); // shu uyning boshqa tomondan olingan surati
   const pair = before instanceof File && before.size < 200_000 && before.type === 'image/jpeg';
   const ask = new FormData();

@@ -3,7 +3,7 @@ export const ROOF_WORDS = {
   tekis: 'a flat roof with a low parapet, not tiled',
   profnastil: 'a new roof of painted profiled steel sheets with straight parallel ribs running down the slope, one even colour, not clay tiles',
   metcher: 'a new roof of painted metal tile sheets, one even colour',
-  shifer: 'a new clean roof of wavy light grey fibre-cement sheets, not clay tiles',
+  shifer: 'a new clean roof of matt neutral grey corrugated fibre-cement (slate) sheets with small round waves and visible horizontal rows of overlapping sheets, no shine, not metal, not blue, not clay tiles',
   bitum: 'flat asphalt shingles',
   cherepitsa: 'ceramic clay roof tiles',
 };
