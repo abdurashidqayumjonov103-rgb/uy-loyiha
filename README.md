@@ -71,6 +71,7 @@ npm test
 - `js/config.js`, `js/license.js`, `js/premium.js`: tariflar, premium kod va ularning oynalari
 - `js/album.js`: PDF paket
 - `js/share.js`: loyihani havolaga joylash
+- `tur.html`, `js/tur.js`, `css/tur.css`: namuna uyning 360° sayri. Suratlar oldindan Blender Cycles da chizilgan (`assets/tur/`), mijozning o'z uyini ko'rsatmaydi
 - `js/styles.js`: remont turlari, rasmlari `assets/styles/` da
 - `js/site3d.js`, `js/tiles.js`: qurilish payti ko'rinishi, kafel naqshlari
 - `js/assets.js`: suratlar va skaner qilingan modellarni yuklaydi

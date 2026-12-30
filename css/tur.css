@@ -1,0 +1,23 @@
+@font-face {
+  font-family: Onest;
+  src: url(../fonts/onest-latin-wght-normal.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; overflow: hidden; background: #1c2940; color: #fff; font: 400 1rem/1.4 Onest, system-ui, sans-serif; }
+:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+/* Yozuv yorug' devor ustida ham o'qilsin */
+header { position: fixed; inset: 0 0 auto; padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 2.5rem; background: linear-gradient(rgb(16 22 36 / 0.82), rgb(16 22 36 / 0.6) 65%, transparent); pointer-events: none; }
+h1, p { margin: 0; }
+h1 { margin-top: 0.4rem; font-size: 1.35rem; line-height: 1.2; }
+header p { font-size: 0.9rem; }
+header a { display: inline-grid; place-items: center; min-height: 44px; padding: 0 0.9rem; border: 1px solid rgb(255 255 255 / 0.6); border-radius: 4px; color: #fff; font-weight: 600; text-decoration: none; pointer-events: auto; }
+#say { position: fixed; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); padding: 0.5rem 0.9rem; border-radius: 4px; background: rgb(16 22 36 / 0.82); text-align: center; pointer-events: none; }
+#say:empty { display: none; }
+nav { position: fixed; inset: auto 0 0; display: flex; gap: 0.5rem; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); overflow-x: auto; background: rgb(16 22 36 / 0.82); }
+nav button { flex: none; min-height: 44px; padding: 0 0.9rem; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 4px; background: none; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+nav button[aria-pressed='true'] { background: #fff; color: #1c2940; }
+@media (min-width: 700px) { nav { justify-content: center; } }

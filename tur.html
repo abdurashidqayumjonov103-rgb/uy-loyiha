@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Uychi: uy ichida 360° sayr</title>
+  <meta name="description" content="Uychi saytida qurilgan namuna uyning xonalari suratdek ko'rinishda: xonadan xonaga o'ting va atrofga qarang.">
+  <meta name="theme-color" content="#1c2940">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2320407f' d='M1 1h14v14H1z'/%3E%3Cpath fill='%23fff' d='M3 3h4v10H3zM9 3h4v4H9zM9 9h4v4H9z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/tur.css">
+</head>
+<body>
+  <canvas id="look" tabindex="0" role="application" aria-label="Xona ko'rinishi. Aylantirish uchun suring yoki strelkalarni bosing, plyus va minus yaqinlashtiradi."></canvas>
+  <header>
+    <a href="./">Uy qurishga qaytish</a>
+    <h1>Namuna uy</h1>
+    <p>Uychi saytida qurilgan uy, alohida dasturda suratdek chizilgan.</p>
+  </header>
+  <p id="say" role="status">Yuklanmoqda…</p>
+  <nav id="rooms" aria-label="Xonalar"></nav>
+  <noscript>Sayrni ko'rish uchun brauzerda JavaScript yoqilgan bo'lishi kerak.</noscript>
+  <script type="module" src="js/tur.js"></script>
+</body>
+</html>
