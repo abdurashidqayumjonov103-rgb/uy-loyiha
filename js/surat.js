@@ -119,7 +119,7 @@ export function createSurat(stage, view) {
   function lay(photo) {
     over.src = photo.url;
     over.classList.add('on');
-    say('Surat. 3D ga qaytish uchun suring');
+    say('Surat. Sursangiz, 3D ga qaytadi');
   }
   /** Ko'rinish to'xtab tursa, 3D o'rnida surat chiqadi. */
   function watch() {
@@ -187,5 +187,5 @@ export function createSurat(stage, view) {
   }
   box.addEventListener('close', () => { job++; });
   box.addEventListener('click', (e) => { if (e.target.closest('[data-do="close"]')) box.close(); });
-  return { open };
+  return { open, hide };
 }

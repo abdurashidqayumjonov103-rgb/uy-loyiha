@@ -53,8 +53,8 @@ export function createStudio(root, hooks) {
       <div class="overlay top-left"><select id="room-select" aria-label="Xona tanlash"></select></div>
       <div class="overlay top-right">
         <button type="button" data-act="undo">Bekor qilish</button>
-        <button type="button" class="main" data-act="surat">Haqiqiy surat</button>
-        <button type="button" data-act="photo">Rasm saqlash</button>
+        <button type="button" class="main" data-act="surat">Surat</button>
+        <button type="button" class="wide-only" data-act="photo">3D rasm</button>
         <button type="button" data-act="full">Katta ekran</button>
       </div>
       <div class="overlay pad" id="pad" hidden>
@@ -137,6 +137,7 @@ export function createStudio(root, hooks) {
 
   function changed() {
     edits++;
+    surat.hide();
     hooks.onChange(design);
     drawSelection();
   }
@@ -1168,6 +1169,7 @@ export function createStudio(root, hooks) {
       else drawPanel();
     },
     show(mode, floor) {
+      surat.hide();
       viewer.setMode(mode, floor);
       const here = plan.floors[floor].rooms;
       if (!here.some((r) => r.id === state.room)) setRoom((here.find((r) => r.type === 'living') ?? here.find((r) => r.type === 'bedroom') ?? here[0]).id);

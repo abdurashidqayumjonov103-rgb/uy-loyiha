@@ -72,7 +72,7 @@ npm test
 - `js/report.js`: hisobot oynasi va chop etish
 - `js/config.js`, `js/license.js`, `js/premium.js`: tariflar, premium kod va ularning oynalari
 - `js/album.js`: PDF paket
-- `js/surat.js`, `functions/api/surat.js`: "Haqiqiy surat" tugmasi. 3D kadrni Cloudflare Workers AI suratdek qiladi (`wrangler.toml` dagi `AI`). Kunlik bepul limit umumiy, bitta qurilmaga `DAILY` ta
+- `js/surat.js`, `functions/api/surat.js`: "Surat". 3D kadrni Cloudflare Workers AI suratdek qiladi (`wrangler.toml` dagi `AI`). Kunlik bepul limit umumiy, bitta qurilmaga `DAILY` ta
 - `js/share.js`: loyihani havolaga joylash
 - `tur.html`, `js/tur.js`, `css/tur.css`: namuna uyning 360° sayri. Suratlar oldindan Blender Cycles da chizilgan (`assets/tur/`), mijozning o'z uyini ko'rsatmaydi
 - `js/styles.js`: remont turlari, rasmlari `assets/styles/` da
