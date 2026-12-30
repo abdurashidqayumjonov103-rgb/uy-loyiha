@@ -11,7 +11,7 @@ import {
 } from './geometry.js';
 import { clampToYard } from './furnish.js';
 import { fitOnWall } from './design.js';
-import { buildHouse, buildLand, trimGrass, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
+import { buildHouse, buildLand, trimGrass, warmRoofs, buildItem, placeItem, disposeTree, floorY, CUT } from './house3d.js';
 import { preload } from './models.js';
 import { present, STEP } from './works.js';
 import { SKY_TURN, loadSky, settled, loading, setGpu, whenModel } from './assets.js';
@@ -789,6 +789,7 @@ export function createViewer(box, hooks) {
     ready = true;
     if (dirtyLight) rebake(false);
     hooks.onBusy(null);
+    setTimeout(warmRoofs, 3000);
     draw();
   };
   function load(next, stage = null) {

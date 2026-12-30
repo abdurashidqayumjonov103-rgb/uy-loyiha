@@ -432,6 +432,8 @@ const roofMat = ({ roofKind = 'profnastil', roofColor }, double = false) => {
   const { texture, metal = 0 } = ROOF_KINDS[roofKind];
   return mat(roofColor, { map: texture, metal, double, yard: true });
 };
+/** Tom teksturalarini oldindan yuklaydi: tur almashtirilganda tom bir lahza qorayib qolmasin. */
+export const warmRoofs = () => { for (const [roofKind, { color }] of Object.entries(ROOF_KINDS)) roofMat({ roofKind, roofColor: color }); };
 function buildRoof(plan, design, stage, step = null, chimney = true) {
   const { w, d } = plan.house;
   const { roof, roofColor } = design.house;

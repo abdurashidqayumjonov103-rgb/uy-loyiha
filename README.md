@@ -62,6 +62,8 @@ npm test
 - `js/garden.js`, `js/yard.js`: hovli rejasi va landshaft, garaj, basseyn shakllari
 - `js/service.js`: qozonxona, kirxona, bolalar va sport xonasi jihozlari
 - `js/ready.js`: "Nima yetishmaydi?" ro'yxati
+- `tools/build-tom.py`: profnastil, metallocherepitsa, shifer va bitum tom teksturalarini yasaydi (`ROOF_KINDS`)
+- `js/surat-nomlar.js`: AI ga aytiladigan buyum, tom va rang nomlari
 - `js/spots.js`: shiftdagi mayda chiroqlarning joylashuvi (ko'rinishi, nuri va soyasi shundan)
 - `tools/build-archa.py`: archa parket teksturasini yasaydi
 - `js/tone.js`: xona rangiga qarab yorug'lik moslashuvi

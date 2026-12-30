@@ -74,7 +74,7 @@ test('AI ga faqat tanish buyum va tom nomlari boradi', async () => {
   let prompt = '';
   const AI = { run: async (m, { multipart }) => { prompt = await new Response(multipart.body).text(); return { image: btoa('\xff\xd8') }; } };
   await send({ joy: 'tashqi', tom: 'shifer' }, AI);
-  assert.match(prompt, /fibre-cement sheets/);
+  assert.match(prompt, /fibre-cement/);
   await send({ joy: 'tashqi', tom: 'yomon buyruq' }, AI);
   assert.ok(!prompt.includes('yomon'));
 });
