@@ -86,7 +86,6 @@ export function createStudio(root, hooks) {
   const stage = $('stage');
   const state = { panel: 'add', group: 'trend', room: null, history: [], swap: false, climbing: false, work: 0, step: 0, playing: null, shelf: 'living', page: 'pul', open: new Set(), outside: true };
   const { prices } = hooks;
-  const surat = createSurat();
   let plan;
   let input;
   let design;
@@ -114,6 +113,16 @@ export function createStudio(root, hooks) {
     },
   });
 
+  // Uy bitgach, ko'rinish to'xtagan joyda 3D o'rniga surat o'zi chiqadi
+  let edits = 0;
+  const surat = createSurat(stage, {
+    pose: () => (plan ? `${edits}|${viewer.pose()}` : ''),
+    rested: () => viewer.rested(),
+    place: () => (!plan || building() || viewer.view.selected || viewer.view.mode === 'top' ? null : viewer.view.mode === 'walk' ? 'ichki' : 'tashqi'),
+    scene: () => `${plan.id}|${design.style}|${viewer.view.mode}|${viewer.view.mode === 'walk' ? state.room : ''}`,
+    picture: () => viewer.picture('image/jpeg', 0.95),
+  });
+
   const allRooms = () => plan.floors.flatMap((f, floor) => f.rooms.map((room) => ({ floor, room })));
   const current = () => allRooms().find((r) => r.room.id === state.room);
 
@@ -127,6 +136,7 @@ export function createStudio(root, hooks) {
   const syncUndo = () => { root.querySelector('[data-act="undo"]').disabled = !state.history.length; };
 
   function changed() {
+    edits++;
     hooks.onChange(design);
     drawSelection();
   }
@@ -445,7 +455,7 @@ export function createStudio(root, hooks) {
     else if (name === 'close') viewer.select(null);
     else if (name === 'surat') {
       if (viewer.view.mode === 'top') toast("Surat uchun \"Tashqaridan\" yoki \"Ichkaridan\" ko'rinishini tanlang.");
-      else surat.take(viewer.picture('image/jpeg', 0.95), viewer.view.mode === 'walk' ? 'ichki' : 'tashqi');
+      else surat.open();
     } else if (name === 'photo') {
       const a = document.createElement('a');
       a.href = viewer.picture();
@@ -1140,6 +1150,7 @@ export function createStudio(root, hooks) {
     load(next) {
       ({ plan, input, design } = next);
       state.history = [];
+      edits++;
       syncUndo();
       const rooms = plan.floors[0].rooms;
       state.room = rooms.find((r) => r.type === 'living').id;

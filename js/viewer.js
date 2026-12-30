@@ -1340,6 +1340,10 @@ export function createViewer(box, hooks) {
 
   return {
     view,
+    /** Kamera turgan joy: o'zgarmasa, ekrandagi kadr ham o'zgarmagan. */
+    pose: () => [view.mode, view.floor, canvas.width, canvas.height, ...[...camera.position.toArray(), ...camera.quaternion.toArray()].map((v) => v.toFixed(3))].join(),
+    /** Mebel yuklangan va xona nuri hisoblab bo'lingan. */
+    rested: () => ready && !loading() && performance.now() > busyUntil && (view.mode !== 'walk' || (Boolean(rays.get(lit)) && !rays.busy())),
     load,
     setMode,
     enter,
