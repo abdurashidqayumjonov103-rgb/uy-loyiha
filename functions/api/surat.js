@@ -4,7 +4,7 @@ const LIMIT = 600_000; // bayt
 const KEEP = 'Keep exactly the same camera angle, room or house shape, and the position, number, size and colour of every window, door, wall and object. Do not add or remove anything. No text, no watermark, no people.';
 const PROMPTS = {
   ichki: `Turn image 0, a computer render, into a real interior photograph taken by a professional photographer with a full-frame camera. Natural light, soft contact shadows, real wood grain, real fabric and leather texture, clean painted walls, subtle floor reflections. ${KEEP}`,
-  tashqi: `Turn image 0, a computer render, into a real photograph of this house taken with a professional camera in soft late-afternoon sun. Real plaster texture, real roof material, natural grass and dense real trees, glass reflecting the sky, realistic sky and soft shadows. ${KEEP}`,
+  tashqi: `Turn image 0, a computer render, into a real photograph of this house taken with a professional camera in soft late-afternoon sun. Real plaster texture, real roof material, natural grass and dense real trees, glass reflecting the sky, realistic sky and soft shadows. The grey street in front stays a grey asphalt road with its white lane marks and paved sidewalk, lawns stay lawns, flat roofs stay flat, tiled roofs keep their colour. ${KEEP}`,
 };
 const no = (status, text) => Response.json({ error: text }, { status });
 

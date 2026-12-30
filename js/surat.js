@@ -119,7 +119,7 @@ export function createSurat(stage, view) {
   function lay(photo) {
     over.src = photo.url;
     over.classList.add('on');
-    say('Surat. Sursangiz, 3D ga qaytadi');
+    say('Surat');
   }
   /** Ko'rinish to'xtab tursa, 3D o'rnida surat chiqadi. */
   function watch() {
