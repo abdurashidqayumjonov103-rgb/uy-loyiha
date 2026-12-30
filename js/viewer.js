@@ -18,6 +18,7 @@ import { SKY_TURN, loadSky, settled, loading, setGpu, whenModel } from './assets
 import { setTap, setSky, glassUniform, isOutdoor } from './materials.js';
 import { createLight, giUniforms, lit as teach } from './gi.js';
 import { downlights, nearest } from './spots.js';
+import { CUBE, unwrap } from './aylana.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
@@ -1340,6 +1341,70 @@ export function createViewer(box, hooks) {
 
   return {
     view,
+    /**
+     * Turgan xonaning aylana kadri (2:1): 6 tomonga qarab olinadi. {canvas, yaw}: yaw - hozir qaralayotgan tomon.
+     * Nuqta xona o'rtasiga yaqin, lekin mebel ichida emas.
+     */
+    panorama(width = 2048, side = 1024) {
+      const room = roomNow();
+      if (!room) return null;
+      const tall = design.items.filter((v) => v.floor === view.floor && ['floor', 'wall'].includes(ITEMS[v.type].place) && ITEMS[v.type].h > 0.5 && here(v.type)).map(footprint);
+      let best = { score: -Infinity, x: room.x + room.w / 2, y: room.y + room.d / 2 };
+      for (let i = 0; i <= 16; i++) {
+        for (let j = 0; j <= 16; j++) {
+          const [x, y] = [room.x + (room.w * (i + 0.5)) / 17, room.y + (room.d * (j + 0.5)) / 17];
+          if (!free(x, y)) continue;
+          const near = Math.min(1.1, x - room.x, room.x + room.w - x, y - room.y, room.y + room.d - y, ...tall.map((f) => Math.hypot(Math.max(f.x - x, 0, x - f.x - f.w), Math.max(f.y - y, 0, y - f.y - f.d))));
+          const score = near * 3 - Math.hypot(x - room.x - room.w / 2, y - room.y - room.d / 2);
+          if (score > best.score) best = { score, x, y };
+        }
+      }
+      const eye = new PerspectiveCamera(90, 1, 0.08, 400);
+      const at = new Vector3(home.position.x + best.x, floorY(view.floor) + EYE - 0.1, home.position.z + best.y);
+      const ratio = renderer.getPixelRatio();
+      const was = outline.visible;
+      outline.visible = false;
+      light(false);
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+      shooting = { w: side, h: side };
+      renderer.setPixelRatio(1);
+      resize();
+      const faces = [];
+      try {
+        const flat = Object.assign(document.createElement('canvas'), { width: side, height: side }).getContext('2d', { willReadFrequently: true });
+        for (const [x, y, z] of CUBE) {
+          eye.position.copy(at);
+          eye.up.set(0, y ? 0 : 1, y);
+          eye.lookAt(at.x + x, at.y + y, at.z + z);
+          eye.updateMatrixWorld(true);
+          pipeline.render(scene, eye, { edge: 0 });
+          flat.drawImage(canvas, 0, 0);
+          faces.push(flat.getImageData(0, 0, side, side).data);
+        }
+      } finally {
+        shooting = null;
+        renderer.setPixelRatio(ratio);
+        outline.visible = was;
+        resize();
+      }
+      return { canvas: unwrap(faces, side, width), yaw: walk.yaw };
+    },
+    /** Uyning to'rt tomonidan biri: hozirgi ko'rinish step marta 90 gradusga aylantiriladi. */
+    corner(step) {
+      const eye = camera.clone();
+      eye.position.sub(orbit.target).applyAxisAngle(new Vector3(0, 1, 0), (step * Math.PI) / 2).add(orbit.target);
+      eye.lookAt(orbit.target);
+      eye.updateMatrixWorld(true);
+      const was = outline.visible;
+      outline.visible = false;
+      light(false);
+      pipeline.render(scene, eye);
+      const url = canvas.toDataURL('image/jpeg', 0.95);
+      outline.visible = was;
+      draw();
+      return url;
+    },
     /** Kamera turgan joy: o'zgarmasa, ekrandagi kadr ham o'zgarmagan. */
     pose: () => [view.mode, view.floor, canvas.width, canvas.height, ...[...camera.position.toArray(), ...camera.quaternion.toArray()].map((v) => v.toFixed(3))].join(),
     /** Mebel yuklangan va xona nuri hisoblab bo'lingan. */

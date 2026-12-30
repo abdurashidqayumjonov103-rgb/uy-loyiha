@@ -53,8 +53,8 @@ export function createStudio(root, hooks) {
       <div class="overlay top-left"><select id="room-select" aria-label="Xona tanlash"></select></div>
       <div class="overlay top-right">
         <button type="button" data-act="undo">Bekor qilish</button>
-        <button type="button" class="main" data-act="surat">Surat</button>
-        <button type="button" class="wide-only" data-act="photo">3D rasm</button>
+        <button type="button" class="main" data-act="surat" hidden>Surat</button>
+        <button type="button" data-act="photo">Saqlash</button>
         <button type="button" data-act="full">Katta ekran</button>
       </div>
       <div class="overlay pad" id="pad" hidden>
@@ -113,15 +113,25 @@ export function createStudio(root, hooks) {
     },
   });
 
-  // Uy bitgach, ko'rinish to'xtagan joyda 3D o'rniga surat o'zi chiqadi
+  // Bitgan uy surat bo'lib ko'rinadi. O'zgartirish 3D da: odam biror narsani o'zgartirsa, 3D ga qaytadi.
   let edits = 0;
   const surat = createSurat(stage, {
-    pose: () => (plan ? `${edits}|${viewer.pose()}` : ''),
+    built: () => Boolean(plan) && !building(),
+    mode: () => viewer.view.mode,
+    scene: () => (plan ? [plan.id, edits, viewer.view.mode, viewer.view.mode === 'walk' ? state.room : '', stage.clientWidth, stage.clientHeight].join('|') : ''),
     rested: () => viewer.rested(),
-    place: () => (!plan || building() || viewer.view.selected || viewer.view.mode === 'top' ? null : viewer.view.mode === 'walk' ? 'ichki' : 'tashqi'),
-    scene: () => `${plan.id}|${design.style}|${viewer.view.mode}|${viewer.view.mode === 'walk' ? state.room : ''}`,
-    picture: () => viewer.picture('image/jpeg', 0.95),
-  });
+    panorama: () => viewer.panorama(),
+    corner: (n) => viewer.corner(n),
+  }, (photo) => stage.classList.toggle('photo-on', photo));
+  function editMode() {
+    surat.set(false);
+    syncSurat();
+  }
+  function syncSurat() {
+    const b = root.querySelector('[data-act="surat"]');
+    b.textContent = surat.isOn() ? "O'zgartirish" : 'Surat';
+    b.hidden = building();
+  }
 
   const allRooms = () => plan.floors.flatMap((f, floor) => f.rooms.map((room) => ({ floor, room })));
   const current = () => allRooms().find((r) => r.room.id === state.room);
@@ -137,7 +147,7 @@ export function createStudio(root, hooks) {
 
   function changed() {
     edits++;
-    surat.hide();
+    editMode();
     hooks.onChange(design);
     drawSelection();
   }
@@ -455,9 +465,12 @@ export function createStudio(root, hooks) {
     }
     else if (name === 'close') viewer.select(null);
     else if (name === 'surat') {
-      if (viewer.view.mode === 'top') toast("Surat uchun \"Tashqaridan\" yoki \"Ichkaridan\" ko'rinishini tanlang.");
-      else surat.open();
-    } else if (name === 'photo') {
+      surat.set(!surat.isOn());
+      syncSurat();
+      if (surat.isOn() && viewer.view.mode === 'top') hooks.onView('outside', 0);
+      viewer.select(null);
+    } else if (name === 'photo' && stage.classList.contains('photo-on')) surat.save();
+    else if (name === 'photo') {
       const a = document.createElement('a');
       a.href = viewer.picture();
       a.download = 'uy-loyiha.png';
@@ -633,6 +646,8 @@ export function createStudio(root, hooks) {
   function finishHouse(message) {
     design.built = WORKS.length;
     changed();
+    surat.set(true);
+    syncSurat();
     openPanel('add');
     hooks.onView('outside', 0);
     toast(message);
@@ -1162,6 +1177,8 @@ export function createStudio(root, hooks) {
       clearTimeout(state.playing);
       state.playing = null;
       state.step = 0;
+      surat.set(!site);
+      syncSurat();
       viewer.load(next, site ? state.work : null);
       drawRooms();
       drawSelection();
@@ -1169,7 +1186,6 @@ export function createStudio(root, hooks) {
       else drawPanel();
     },
     show(mode, floor) {
-      surat.hide();
       viewer.setMode(mode, floor);
       const here = plan.floors[floor].rooms;
       if (!here.some((r) => r.id === state.room)) setRoom((here.find((r) => r.type === 'living') ?? here.find((r) => r.type === 'bedroom') ?? here[0]).id);

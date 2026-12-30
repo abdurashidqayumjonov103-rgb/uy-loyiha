@@ -18,12 +18,15 @@ export async function onRequestPost({ request, env }) {
   const image = form.get('rasm');
   const prompt = Object.hasOwn(PROMPTS, form.get('joy')) && PROMPTS[form.get('joy')];
   if (!prompt || !(image instanceof File) || image.size > LIMIT || !/^image\/(jpeg|png|webp)$/.test(image.type)) return no(400, 'Rasm noto\'g\'ri');
+  const before = form.get('oldingi'); // shu uyning boshqa tomondan olingan surati
+  const pair = before instanceof File && before.size < 200_000 && before.type === 'image/jpeg';
   const ask = new FormData();
-  ask.append('prompt', prompt);
+  ask.append('prompt', pair ? `${prompt} Image 1 is an earlier photograph of the same house from another side: use exactly the same roof, wall, fence and ground materials, colours, light and weather as in image 1, but keep the view and shapes of image 0.` : prompt);
   ask.append('input_image_0', image);
+  if (pair) ask.append('input_image_1', before);
   for (const [name, side] of [['width', 'w'], ['height', 'h']]) {
     const v = Number(form.get(side));
-    if (!Number.isInteger(v) || v < 256 || v > 2880 || v % 16) return no(400, 'O\'lcham noto\'g\'ri');
+    if (!Number.isInteger(v) || v < 256 || v > 2048 || v % 16) return no(400, 'O\'lcham noto\'g\'ri');
     ask.append(name, String(v));
   }
   const pack = new Response(ask);

@@ -1,0 +1,251 @@
+// Aylana (360 daraja) suratni ko'rsatadi: barmoq, sichqoncha va strelkalar bilan qaraladi.
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const VERT = 'attribute vec2 a; varying vec2 v; void main() { v = a; gl_Position = vec4(a, 0.0, 1.0); }';
+const FRAG = `
+  precision highp float;
+  varying vec2 v;
+  uniform sampler2D t;
+  uniform vec2 lens, turn;
+  void main() {
+    vec3 d = normalize(vec3(v * lens, 1.0));
+    float c = cos(turn.y), s = sin(turn.y);
+    d = vec3(d.x, c * d.y + s * d.z, c * d.z - s * d.y);
+    float a = atan(d.x, d.z) + turn.x;
+    gl_FragColor = vec4(texture2D(t, vec2(fract(a / 6.2831853 + 0.5), 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265)).rgb, 1.0);
+  }`;
+
+
+/** canvas ustida aylana surat. onTouch - odam birinchi marta tegdi. WebGL bo'lmasa null. */
+export function createSphere(canvas, onTouch = () => {}) {
+  const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const place = gl.getAttribLocation(program, 'a');
+  gl.enableVertexAttribArray(place);
+  gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0);
+  const lens = gl.getUniformLocation(program, 'lens');
+  const turn = gl.getUniformLocation(program, 'turn');
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+  const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+
+  let yaw = 0;
+  let pitch = -0.06;
+  let fov = 1.45;
+  let speed = [0, 0];
+  let frame = 0;
+  let shown = false;
+  const fingers = new Map();
+  let gap = 0;
+
+  function draw() {
+    frame = 0;
+    if (!shown) return;
+    const k = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * k);
+    const h = Math.round(canvas.clientHeight * k);
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    if (!fingers.size) {
+      yaw += speed[0];
+      pitch += speed[1];
+      speed = speed.map((x) => (Math.abs(x) < 1e-4 ? 0 : x * 0.92));
+    }
+    pitch = clamp(pitch, -1.35, 1.35);
+    const y = Math.tan(fov / 2) / Math.max(w, h);
+    gl.viewport(0, 0, w, h);
+    gl.uniform2f(lens, y * w, y * h);
+    gl.uniform2f(turn, yaw, pitch);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!fingers.size && (speed[0] || speed[1])) ask();
+  }
+  const ask = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+  const zoom = (k) => { fov = clamp(fov * k, 0.6, 1.9); ask(); };
+  canvas.addEventListener('pointerdown', (e) => {
+    onTouch();
+    canvas.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    gap = 0;
+    speed = [0, 0];
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const old = fingers.get(e.pointerId);
+    if (!old) return;
+    if (fingers.size === 1) {
+      const k = fov / Math.max(canvas.clientWidth, canvas.clientHeight);
+      speed = [(old[0] - e.clientX) * k, (e.clientY - old[1]) * k];
+      yaw += speed[0];
+      pitch += speed[1];
+    }
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size === 2) {
+      const [a, b] = [...fingers.values()];
+      const now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (gap && now) zoom(gap / now);
+      gap = now;
+      speed = [0, 0];
+    }
+    ask();
+  });
+  const lift = (e) => { fingers.delete(e.pointerId); gap = 0; ask(); };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); onTouch(); zoom(e.deltaY > 0 ? 1.06 : 0.94); }, { passive: false });
+  canvas.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: [-0.03, 0], ArrowRight: [0.03, 0], ArrowUp: [0, 0.03], ArrowDown: [0, -0.03] }[e.key];
+    if (step) speed = step;
+    else if (e.key === '+' || e.key === '=') zoom(0.9);
+    else if (e.key === '-') zoom(1.1);
+    else return;
+    e.preventDefault();
+    onTouch();
+    ask();
+  });
+  window.addEventListener('resize', ask);
+
+  return {
+    /** Suratni qo'yadi va shu tomonga qaraydi. */
+    set(source, to = 0, down = -0.06) {
+      let image = source;
+      if (image.width > limit) {
+        image = Object.assign(document.createElement('canvas'), { width: limit, height: limit / 2 });
+        image.getContext('2d').drawImage(source, 0, 0, limit, limit / 2);
+      }
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+      [yaw, pitch, speed, shown] = [to, down, [0, 0], true];
+      ask();
+    },
+    redraw: ask,
+  };
+}
+
+// ---------- Aylana surat tayyorlash ----------
+
+/** Kub tomonlari: old, o'ng, orqa, chap, tepa, past. */
+export const CUBE = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 1, 0], [0, -1, 0]];
+
+/** Oltita kvadrat kadrni (RGBA) bitta 2:1 aylana suratga yoyadi. O'rtasi - oldinga (-z). */
+export function sample(faces, side, lon, lat) {
+  const [x, y, z] = [Math.sin(lon) * Math.cos(lat), Math.sin(lat), -Math.cos(lon) * Math.cos(lat)];
+  const [ax, ay, az] = [Math.abs(x), Math.abs(y), Math.abs(z)];
+  let f, u, v, d;
+  if (ay >= ax && ay >= az) [f, u, v, d] = y > 0 ? [4, x, z, ay] : [5, x, -z, ay];
+  else if (az >= ax) [f, u, v, d] = z < 0 ? [0, x, y, az] : [2, -x, y, az];
+  else [f, u, v, d] = x > 0 ? [1, z, y, ax] : [3, -z, y, ax];
+  const px = clamp(Math.floor(((u / d + 1) / 2) * side), 0, side - 1);
+  const py = clamp(Math.floor(((1 - v / d) / 2) * side), 0, side - 1);
+  return [f, (py * side + px) * 4];
+}
+export function unwrap(faces, side, width) {
+  const height = width / 2;
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const c = canvas.getContext('2d');
+  const out = c.createImageData(width, height);
+  for (let j = 0; j < height; j++) {
+    const lat = (0.5 - (j + 0.5) / height) * Math.PI;
+    for (let i = 0; i < width; i++) {
+      const [f, at] = sample(faces, side, ((i + 0.5) / width - 0.5) * 2 * Math.PI, lat);
+      const o = (j * width + i) * 4;
+      for (let a = 0; a < 3; a++) out.data[o + a] = faces[f][at + a];
+      out.data[o + 3] = 255;
+    }
+  }
+  c.putImageData(out, 0, 0);
+  return canvas;
+}
+
+/** Eng bo'sh ustun: aylananing cheti shu yerga keltiriladi, chok stol yoki eshik ustiga tushmaydi. */
+export function calmColumn({ data, width, height }, wide = 9) {
+  const busy = new Float64Array(width);
+  for (let i = 0; i < width; i++) {
+    const next = (i + 1) % width;
+    for (let j = Math.floor(height * 0.2); j < height * 0.85; j++) {
+      for (let a = 0; a < 3; a++) busy[i] += Math.abs(data[(j * width + i) * 4 + a] - data[(j * width + next) * 4 + a]);
+    }
+  }
+  let best = [Infinity, 0];
+  for (let i = 0; i < width; i++) {
+    let sum = 0;
+    for (let k = -wide; k <= wide; k++) sum += busy[(i + k + width) % width];
+    if (sum < best[0]) best = [sum, i];
+  }
+  return best[1];
+}
+const copy = (from, w, h) => {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  c.getContext('2d', { willReadFrequently: true }).drawImage(from, 0, 0, w, h);
+  return c;
+};
+/** Aylanani by ustunga chapga buradi. */
+export function roll(canvas, by) {
+  const c = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+  const x = c.getContext('2d');
+  x.drawImage(canvas, -by, 0);
+  x.drawImage(canvas, canvas.width - by, 0);
+  return c;
+}
+/** 3D aylanani AI ga tayyorlaydi: {canvas, turn}, turn - o'rtasi qaysi tomonga qaragani. */
+export function prepare(canvas) {
+  const small = copy(canvas, 256, 128);
+  const column = calmColumn(small.getContext('2d').getImageData(0, 0, 256, 128)) / 256;
+  return { canvas: roll(canvas, Math.round(column * canvas.width)), turn: column * 2 * Math.PI };
+}
+
+/**
+ * AI suratini uyga qaytaradi: devor va mebel rangi 3D dagi rangga yaqinlashadi,
+ * chap va o'ng chetining farqi ikki tomonga silliq yoyiladi.
+ */
+export function finish(photo, source) {
+  const [W, H, w, h] = [photo.width, photo.height, 32, 16];
+  const canvas = copy(photo, W, H);
+  const c = canvas.getContext('2d');
+  const img = c.getImageData(0, 0, W, H);
+  const { data } = img;
+  const pixels = (from) => copy(copy(from, w * 4, h * 4), w, h).getContext('2d').getImageData(0, 0, w, h).data;
+  const [want, got] = [pixels(source), pixels(photo)];
+  const gain = new Float32Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) {
+    const tone = (p) => {
+      const l = p[i * 4] * 0.3 + p[i * 4 + 1] * 0.59 + p[i * 4 + 2] * 0.11 + 8;
+      return [0, 1, 2].map((a) => (p[i * 4 + a] + 8) / l);
+    };
+    const [t, g] = [tone(want), tone(got)];
+    for (let a = 0; a < 3; a++) gain[i * 3 + a] = clamp((t[a] / g[a]) ** 0.6, 0.8, 1.25);
+  }
+  const seam = Math.round(W / 14);
+  for (let j = 0; j < H; j++) {
+    const gy = clamp(((j + 0.5) / H) * h - 0.5, 0, h - 1.001);
+    const [y0, fy] = [Math.floor(gy), gy % 1];
+    const edge = [0, 1, 2].map((a) => {
+      let d = 0;
+      for (let k = 0; k < 4; k++) d += data[(j * W + k) * 4 + a] - data[(j * W + W - 1 - k) * 4 + a];
+      return clamp(d / 8, -26, 26);
+    });
+    for (let i = 0; i < W; i++) {
+      const gx = ((i + 0.5) / W) * w - 0.5 + w;
+      const [x0, fx] = [Math.floor(gx) % w, gx % 1];
+      const x1 = (x0 + 1) % w;
+      const o = (j * W + i) * 4;
+      const left = i < seam ? 1 - i / seam : 0;
+      const right = i >= W - seam ? 1 - (W - 1 - i) / seam : 0;
+      for (let a = 0; a < 3; a++) {
+        const top = gain[(y0 * w + x0) * 3 + a] * (1 - fx) + gain[(y0 * w + x1) * 3 + a] * fx;
+        const low = gain[((y0 + 1) * w + x0) * 3 + a] * (1 - fx) + gain[((y0 + 1) * w + x1) * 3 + a] * fx;
+        data[o + a] = (data[o + a] - edge[a] * left + edge[a] * right) * (top * (1 - fy) + low * fy);
+      }
+    }
+  }
+  c.putImageData(img, 0, 0);
+  return canvas;
+}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { photoSize, left, DAILY } from '../js/surat.js';
+import { sample, calmColumn } from '../js/aylana.js';
 import { onRequestPost } from '../functions/api/surat.js';
 
 test("surat o'lchami har qanday ekranda server qabul qiladigan bo'ladi", () => {
@@ -36,4 +37,28 @@ test('server faqat to\'g\'ri so\'rovni AI ga yuboradi', async () => {
   assert.equal((await send({}, { run: async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); } })).status, 429);
   assert.equal((await send({}, { run: async () => { throw new Error('boshqa xato'); } })).status, 502);
   console.error = quiet;
+});
+
+test("aylana surat kub tomonlaridan to'g'ri yig'iladi", () => {
+  const faces = Array.from({ length: 6 }, () => null);
+  const at = (lon, lat) => sample(faces, 101, lon, lat);
+  const middle = (50 * 101 + 50) * 4;
+  const q = Math.PI / 2;
+  assert.deepEqual([at(0, 0), at(q, 0), at(Math.PI, 0), at(-q, 0), at(0, q), at(0, -q)], [0, 1, 2, 3, 4, 5].map((f) => [f, middle]));
+  // Qo'shni tomonlar chegarasida nuqta uzilmaydi: old tomonning o'ng cheti = o'ng tomonning chap cheti
+  const [f1, p1] = at(q / 2 - 0.001, 0);
+  const [f2, p2] = at(q / 2 + 0.001, 0);
+  assert.deepEqual([f1, (p1 / 4) % 101, f2, (p2 / 4) % 101], [0, 100, 1, 0]);
+  // Tepa tomonning pastki qismi oldinga qaragan
+  const [f3, p3] = at(0, q * 0.6);
+  assert.equal(f3, 4);
+  assert.ok(Math.floor(p3 / 4 / 101) > 50);
+});
+
+test("chok eng bo'sh joyga tushadi", () => {
+  const [width, height] = [64, 10];
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) data[(j * width + i) * 4] = i > 20 && i < 45 ? 120 : (i % 2) * 200;
+  const c = calmColumn({ data, width, height }, 5);
+  assert.ok(c > 24 && c < 41, String(c));
 });

@@ -70,7 +70,7 @@ const FINAL = `
   uniform float strength, near, far, contrast;
   uniform vec3 haze, balance;
   uniform vec2 texel;
-  uniform float sharp;
+  uniform float sharp, edge;
   void main() {
     vec3 c = texture2D(color, vUv).rgb;
     if (sharp > 0.0) {
@@ -99,7 +99,7 @@ const FINAL = `
     // Kontrast faqat yorug'likka beriladi, aks holda ranglar bo'yalib ketadi.
     float g = dot(s, vec3(0.2126, 0.7152, 0.0722));
     s = clamp(s * mix(1.0, g * (3.0 - 2.0 * g), contrast), 0.0, 1.0);
-    gl_FragColor.rgb = s * (1.0 - dot(q, q) * 0.22);
+    gl_FragColor.rgb = s * (1.0 - dot(q, q) * edge);
     gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   }`;
 
@@ -126,7 +126,7 @@ export function createPipeline(renderer) {
   const ao = pass(AO, { depth: { value: null }, proj: { value: new Matrix4() }, inv: { value: new Matrix4() }, size: { value: new Vector2() }, radius: { value: 0.6 } });
   const blur = pass(BLUR, { ao: { value: null }, dir: { value: new Vector2() } });
   const final = pass(FINAL, {
-    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, contrast: { value: 0.9 }, haze: { value: new Vector3(1.0, 1.28, 1.5) }, balance: { value: new Vector3(1, 1, 1) }, texel: { value: new Vector2() }, sharp: { value: 0 },
+    color: { value: null }, ao: { value: a.texture }, depth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, strength: { value: 1 }, contrast: { value: 0.9 }, haze: { value: new Vector3(1.0, 1.28, 1.5) }, balance: { value: new Vector3(1, 1, 1) }, texel: { value: new Vector2() }, sharp: { value: 0 }, edge: { value: 0.22 },
   }, { toneMapped: true });
   const run = (material, to) => {
     quad.material = material;
@@ -150,7 +150,7 @@ export function createPipeline(renderer) {
       await Promise.race([wait, new Promise((ok) => { setTimeout(ok, 8000); })]);
     },
     /** scale: ekran aniqligining ulushi. shade: burchak soyalari chizilsinmi. */
-    render(scene, camera, { scale = 1, shade = true, moving = false, smooth = true } = {}) {
+    render(scene, camera, { scale = 1, shade = true, moving = false, smooth = true, edge = 0.22 } = {}) {
       renderer.getDrawingBufferSize(size);
       const main = moving ? (smooth ? quickSmooth : quick) : fine;
       const [W, H] = [Math.max(2, Math.round(size.x * scale)), Math.max(2, Math.round(size.y * scale))];
@@ -178,6 +178,7 @@ export function createPipeline(renderer) {
       const u = final.uniforms;
       u.color.value = main.texture;
       u.depth.value = main.depthTexture;
+      u.edge.value = edge;
       u.near.value = camera.near;
       u.far.value = camera.far;
       u.strength.value = shade ? soft : 0;
