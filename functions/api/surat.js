@@ -1,5 +1,5 @@
 // 3D ko'rinishdan suratdek rasm: Cloudflare Workers AI, FLUX.2 klein 4B. Kunlik bepul limit tugasa 429 qaytadi.
-import { ROOF_WORDS, thingsText } from '../../js/surat-nomlar.js';
+import { ROOF_WORDS, thingsText, colorWord } from '../../js/surat-nomlar.js';
 
 const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 const LIMIT = 1_500_000; // bayt
@@ -7,7 +7,7 @@ const KEEP = 'Keep exactly the same camera angle, room or house shape, and the p
 const PROMPTS = {
   ichki: `Turn image 0, a computer render, into a real interior photograph taken by a professional photographer with a full-frame camera. Natural light, soft contact shadows, real wood grain, real fabric and leather texture, clean painted walls, subtle floor reflections. ${KEEP}`,
   aylana: `Image 0 is a full 360 degree equirectangular panorama of a room, a computer render. Turn it into a real 360 degree equirectangular interior photograph taken by a professional photographer. Keep the equirectangular projection, every curve and the left and right edges exactly aligned. Natural light, soft contact shadows, real wood grain, real fabric and leather texture, clean painted walls, subtle floor reflections. ${KEEP}`,
-  tashqi: `Turn image 0, a computer render, into a real photograph taken with a professional camera in soft afternoon light. The place is an ordinary mahalla (residential neighbourhood) in Uzbekistan: plain plastered single-storey houses standing along the street line, high plain walls between yards, solid metal gates, concrete yards, vegetable beds, corrugated metal and grey slate roofs, dusty asphalt street without lane marks. It is not a European, Mediterranean or American suburb: no clay tiles unless stated, no palm trees, no lawns where image 0 shows concrete or soil. Real plaster texture, real trees with dense leaves, realistic sky and soft shadows. ${KEEP}`,
+  tashqi: `Turn image 0, a computer render, into a real photograph of a brand new, well kept private house, taken for a real estate catalogue with a professional camera in soft warm afternoon light. Everything is new, clean and freshly painted: smooth plaster in the same colours as image 0, clean painted metal roofs without rust, solid painted metal gates exactly as in image 0, clean concrete yards, neat vegetable beds, smooth asphalt street, healthy trees with dense green leaves, clear blue sky, crisp detail, soft shadows. No rust, no cracks, no peeling paint, no dirt, no ruins. Keep every colour of image 0. Do not turn metal roofs into clay tiles, do not turn concrete or soil into lawn, do not add palm trees. ${KEEP}`,
 };
 const no = (status, text) => Response.json({ error: text }, { status });
 
@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
   const prompt = Object.hasOwn(PROMPTS, form.get('joy')) && PROMPTS[form.get('joy')];
   if (!prompt || !(image instanceof File) || image.size > LIMIT || !/^image\/(jpeg|png|webp)$/.test(image.type)) return no(400, 'Rasm noto\'g\'ri');
   const roof = form.get('tom');
-  const facts = form.get('joy') === 'tashqi' ? (Object.hasOwn(ROOF_WORDS, roof) ? ` The main house in the middle has ${ROOF_WORDS[roof]}; keep its roof colour.` : '') : thingsText(form.get('buyumlar'));
+  const facts = form.get('joy') === 'tashqi' ? (Object.hasOwn(ROOF_WORDS, roof) ? ` The main house in the middle has ${ROOF_WORDS[roof]}, its roof colour is ${colorWord(form.get('tomRang'))}, its walls are ${colorWord(form.get('devorRang'))}.` : '') : thingsText(form.get('buyumlar'));
   const before = form.get('oldingi'); // shu uyning boshqa tomondan olingan surati
   const pair = before instanceof File && before.size < 200_000 && before.type === 'image/jpeg';
   const ask = new FormData();

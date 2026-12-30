@@ -121,7 +121,7 @@ export function createStudio(root, hooks) {
     scene: () => (plan ? [plan.id, edits, viewer.view.mode, viewer.view.mode === 'walk' ? state.room : '', stage.clientWidth, stage.clientHeight].join('|') : ''),
     rested: () => viewer.rested(),
     panorama: () => viewer.panorama(),
-    roof: () => (design.house.roof === 'tekis' ? 'tekis' : design.house.roofKind),
+    house: () => ({ tom: design.house.roof === 'tekis' ? 'tekis' : design.house.roofKind, tomRang: design.house.roofColor, devorRang: design.house.facadeColor }),
     things: () => {
       const { room, floor } = current();
       const count = new Map();

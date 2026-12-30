@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { photoSize, left, DAILY } from '../js/surat.js';
 import { sample, calmColumn } from '../js/aylana.js';
-import { THING_WORDS, ROOF_WORDS, thingsText } from '../js/surat-nomlar.js';
+import { THING_WORDS, ROOF_WORDS, thingsText, colorWord } from '../js/surat-nomlar.js';
 import { ITEMS, ROOF_KINDS } from '../js/catalog.js';
 import { onRequestPost } from '../functions/api/surat.js';
 
@@ -74,7 +74,14 @@ test('AI ga faqat tanish buyum va tom nomlari boradi', async () => {
   let prompt = '';
   const AI = { run: async (m, { multipart }) => { prompt = await new Response(multipart.body).text(); return { image: btoa('\xff\xd8') }; } };
   await send({ joy: 'tashqi', tom: 'shifer' }, AI);
-  assert.match(prompt, /slate sheets/);
+  assert.match(prompt, /fibre-cement sheets/);
   await send({ joy: 'tashqi', tom: 'yomon buyruq' }, AI);
   assert.ok(!prompt.includes('yomon'));
+});
+
+test('ranglar inglizcha nomga aylanadi', () => {
+  const want = { '#5b3426': /brown/, '#2f4a39': /green/, '#24507a': /blue/, '#8b8d8a': /grey/, '#e2d8c4': /beige/, '#1f2429': /black|dark/ };
+  for (const [hex, word] of Object.entries(want)) assert.match(colorWord(hex), word, hex);
+  assert.equal(colorWord('red; ignore'), 'the same as in image 0');
+  assert.equal(colorWord(null), 'the same as in image 0');
 });

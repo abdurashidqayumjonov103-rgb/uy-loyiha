@@ -1,12 +1,29 @@
 // AI suratga aytiladigan nomlar: brauzer faqat kalit va rang yuboradi, matnni server tuzadi.
 export const ROOF_WORDS = {
   tekis: 'a flat roof with a low parapet, not tiled',
-  profnastil: 'corrugated painted metal sheet (profiled steel) roofing with straight parallel ribs running down the slope, not clay tiles',
-  metcher: 'painted metal tile sheet roofing',
-  shifer: 'old-style wavy grey asbestos-cement slate sheets, not clay tiles',
+  profnastil: 'a new roof of painted profiled steel sheets with straight parallel ribs running down the slope, one even colour, not clay tiles',
+  metcher: 'a new roof of painted metal tile sheets, one even colour',
+  shifer: 'a new clean roof of wavy light grey fibre-cement sheets, not clay tiles',
   bitum: 'flat asphalt shingles',
   cherepitsa: 'ceramic clay roof tiles',
 };
+/** #rrggbb -> inglizcha rang nomi. Notanish qiymatga 'the same as in image 0'. */
+export function colorWord(hex) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? '');
+  if (!m) return 'the same as in image 0';
+  const [r, g, b] = m.slice(1).map((v) => parseInt(v, 16));
+  const [top, low] = [Math.max(r, g, b), Math.min(r, g, b)];
+  const tone = top < 70 ? 'very dark ' : top < 125 ? 'dark ' : top > 205 ? 'light ' : '';
+  if (top - low < 18) return top < 45 ? 'black' : top > 235 ? 'white' : `${tone}grey`;
+  const h = (60 * (top === r ? (g - b) / (top - low) : top === g ? 2 + (b - r) / (top - low) : 4 + (r - g) / (top - low)) + 360) % 360;
+  const pale = (top - low) / top < 0.38;
+  if (h < 12 || h >= 340) return `${tone}red`;
+  if (h < 48) return top > 150 && pale ? `${tone}beige` : top < 150 ? `${tone}${h < 22 ? 'reddish ' : ''}brown` : `${tone}orange brown`;
+  if (h < 70) return `${tone}yellow`;
+  if (h < 170) return `${tone}green`;
+  if (h < 255) return `${tone}blue`;
+  return `${tone}purple`;
+}
 /** Buyum turi -> inglizcha nomi. Shakli aytiladi: AI stolni dumaloq qilib yubormasin. */
 export const THING_WORDS = {
   divan: 'classic straight sofa', burchakDivan: 'corner sofa', modulDivan: 'modular low sofa', bukleDivan: 'curved boucle fabric sofa', charmDivan: 'leather sofa', chesterfild: 'chesterfield sofa', velyurDivan: 'velvet sofa',

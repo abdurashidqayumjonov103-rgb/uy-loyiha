@@ -74,7 +74,7 @@ async function develop(frame, place, share, facts, before = null) {
 
 /**
  * view: built() - uy bitgan; mode() - 'walk', 'outside', 'top'; scene() - xona va uy holati (o'zgarsa boshqa matn);
- * things() - xonadagi buyumlar [[tur, soni]]; roof() - tom turi; rested() - mebel va nur tayyor; panorama() - {canvas, yaw}; corner(n) - uyning n-tomoni.
+ * things() - xonadagi buyumlar [[tur, soni]]; house() - tom turi va ranglar; rested() - mebel va nur tayyor; panorama() - {canvas, yaw}; corner(n) - uyning n-tomoni.
  * onChange(photo) - ekranda surat bormi.
  */
 export function createSurat(stage, view, onChange) {
@@ -132,7 +132,7 @@ export function createSurat(stage, view, onChange) {
   async function shootSide(n) {
     const img = await load(view.corner(n));
     const other = [0, 1, 2, 3].map((k) => photos.get(`${scene}|${k}`)).find(Boolean); // to'rttala tomoni bir xil uydek chiqsin
-    const canvas = await develop(canvasOf(img, ...photoSize(img.width, img.height)), 'tashqi', 1, { tom: view.roof() }, other?.canvas);
+    const canvas = await develop(canvasOf(img, ...photoSize(img.width, img.height)), 'tashqi', 1, view.house(), other?.canvas);
     return { canvas, url: URL.createObjectURL(await blobOf(canvas, 0.94)) };
   }
   function lay(key) {
