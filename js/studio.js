@@ -2,6 +2,7 @@
 import {
   ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, toneOf, alternatives, isPlumbing, RADIATORS, SIZE_LIST,
 } from './catalog.js';
+import { createSurat } from './surat.js';
 import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish, applyStyle, applyGarden, setUse, syncUses, resizeOpening, matchOpenings, placeRadiators,
 } from './design.js';
 import { clampToRoom, roomAt } from './geometry.js';
@@ -52,6 +53,7 @@ export function createStudio(root, hooks) {
       <div class="overlay top-left"><select id="room-select" aria-label="Xona tanlash"></select></div>
       <div class="overlay top-right">
         <button type="button" data-act="undo">Bekor qilish</button>
+        <button type="button" class="main" data-act="surat">Haqiqiy surat</button>
         <button type="button" data-act="photo">Rasm saqlash</button>
         <button type="button" data-act="full">Katta ekran</button>
       </div>
@@ -84,6 +86,7 @@ export function createStudio(root, hooks) {
   const stage = $('stage');
   const state = { panel: 'add', group: 'trend', room: null, history: [], swap: false, climbing: false, work: 0, step: 0, playing: null, shelf: 'living', page: 'pul', open: new Set(), outside: true };
   const { prices } = hooks;
+  const surat = createSurat();
   let plan;
   let input;
   let design;
@@ -440,7 +443,10 @@ export function createStudio(root, hooks) {
       viewer.takeStairs();
     }
     else if (name === 'close') viewer.select(null);
-    else if (name === 'photo') {
+    else if (name === 'surat') {
+      if (viewer.view.mode === 'top') toast("Surat uchun \"Tashqaridan\" yoki \"Ichkaridan\" ko'rinishini tanlang.");
+      else surat.take(viewer.picture('image/jpeg', 0.95), viewer.view.mode === 'walk' ? 'ichki' : 'tashqi');
+    } else if (name === 'photo') {
       const a = document.createElement('a');
       a.href = viewer.picture();
       a.download = 'uy-loyiha.png';

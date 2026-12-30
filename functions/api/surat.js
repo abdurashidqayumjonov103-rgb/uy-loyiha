@@ -20,8 +20,11 @@ export async function onRequestPost({ request, env }) {
   const ask = new FormData();
   ask.append('prompt', prompt);
   ask.append('input_image_0', image);
-  ask.append('width', '1024');
-  ask.append('height', '640');
+  for (const [name, side] of [['width', 'w'], ['height', 'h']]) {
+    const v = Number(form.get(side));
+    if (!Number.isInteger(v) || v < 256 || v > 1024 || v % 16) return no(400, 'O\'lcham noto\'g\'ri');
+    ask.append(name, String(v));
+  }
   const pack = new Response(ask);
   try {
     const { image: out } = await env.AI.run(MODEL, { multipart: { body: pack.body, contentType: pack.headers.get('content-type') } });
@@ -30,6 +33,6 @@ export async function onRequestPost({ request, env }) {
   } catch (error) {
     console.error('surat', error);
     const busy = /limit|quota|neuron|4006|429/i.test(String(error));
-    return no(busy ? 429 : 502, busy ? 'Bugungi bepul suratlar tugadi' : `Surat chiqmadi: ${String(error).slice(0, 200)}`);
+    return no(busy ? 429 : 502, busy ? 'Bugungi bepul suratlar tugadi' : 'Surat chiqmadi');
   }
 }
