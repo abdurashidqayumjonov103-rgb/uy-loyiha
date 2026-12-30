@@ -26,12 +26,12 @@ export function colorWord(hex) {
 }
 /** Buyum turi -> inglizcha nomi. Shakli aytiladi: AI stolni dumaloq qilib yubormasin. */
 export const THING_WORDS = {
-  divan: 'classic straight sofa', burchakDivan: 'corner sofa', modulDivan: 'modular low sofa', bukleDivan: 'curved boucle fabric sofa', charmDivan: 'leather sofa', chesterfild: 'chesterfield sofa', velyurDivan: 'velvet sofa',
+  divan: 'classic straight sofa', burchakDivan: 'corner sofa', modulDivan: 'modular low sofa', bukleDivan: 'curved cream boucle wool fabric sofa (textile, not leather)', charmDivan: 'leather sofa', chesterfild: 'chesterfield sofa', velyurDivan: 'velvet sofa',
   kreslo: 'armchair', klassikKreslo: 'classic armchair', loungeKreslo: 'lounge chair', velyurKreslo: 'velvet armchair', zamonaviyKreslo: 'modern armchair',
   jurnalStoli: 'low rectangular wooden coffee table', dizaynStol: 'low coffee table', marmarStol: 'marble coffee table',
   ovqatStoli: 'rectangular wooden dining table with dark leather chairs', marmarOvqat: 'marble dining table with chairs', kichikStol: 'small rectangular wooden dining table with chairs', davraStol: 'round dining table', xontaxta: 'very low wooden table with floor cushions', ishStoli: 'desk',
   tvTumba: 'black flat TV on a low slatted wooden cabinet', stenka: 'wall cabinet with TV', tvReyka: 'TV on a slatted wood wall panel', vitrina: 'glass display cabinet',
-  gilam: 'red patterned oriental carpet', oqGilam: 'plain cream carpet', kichikGilam: 'small carpet', gul: 'potted green plant', parda: 'fabric curtains',
+  gilam: 'red patterned oriental carpet', oqGilam: 'plain cream carpet', kichikGilam: 'small carpet', gul: 'potted green plant', parda: 'plain light fabric curtains',
   kravat: 'double bed', bukleKravat: 'double bed with a rounded boucle headboard', karetkaKravat: 'double bed with a tufted headboard', birKravat: 'single bed', tumba: 'bedside table', tryumo: 'dressing table with a round mirror', ledTryumo: 'dressing table with a lit mirror', neoKomod: 'chest of drawers',
   shkaf: 'wardrobe', kupeShkaf: 'sliding-door wooden wardrobe with one mirror door', garnitur: 'kitchen cabinets', mattGarnitur: 'matt kitchen cabinets with wooden wall units', neoGarnitur: 'classic kitchen cabinets', muzlatgich: 'refrigerator', ikkiMuzlatgich: 'two-door refrigerator',
   lyustra: 'chandelier', klassikLyustra: 'classic chandelier', halqaLyustra: 'ring chandelier', liniyaChiroq: 'thin black linear pendant light', osmaChiroq: 'pendant light',
