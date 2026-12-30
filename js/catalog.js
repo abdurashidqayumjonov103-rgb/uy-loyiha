@@ -299,6 +299,7 @@ export const FLOORS = {
   yongoqPol: { name: "Laminat, yong'oq", color: '#6b4327', texture: 'laminat' },
   venge: { name: 'Laminat, venge', color: '#38271d', texture: 'laminat' },
   kulrangLaminat: { name: 'Laminat, kulrang', color: '#7d766c', texture: 'laminat' },
+  archa: { name: 'Archa parket', color: '#8a6a4e', texture: 'archa' },
   parket: { name: 'Parket', color: '#7a5434', texture: 'parket' },
   oqKafel: { name: 'Oq marmar', color: '#c9c4b9', texture: 'marmar', rough: 0.35, wet: true },
   kulrangKafel: { name: 'Kulrang kafel', color: '#6f7271', texture: 'kafel', rough: 0.7, wet: true },

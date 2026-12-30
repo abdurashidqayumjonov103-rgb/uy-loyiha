@@ -378,22 +378,48 @@ function windowLight(room, x, y, z, nx, ny, nz, all) {
   dir[2] = dz;
   return true;
 }
+const lampWeights = new Float32Array(256);
+/** Chiroqning shu nuqtaga to'siqsiz tushadigan nuri. */
+function lampPower(l, dx, dy, dz, d2, nx, ny, nz, all) {
+  const d = Math.sqrt(d2);
+  const cos = all ? 1 : (dx * nx + dy * ny + dz * nz) / d;
+  if (cos <= 0) return 0;
+  let beam = 1;
+  if (l.cone) {
+    // Spot faqat pastga yoritadi, chetiga qarab so'nadi
+    const t = Math.min(1, Math.max(0, (dy / d - l.cone) / (0.9 - l.cone)));
+    beam = t * t * (3 - 2 * t);
+  }
+  return (cos * beam) / Math.max(d2, 0.06);
+}
 function lampLight(room, x, y, z, nx, ny, nz, all) {
-  const l = room.lamps[(rnd() * room.lamps.length) | 0];
-  if (!l) return false;
+  // Chiroq ko'p bo'lsa, shu nuqtani kuchliroq yoritadigani ko'proq tanlanadi: devorda dog' qolmaydi.
+  const n = Math.min(room.lamps.length, lampWeights.length);
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const l = room.lamps[i];
+    const [dx, dy, dz] = [l.x - x, l.y - y, l.z - z];
+    lampWeights[i] = (lampPower(l, dx, dy, dz, dx * dx + dy * dy + dz * dz, nx, ny, nz, all) + 1e-4) * l.color[1];
+    total += lampWeights[i];
+  }
+  if (!total) return false;
+  let pick = rnd() * total;
+  let i = 0;
+  while (i < n - 1 && (pick -= lampWeights[i]) > 0) i++;
+  const l = room.lamps[i];
   let dx = l.x + (rnd() - 0.5) * l.r * 2 - x;
   let dy = l.y + (rnd() - 0.5) * l.r - y;
   let dz = l.z + (rnd() - 0.5) * l.r * 2 - z;
   const d2 = dx * dx + dy * dy + dz * dz;
+  const power = lampPower(l, dx, dy, dz, d2, nx, ny, nz, all);
+  if (!power) return false;
   const d = Math.sqrt(d2);
   dx /= d;
   dy /= d;
   dz /= d;
-  const cos = all ? 1 : dx * nx + dy * ny + dz * nz;
-  if (cos <= 0) return false;
   const stop = d - l.r - 0.08; // abajurning o'zi to'smaydi
   if (stop > 0.02 && trace(x, y, z, dx, dy, dz, stop, true)) return false;
-  const k = (cos * room.lamps.length) / Math.max(d2, 0.06);
+  const k = (power * total) / lampWeights[i];
   for (let a = 0; a < 3; a++) sum[a] += l.color[a] * k;
   dir[0] = dx;
   dir[1] = dy;

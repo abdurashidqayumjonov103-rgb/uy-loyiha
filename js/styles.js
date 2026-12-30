@@ -41,9 +41,9 @@ export const STYLES = {
     name: 'Minimalizm', about: "Narsa kam, joy ko'p. Iliq bej va yog'och, hammasi shkaf ichida.",
     tips: ["Hamma narsani yashiradigan shkafga pul ajrating", "Bitta xonada uchtadan ko'p rang ishlatmang", "Tekis devor shart: yon yorug'lik har nuqsonni ko'rsatadi"],
     rooms: {
-      dry: { wall: '#b3a48d', floor: 'laminat', finish: 'boyoq' }, bedroom: { wall: '#a39580', floor: 'laminat', finish: 'boyoq' },
-      kitchen: { wall: '#b8ab96', floor: 'granitKafel', floorTone: 'moka', finish: 'boyoq' }, corridor: { wall: '#b8ab96', floor: 'laminat', finish: 'boyoq' },
-      bathroom: { wall: '#b39a78', tile: 'travertin', tone: 'bej', floor: 'granitKafel', floorTone: 'moka', grout: 'mos', surface: 'mat' },
+      dry: { wall: '#c2b7a6', floor: 'archa', finish: 'boyoq' }, bedroom: { wall: '#b3a797', floor: 'archa', finish: 'boyoq' },
+      kitchen: { wall: '#c2b7a6', floor: 'granitKafel', floorTone: 'moka', finish: 'boyoq' }, corridor: { wall: '#c2b7a6', floor: 'archa', finish: 'boyoq' },
+      bathroom: { wall: '#b39a78', tile: 'marmarOq', tone: 'kulrang', floor: 'granitKafel', floorTone: 'moka', grout: 'mos', surface: 'asl' },
     },
     house: { frame: '#4a4f55', door: '#86684c', tap: 'grafit' }, outside: { facade: 'suvoq', facadeColor: '#c9b592', roof: 'tekis', roofColor: '#4a3024' }, stairs: { step: 'ochEman', rail: 'shisha', runner: 'yoq' },
     swap: { divan: 'bukleDivan', burchakDivan: 'bukleDivan', stenka: 'tvReyka', kitobJavon: 'katakJavon', shkaf: 'kupeShkaf', garnitur: 'mattGarnitur', kravat: 'bukleKravat', lyustra: 'liniyaChiroq', osmaChiroq: 'liniyaChiroq', unitaz: 'osmaUnitaz', rakovina: 'osmaRakovina', gilam: 'oqGilam' },

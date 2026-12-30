@@ -62,6 +62,8 @@ npm test
 - `js/garden.js`, `js/yard.js`: hovli rejasi va landshaft, garaj, basseyn shakllari
 - `js/service.js`: qozonxona, kirxona, bolalar va sport xonasi jihozlari
 - `js/ready.js`: "Nima yetishmaydi?" ro'yxati
+- `js/spots.js`: shiftdagi mayda chiroqlarning joylashuvi (ko'rinishi, nuri va soyasi shundan)
+- `tools/build-archa.py`: archa parket teksturasini yasaydi
 - `js/tone.js`: xona rangiga qarab yorug'lik moslashuvi
 - `js/works.js`: ustalar, sim va quvur yo'li
 - `js/blocks.js`: devor ashyolari (g'isht, shlakoblok, penoblok, gazoblok...)

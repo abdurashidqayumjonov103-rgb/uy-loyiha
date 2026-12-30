@@ -1,6 +1,6 @@
 // 3D oyna: kamera, yurish, buyumni tanlash va surish.
 import {
-  Color, WebGLRenderer, Scene, Group, PerspectiveCamera, DirectionalLight, AmbientLight, PointLight, PMREMGenerator, AgXToneMapping,
+  Color, WebGLRenderer, Scene, Group, PerspectiveCamera, DirectionalLight, AmbientLight, PointLight, SpotLight, PMREMGenerator, AgXToneMapping,
   Raycaster, Vector2, Vector3, Plane, Box3, BoxGeometry, EdgesGeometry, LineSegments, LineBasicMaterial,
   SRGBColorSpace, PCFShadowMap, OrbitControls,
 } from '../vendor/three.js';
@@ -17,10 +17,14 @@ import { present, STEP } from './works.js';
 import { SKY_TURN, loadSky, settled, loading, setGpu, whenModel } from './assets.js';
 import { setTap, setSky, glassUniform, isOutdoor } from './materials.js';
 import { createLight, giUniforms, lit as teach } from './gi.js';
+import { downlights, nearest } from './spots.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
 const EXPOSURE = 0.98; // tashqarida
+// Spot nuri xonaning o'rtacha yorug'ligidan necha marta kuchli (1 m masofada)
+const SPOT_DAY = 10;
+const SPOT_DARK = 8;
 
 /** Harakatdagi sifat videokartaga qarab boshlanadi, keyin o'zi moslashadi. */
 function firstLevel(renderer) {
@@ -59,6 +63,38 @@ export function createViewer(box, hooks) {
   const fill = new AmbientLight('#ffffff', 0); // xona ichida ko'p marta qaytgan nur
   const lamp = new PointLight('#ffeed8', 0, 12, 1.6); // derazasiz xonaning chirog'i
   scene.add(sun, sun.target, fill, lamp);
+  // Turgan xonadagi spotlar: aniq soya va yuzalardagi yaltirash. Soni o'zgarmaydi, shaderlar qayta tuzilmaydi.
+  const beams = Array.from({ length: firstLevel(renderer) > 1 ? 2 : 4 }, () => {
+    const b = new SpotLight('#ffe9cf', 0, 9, 1.02, 0.85, 2);
+    b.castShadow = true;
+    b.shadow.mapSize.setScalar(small ? 512 : 1024);
+    b.shadow.radius = 5;
+    b.shadow.bias = -0.0006;
+    b.shadow.normalBias = 0.02;
+    b.shadow.camera.near = 0.1;
+    scene.add(b, b.target);
+    return b;
+  });
+  let beamsAt = '';
+  /** Spotlarni odam qarab turgan joyga ko'chiradi, kuchi xonaning o'rtacha yorug'ligiga moslanadi. */
+  function aimBeams(r) {
+    const list = r?.spots?.length ? nearest(r.spots, walk.x + Math.sin(walk.yaw) * 1.8, walk.y - Math.cos(walk.yaw) * 1.8, beams.length) : [];
+    // Bir xil chiroqlar o'z joyida qoladi, soya bekorga qayta chizilmaydi
+    const key = list.map((s) => `${s.x}|${s.y}`).sort().join(';') + (r?.key ?? '');
+    const power = r ? giUniforms.giMean.value * (r.day ? SPOT_DAY : SPOT_DARK) * (rays.get(r.key) ? 1 : 0) : 0;
+    list.sort((a, b) => a.x - b.x || a.y - b.y);
+    beams.forEach((b, i) => {
+      const s = list[i];
+      b.intensity = s ? power : 0;
+      if (s && key !== beamsAt) {
+        b.position.set(home.position.x + s.x, r.box[1].y - 0.03, home.position.z + s.y);
+        b.target.position.set(b.position.x, r.box[0].y, b.position.z);
+        b.target.updateMatrixWorld();
+      }
+    });
+    if (key !== beamsAt) shadows();
+    beamsAt = key;
+  }
 
   const pipeline = createPipeline(renderer);
   const probe = createProbe(renderer, scene);
@@ -215,6 +251,8 @@ export function createViewer(box, hooks) {
     setTimeout(draw, 320);
     draw();
   };
+  /** Spotlar shift bo'yalgandan keyin o'rnatiladi. */
+  const spotsOn = () => work === null || work > STEP.malyar;
   const keyOf = (room) => (room.type === 'stairs' ? 'stairs' : `${view.floor}|${room.id}`);
   const record = (room) => {
     const r = { key: keyOf(room), at: new Vector3(home.position.x + room.x + room.w / 2, floorY(view.floor) + 1.45, home.position.z + room.y + room.d / 2), lamp: 0, side: -1, step: 0, pass: 0, env: null, tone: roomTone(room, design.rooms[room.id], work, design.house.wallKind) };
@@ -222,6 +260,8 @@ export function createViewer(box, hooks) {
     if (room.type !== 'stairs') {
       const [x, y, z] = [home.position.x + room.x, floorY(view.floor), home.position.z + room.y];
       r.box = [new Vector3(x, y, z), new Vector3(x + room.w, y + 2.8, z + room.d)];
+      if (spotsOn()) r.spots = downlights(room);
+      r.day = design.openings.some((o) => o.kind === 'window' && o.floor === view.floor && (o.a === room.id || o.b === room.id));
     }
     if (room.type === 'stairs') {
       // Zinaxona ikki qavatga bitta: maydoncha chetidan qaraladi.
@@ -271,11 +311,12 @@ export function createViewer(box, hooks) {
     glassUniform.value = view.mode === 'walk' ? 0.05 : 0.32;
     giUniforms.giOn.value = view.mode === 'top' ? 0 : 1;
     giUniforms.giEye.value.w = 0;
-    giUniforms.giSoft.value = room ? 0.3 : 0;
+    giUniforms.giSoft.value = room ? 0.12 : 0;
     if (!room) {
       giUniforms.giGain.value = 1;
       fill.intensity = 0;
       lamp.intensity = 0;
+      aimBeams(null);
       scene.environment = sky;
       // Tashqaridan qaralganda xona ichi qorong'iroq bo'ladi.
       scene.environmentIntensity = view.mode === 'outside' ? 0.35 : 1;
@@ -358,9 +399,16 @@ export function createViewer(box, hooks) {
         const bulbs = [];
         const lamp = (x, z, h, r, share) => bulbs.push({ x, z, y: y + h, r, color: LAMP[0].toArray().map((v) => v * power * share) });
         for (const it of design.items) {
-          if (it.floor === floor && ITEMS[it.type].place === 'ceiling' && it.type !== 'ventilyator' && here(it.type) && roomAt(f, it.x, it.y) === room) lamp(it.x, it.y, 2.8 - ITEMS[it.type].h * 0.75, 0.2, 1);
+          if (it.floor === floor && ITEMS[it.type].place === 'ceiling' && it.type !== 'ventilyator' && here(it.type) && roomAt(f, it.x, it.y) === room) {
+            // Spotlar bor xonada osma chiroq faqat pastga yoritadi: shiftda dog' qolmaydi
+            if (spotsOn()) bulbs.push({ x: it.x, z: it.y, y: y + 2.76 - ITEMS[it.type].h, r: 0.08, cone: 0.05, color: LAMP[0].toArray().map((v) => v * power * 0.8) });
+            else lamp(it.x, it.y, 2.8 - ITEMS[it.type].h * 0.75, 0.2, 1);
+          }
         }
-        if (!bulbs.length && room.type !== 'living' && room.type !== 'bedroom') lamp(room.x + room.w / 2, room.y + room.d / 2, 2.66, 0.12, 0.8);
+        if (spotsOn()) {
+          const spots = downlights(room);
+          for (const s of spots) bulbs.push({ x: s.x, z: s.y, y: y + 2.76, r: 0.03, cone: 0.42, color: LAMP[1].toArray().map((v) => v * power * 0.9) });
+        } else if (!bulbs.length && room.type !== 'living' && room.type !== 'bedroom') lamp(room.x + room.w / 2, room.y + room.d / 2, 2.66, 0.12, 0.8);
         lamps.set(id, bulbs);
       }
     });
@@ -448,7 +496,7 @@ export function createViewer(box, hooks) {
     // Nurning rangi: o'lchangan rang / sirtlar rangi. Shu tus olib tashlanadi, ozgina iliqligi qoladi.
     const tint = rgb.map((v, i) => v / r.tone[i]);
     const mid = lightness(tint);
-    r.white = tint.map((v) => clamp((mid / v) ** 0.55, 0.6, 1.6));
+    r.white = tint.map((v) => clamp((mid / v) ** 0.3, 0.86, 1.16));
     r.exposure = Math.min(gain, 2.8);
     r.env2 = gain / r.exposure;
     r.fill = (Math.PI * level * gain * 0.26) / r.exposure;
@@ -467,12 +515,13 @@ export function createViewer(box, hooks) {
     giUniforms.giGain.value = 1;
     giUniforms.giMean.value = known?.mean ?? 1;
     giUniforms.giEye.value.w = 0;
+    for (const b of beams) b.intensity = 0; // o'lchov spotlarsiz
   }
   function use(r) {
     expose(r);
     scene.environment = r.env.texture;
     scene.environmentIntensity = r.env2;
-    fill.intensity = r.fill;
+    fill.intensity = r.fill * (rays.get(r.key) ? 0.35 : 1);
     giUniforms.giGain.value = r.env2;
     giUniforms.giMean.value *= r.env2;
     if (r.box) {
@@ -480,9 +529,10 @@ export function createViewer(box, hooks) {
       giUniforms.giLo.value.copy(r.box[0]);
       giUniforms.giHi.value.copy(r.box[1]);
     }
-    renderer.toneMappingExposure = r.exposure;
+    renderer.toneMappingExposure = r.exposure * (rays.get(r.key) && r.spots ? 0.62 : 1); // spotlar o'zi yoritadi, aks holda kadr oqarib ketadi
     pipeline.balance.set(...r.white);
-    if (rays.get(r.key)) pipeline.grade(0.4, 0.55);
+    aimBeams(r);
+    if (rays.get(r.key)) pipeline.grade(0.5, 0.8);
     else pipeline.grade(0.9, 1);
   }
 

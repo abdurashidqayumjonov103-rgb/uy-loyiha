@@ -331,7 +331,7 @@ export function bill(plan, design, id, input = null) {
   if (id === 'pol') {
     const dry = flat.filter((r) => !tiled(r));
     const area = add(dry, (r) => r.area);
-    const kindOf = (r) => ({ parket: 'parket', kovrolin: 'kovrolin' }[r.style.floor] ?? 'laminat');
+    const kindOf = (r) => ({ parket: 'parket', archa: 'parket', kovrolin: 'kovrolin' }[r.style.floor] ?? 'laminat');
     const skirt = add(flat.filter((r) => r.room.type !== 'bathroom'), (r) => 2 * (r.room.w + r.room.d)
       - add(Object.keys(SIDES), (side) => add(openingsOn(design.openings, r.floor, plan.house, r.room, side).filter((o) => o.sill < 0.08), (o) => o.width)));
     return some([

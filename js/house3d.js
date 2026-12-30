@@ -12,6 +12,7 @@ import { tileMat, wallMat } from './tiles.js';
 import { STEP } from './works.js';
 import { WALLS } from './blocks.js';
 import { lightUv, sameLight, BASE } from './gi.js';
+import { downlights } from './spots.js';
 import { raw, floorMat, tileOf, siteFloor, siteYard, rafters } from './site3d.js';
 
 export { BASE };
@@ -953,13 +954,16 @@ export function buildHouse(plan, design, work = null) {
         const faces = new Faces();
         faces.flat(r.x, r.y, r.x + r.w, r.y + r.d, WALL_H, -1);
         ceilings.add(faces.mesh(stage < STEP.suvoq || ['grunt', 'mayoq'].includes(step) ? raw.concrete() : stage < STEP.malyar || step === 'shpak' ? raw.plaster() : step === 'jilvir' ? putty() : mat('#f3f1ec', { map: 'boyoq' }), { pick: { kind: 'ceiling', room: r.id, floor: k }, light: [plan, k, r, 'top'] }));
-        if (r.type !== 'living' && r.type !== 'bedroom' && stage > STEP.malyar) {
-          // Yassi shift chirog'i
+        if (stage > STEP.malyar) {
+          // Shiftga botirilgan mayda chiroqlar
           const light = kit();
-          light.cyl(0.17, 0.05, 0, 0, 0, mat('#fff4e0', { glow: 0.9 }));
-          light.cyl(0.18, 0.02, 0, 0.04, 0, chrome());
-          light.group.position.set(r.x + r.w / 2, WALL_H - 0.06, r.y + r.d / 2);
-          ceilings.add(merge(light.group));
+          for (const { x, y } of downlights(r)) {
+            light.cyl(0.046, 0.012, x, WALL_H - 0.012, y, mat('#1b1a19', { rough: 0.5 }));
+            light.cyl(0.032, 0.004, x, WALL_H - 0.0155, y, mat('#fff1dc', { glow: 6 }));
+          }
+          const spots = merge(light.group);
+          spots.traverse((o) => { o.castShadow = false; });
+          ceilings.add(spots);
         }
       }
     }

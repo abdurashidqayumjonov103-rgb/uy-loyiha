@@ -385,8 +385,9 @@ export function createStudio(root, hooks) {
     else if (name === 'furnish-all') furnish(true);
     else if (name === 'skip') {
       remember();
+      if (!design.style) applyStyle(plan, input, design, 'minimalizm', false);
       autoFurnish(plan, input, design);
-      viewer.refresh('items');
+      viewer.refresh('all');
       finishHouse('Uy tayyor. Endi istagan joyini o\'zgartirsangiz bo\'ladi.');
     } else if (name === 'rebuild') {
       remember();
