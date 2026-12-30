@@ -2,16 +2,18 @@
 // Xonada atrofni to'liq ko'rsatadigan aylana surat, ko'chada uyning to'rt tomonidan surat.
 import { createSphere, prepare, finish } from './aylana.js';
 
-const SIDE = 1024;
+const SIDE = 1024; // telefon ekraniga yetadi
+const WIDE = 1408; // katta ekranda
 /** Bitta telefon yoki kompyuterga kunlik ulush: bepul limit hammaga yetsin. Aylana surat 2, tekis surat 1 ulush oladi. */
 export const DAILY = 16;
 const KEY = 'uychi/surat';
 const NOTE = "Uychi. AI yordamida, taxminiy ko'rinish";
 
-/** Surat o'lchami: uzun tomoni 1024, ikkalasi ham 16 ga bo'linadi. */
+/** Surat o'lchami: uzun tomoni 1024 yoki 1408, ikkalasi ham 16 ga bo'linadi. */
 export function photoSize(w, h) {
-  const k = SIDE / Math.max(w, h);
-  const fit = (v) => Math.max(256, Math.min(SIDE, Math.round((v * k) / 16) * 16));
+  const long = Math.max(w, h) > 1200 ? WIDE : SIDE;
+  const k = long / Math.max(w, h);
+  const fit = (v) => Math.max(256, Math.min(long, Math.round((v * k) / 16) * 16));
   return [fit(w), fit(h)];
 }
 /** Bugun yana nechta olish mumkin. saved: {day, n} */
@@ -50,13 +52,14 @@ function sign(c) {
 }
 
 /** Kadrni AI ga yuboradi, tayyor suratni canvas qilib qaytaradi. Limit tugagan bo'lsa error.limit bor. */
-async function develop(frame, place, share, before = null) {
+async function develop(frame, place, share, facts, before = null) {
   const stop = (limit) => Object.assign(new Error('limit'), { limit });
   if (left(read(), today()) < share) throw stop('men');
   const form = new FormData();
   form.append('rasm', await blobOf(frame, 0.92), 'uy.jpg');
   if (before) form.append('oldingi', await blobOf(canvasOf(before, 512, 320), 0.88), 'oldingi.jpg');
   form.append('joy', place);
+  for (const [k, v] of Object.entries(facts)) form.append(k, v);
   form.append('w', frame.width);
   form.append('h', frame.height);
   const res = await fetch('/api/surat', { method: 'POST', body: form, signal: AbortSignal.timeout(90000) });
@@ -71,7 +74,7 @@ async function develop(frame, place, share, before = null) {
 
 /**
  * view: built() - uy bitgan; mode() - 'walk', 'outside', 'top'; scene() - xona va uy holati (o'zgarsa boshqa matn);
- * rested() - mebel va nur tayyor; panorama() - {canvas, yaw}; corner(n) - uyning n-tomoni.
+ * things() - xonadagi buyumlar [[tur, soni]]; roof() - tom turi; rested() - mebel va nur tayyor; panorama() - {canvas, yaw}; corner(n) - uyning n-tomoni.
  * onChange(photo) - ekranda surat bormi.
  */
 export function createSurat(stage, view, onChange) {
@@ -123,13 +126,13 @@ export function createSurat(stage, view, onChange) {
   async function shootRoom() {
     const frame = view.panorama();
     const { canvas, turn } = prepare(frame.canvas);
-    const photo = await develop(canvas, 'aylana', 2);
+    const photo = await develop(canvas, 'aylana', 2, { buyumlar: JSON.stringify(view.things()) });
     return { canvas: finish(photo, canvas), turn, yaw: frame.yaw };
   }
   async function shootSide(n) {
     const img = await load(view.corner(n));
     const other = [0, 1, 2, 3].map((k) => photos.get(`${scene}|${k}`)).find(Boolean); // to'rttala tomoni bir xil uydek chiqsin
-    const canvas = await develop(canvasOf(img, ...photoSize(img.width, img.height)), 'tashqi', 1, other?.canvas);
+    const canvas = await develop(canvasOf(img, ...photoSize(img.width, img.height)), 'tashqi', 1, { tom: view.roof() }, other?.canvas);
     return { canvas, url: URL.createObjectURL(await blobOf(canvas, 0.94)) };
   }
   function lay(key) {

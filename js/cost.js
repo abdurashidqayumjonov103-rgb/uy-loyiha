@@ -1,5 +1,5 @@
 // Hisobot: har bosqichga qancha material ketadi, necha pul va necha kun. Narxlar taxminiy, odam o'zinikini yozadi.
-import { ITEMS, FLOORS, FINISHES, FACADES, isPlumbing, RADIATORS } from './catalog.js';
+import { ITEMS, FLOORS, FINISHES, FACADES, ROOF_KINDS, isPlumbing, RADIATORS } from './catalog.js';
 import { WALLS } from './blocks.js';
 import { heating, isWarm } from './heating.js';
 import { WALL_H, STOREY, SIDES, openingsOn, footprint } from './geometry.js';
@@ -38,7 +38,11 @@ export const PRICES = {
   plita: ["Qavat plitasi, kran bilan", 'm²', 200 * T, 350 * T],
 
   yogoch: ["Stropila yog'ochi", 'm³', 3.5 * M, 5.5 * M],
-  tomQoplama: ['Metallocherepitsa yoki profnastil', 'm²', 46.5 * T, 96 * T, 1],
+  tomProfnastil: ['Profnastil', 'm²', 46.5 * T, 80 * T, 1],
+  tomMetcher: ['Metallocherepitsa', 'm²', 60 * T, 96 * T, 1],
+  tomShifer: ['Shifer, 8 to\'lqinli', 'm²', 25 * T, 60 * T],
+  tomBitum: ['Yumshoq (bitum) cherepitsa', 'm²', 68 * T, 160 * T],
+  tomSopol: ['Sopol cherepitsa', 'm²', 90 * T, 250 * T],
   tekisTom: ["Tekis tom qatlami (styajka, ruberoid)", 'm²', 70 * T, 130 * T],
   plyonka: ["Suv o'tkazmaydigan plyonka", 'm²', 5 * T, 10 * T],
   tomIsh: ['Tom yopish ishi', 'm²', 70 * T, 130 * T],
@@ -271,7 +275,7 @@ export function bill(plan, design, id, input = null) {
     }
     const [L, S] = [Math.max(w, d) + 1.1, Math.min(w, d) + 1.1];
     const area = 2 * L * Math.hypot(S / 2, Math.min(3.4, S * 0.25));
-    return [info('Tom yuzasi', area, 'm²'), material('yogoch', up(area * 0.045, 0.5)), material('tomQoplama', up(area * 1.1)), material('plyonka', up(area * 1.15)), work('tomIsh', area)];
+    return [info('Tom yuzasi', area, 'm²'), material('yogoch', up(area * 0.045, 0.5)), material(ROOF_KINDS[h.roofKind].cost, up(area * 1.1)), material('plyonka', up(area * 1.15)), work('tomIsh', area)];
   }
   if (id === 'akfa') return [info('Romlar soni', windows.length, 'ta'), material('rom', add(windows, (o) => o.width * o.height))];
   if (id === 'elektrik') {

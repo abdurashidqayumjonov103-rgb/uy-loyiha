@@ -116,7 +116,16 @@ export function createViewer(box, hooks) {
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = false;
   orbit.screenSpacePanning = false;
-  orbit.addEventListener('change', () => motion());
+  orbit.addEventListener('change', () => {
+    if (view.mode === 'outside' && behind(camera) !== wasBehind) {
+      wasBehind = behind(camera);
+      reveal();
+    }
+    motion();
+  });
+  /** Kamera uyning orqasida: ko'cha narigi tomonidagi uylar ham kadrga tushadi. */
+  const behind = (eye) => eye.position.z < orbit.target.z + 4;
+  let wasBehind = false;
 
   const outline = new LineSegments(new EdgesGeometry(new BoxGeometry(1, 1, 1)), new LineBasicMaterial({ color: '#00a2ad', depthTest: false }));
   outline.renderOrder = 10;
@@ -706,7 +715,7 @@ export function createViewer(box, hooks) {
 
   /** Ko'cha narigi tomoni tashqi ko'rinishda uyni to'sib qo'yadi, faqat ichkaridan ko'rinadi. */
   function showStreet() {
-    for (const g of landRoot.children) for (const o of g.children) if (o.userData.only) o.visible = (o.userData.only === 'walk') === (view.mode === 'walk');
+    for (const g of landRoot.children) for (const o of g.children) if (o.userData.only) o.visible = (o.userData.only === 'walk') === (view.mode === 'walk') || (o.userData.only === 'walk' && view.mode === 'outside' && behind(camera));
   }
   function applyMode() {
     if (!house) return;
@@ -1398,8 +1407,14 @@ export function createViewer(box, hooks) {
       eye.updateMatrixWorld(true);
       const was = outline.visible;
       outline.visible = false;
+      const across = landRoot.children.flatMap((g) => g.children).filter((o) => o.userData.only === 'walk');
+      const seen = across.map((o) => o.visible);
+      across.forEach((o) => { o.visible = behind(eye); });
       light(false);
+      renderer.shadowMap.needsUpdate = true;
       pipeline.render(scene, eye);
+      across.forEach((o, i) => { o.visible = seen[i]; });
+      renderer.shadowMap.needsUpdate = true;
       const url = canvas.toDataURL('image/jpeg', 0.95);
       outline.visible = was;
       draw();

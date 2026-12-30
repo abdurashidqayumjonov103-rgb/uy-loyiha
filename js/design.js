@@ -1,6 +1,6 @@
 // Tanlangan dizayn: buyumlar, romlar, ranglar. Saqlash va qayta o'qish ham shu yerda.
 import {
-  ITEMS, FLOORS, FACADES, ROOFS, STAIRS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, alternatives, isPlumbing, RADIATORS, SIZES,
+  ITEMS, FLOORS, FACADES, ROOFS, ROOF_KINDS, STAIRS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, alternatives, isPlumbing, RADIATORS, SIZES,
 } from './catalog.js';
 import {
   clampToRoom, roomAt, fitOpening, SIDES, wallPoint, sideSpan, openingsOn, footprint, overlaps,
@@ -30,7 +30,7 @@ const ROOM_STYLE = {
 };
 const FINISH = { tile: 'marmarOq', tone: 'kulrang', floorTone: 'grafit', grout: 'mos', surface: 'asl', finish: 'boyoq' };
 const PLAIN = { wall: '#b5a48c', floor: 'eman' };
-const HOUSE = { facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofColor: '#5a2f24', frame: '#4a3222', door: '#5a3a24', tap: 'xrom', wallKind: WALL_KIND, path: 'tosh', lawn: 'rulon', ...HEAT };
+const HOUSE = { facade: 'suvoq', facadeColor: FACADES.suvoq.color, roof: 'shatyor', roofKind: 'profnastil', roofColor: '#5a2f24', frame: '#4a3222', door: '#5a3a24', tap: 'xrom', wallKind: WALL_KIND, path: 'tosh', lawn: 'rulon', ...HEAT };
 const LOOK = 3; // 2: ranglar to'qlashtirilgan, 3: hovli bosqichi qo'shilgan nashr
 
 // Oldingi nashrdagi och ranglar: odam o'zi tanlamagan bo'lsa, yangisiga almashadi.
@@ -531,13 +531,14 @@ export function checkDesign(plan, input, raw) {
     }
     const h = raw.house;
     for (const k of ['tap', 'wallKind', 'heat', 'heatStep', 'path', 'lawn']) h[k] ??= HOUSE[k]; // keyin qo'shilgan tanlovlar
+    h.roofKind ??= 'cherepitsa'; // oldin tom faqat shunday edi
     if (!Object.hasOwn(TAPS, h.tap) || !Object.hasOwn(WALLS, h.wallKind)) return null;
     if (!Object.hasOwn(PATHS, h.path) || !Object.hasOwn(LAWNS, h.lawn)) return null;
     if (Object.values(raw.rooms).some((r) => r.use !== undefined && !Object.hasOwn(USES, r.use))) return null;
     if (!Object.hasOwn(HEATS, h.heat) || !Object.hasOwn(HEAT_STEPS, h.heatStep)) return null;
     if (Object.values(raw.rooms).some((r) => r.warm !== undefined && typeof r.warm !== 'boolean')) return null;
     if (raw.style !== undefined && raw.style !== null && !Object.hasOwn(STYLES, raw.style)) return null;
-    if (!Object.hasOwn(FACADES, h.facade) || !Object.hasOwn(ROOFS, h.roof)) return null;
+    if (!Object.hasOwn(FACADES, h.facade) || !Object.hasOwn(ROOFS, h.roof) || !Object.hasOwn(ROOF_KINDS, h.roofKind)) return null;
     if (![h.facadeColor, h.roofColor, h.frame, h.door].every(isColor)) return null;
     // Zina keyin qo'shilgan: eski saqlangan loyihada bo'lmasligi mumkin.
     const st = { ...STAIRS, ...raw.stairs };

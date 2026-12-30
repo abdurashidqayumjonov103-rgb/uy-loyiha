@@ -1,6 +1,6 @@
 // 3D oyna atrofidagi tugmalar: buyum qo'shish, ranglar, bekor qilish, rasm saqlash.
 import {
-  ITEMS, GROUPS, FLOORS, FACADES, ROOFS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, toneOf, alternatives, isPlumbing, RADIATORS, SIZE_LIST,
+  ITEMS, GROUPS, FLOORS, FACADES, ROOFS, ROOF_KINDS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, toneOf, alternatives, isPlumbing, RADIATORS, SIZE_LIST,
 } from './catalog.js';
 import { createSurat } from './surat.js';
 import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish, applyStyle, applyGarden, setUse, syncUses, resizeOpening, matchOpenings, placeRadiators,
@@ -121,6 +121,13 @@ export function createStudio(root, hooks) {
     scene: () => (plan ? [plan.id, edits, viewer.view.mode, viewer.view.mode === 'walk' ? state.room : '', stage.clientWidth, stage.clientHeight].join('|') : ''),
     rested: () => viewer.rested(),
     panorama: () => viewer.panorama(),
+    roof: () => (design.house.roof === 'tekis' ? 'tekis' : design.house.roofKind),
+    things: () => {
+      const { room, floor } = current();
+      const count = new Map();
+      for (const i of design.items) if (i.floor === floor && i.x > room.x && i.x < room.x + room.w && i.y > room.y && i.y < room.y + room.d) count.set(i.type, (count.get(i.type) ?? 0) + 1);
+      return [...count];
+    },
     corner: (n) => viewer.corner(n),
   }, (photo) => stage.classList.toggle('photo-on', photo));
   function editMode() {
@@ -842,7 +849,7 @@ export function createStudio(root, hooks) {
     const same = "<div class=\"actions\"><button type=\"button\" data-act=\"spread\">Hamma xonani shunday bo'yash</button></div>";
     return {
       gisht: wallPicks,
-      tom: () => `<div><h4>Tom shakli</h4>${choices('roof', ROOFS, h.roof)}</div><div><h4>Tom rangi</h4>${swatches('roofColor', COLORS.roof, h.roofColor, 'Tom rangi')}</div>`,
+      tom: () => `<div><h4>Tom shakli</h4>${choices('roof', ROOFS, h.roof)}${h.roof === 'tekis' ? '' : `<h4>Tom qoplamasi</h4>${choices('roofKind', ROOF_KINDS, h.roofKind)}`}</div><div><h4>Tom rangi</h4>${swatches('roofColor', COLORS.roof, h.roofColor, 'Tom rangi')}</div>`,
       akfa: () => `<div><h4>Rom rangi</h4>${swatches('frame', COLORS.frame, h.frame, 'Rom rangi')}</div>
         ${openingPicks('window')}
         <div class="wide"><h4>Yangi rom qo'shish</h4>${shelf((t) => ITEMS[t].place === 'window')}<p class="hint">Turgan romni 3D oynada bossangiz, o'lchamini o'zgartirish, almashtirish yoki surish mumkin.</p></div>`,
@@ -966,7 +973,7 @@ export function createStudio(root, hooks) {
       body.innerHTML = `
         <div class="options">
           <div><h4>Tashqi devor</h4>${choices('facade', FACADES, h.facade)}${swatches('facadeColor', COLORS.facade, h.facadeColor, 'Tashqi devor rangi')}</div>
-          <div><h4>Tom</h4>${choices('roof', ROOFS, h.roof)}${swatches('roofColor', COLORS.roof, h.roofColor, 'Tom rangi')}</div>
+          <div><h4>Tom shakli</h4>${choices('roof', ROOFS, h.roof)}${h.roof === 'tekis' ? '' : `<h4>Tom qoplamasi</h4>${choices('roofKind', ROOF_KINDS, h.roofKind)}`}${swatches('roofColor', COLORS.roof, h.roofColor, 'Tom rangi')}</div>
           <div><h4>Akfa romlar</h4>${swatches('frame', COLORS.frame, h.frame, 'Rom rangi')}</div>
           <div><h4>Eshiklar</h4>${swatches('door', COLORS.door, h.door, 'Eshik rangi')}</div>
           ${openingPicks('window')}${openingPicks('door')}
@@ -1013,6 +1020,7 @@ export function createStudio(root, hooks) {
       else if (Object.hasOwn(design.stairs, name)) design.stairs[name] = value;
       else {
         design.house[name] = name === 'heatStep' ? Number(value) : value;
+        if (name === 'roofKind') design.house.roofColor = ROOF_KINDS[value].color;
         if (name === 'facade') design.house.facadeColor = FACADES[value].color;
       }
       if (name === 'heat') {

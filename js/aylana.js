@@ -7,12 +7,24 @@ const FRAG = `
   varying vec2 v;
   uniform sampler2D t;
   uniform vec2 lens, turn;
+  uniform vec2 size;
+  vec3 at(vec2 p) { return texture2D(t, vec2(fract(p.x), clamp(p.y, 0.001, 0.999))).rgb; }
+  /** Kattalashtirilganda xira chiqmasin: Catmull-Rom va yengil tiniqlash. */
+  vec3 clear(vec2 uv) {
+    vec2 p = uv * size - 0.5, f = fract(p), c = (floor(p) + 0.5) / size, e = 1.0 / size;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 m = w1 + w2, a = c - e, b = c + e * w2 / m, d = c + 2.0 * e;
+    vec3 s = at(vec2(b.x, a.y)) * m.x * w0.y + at(vec2(a.x, b.y)) * w0.x * m.y + at(b) * m.x * m.y + at(vec2(d.x, b.y)) * w3.x * m.y + at(vec2(b.x, d.y)) * m.x * w3.y;
+    s /= m.x * w0.y + w0.x * m.y + m.x * m.y + w3.x * m.y + m.x * w3.y;
+    vec3 soft = (at(uv + vec2(e.x, 0.0) * 1.3) + at(uv - vec2(e.x, 0.0) * 1.3) + at(uv + vec2(0.0, e.y) * 1.3) + at(uv - vec2(0.0, e.y) * 1.3)) * 0.25;
+    return clamp(s + clamp((s - soft) * 0.9, -0.09, 0.09), 0.0, 1.0);
+  }
   void main() {
     vec3 d = normalize(vec3(v * lens, 1.0));
     float c = cos(turn.y), s = sin(turn.y);
     d = vec3(d.x, c * d.y + s * d.z, c * d.z - s * d.y);
     float a = atan(d.x, d.z) + turn.x;
-    gl_FragColor = vec4(texture2D(t, vec2(fract(a / 6.2831853 + 0.5), 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265)).rgb, 1.0);
+    gl_FragColor = vec4(clear(vec2(fract(a / 6.2831853 + 0.5), 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265)), 1.0);
   }`;
 
 
@@ -39,6 +51,7 @@ export function createSphere(canvas, onTouch = () => {}) {
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const size = gl.getUniformLocation(program, 'size');
 
   let yaw = 0;
   let pitch = -0.06;
@@ -123,6 +136,7 @@ export function createSphere(canvas, onTouch = () => {}) {
         image.getContext('2d').drawImage(source, 0, 0, limit, limit / 2);
       }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+      gl.uniform2f(size, image.width, image.height);
       [yaw, pitch, speed, shown] = [to, down, [0, 0], true];
       ask();
     },

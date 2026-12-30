@@ -482,11 +482,19 @@ export const FACADES = {
 };
 
 export const ROOFS = { shatyor: "To'rt nishabli", ikkiNishab: 'Ikki nishabli', tekis: 'Tekis' };
+/** Nishabli tom nima bilan yopiladi. color - tanlanganda qo'yiladigan rang, cost - js/cost.js dagi narx. */
+export const ROOF_KINDS = {
+  profnastil: { name: 'Profnastil', texture: 'profnastil', metal: 0.1, color: '#5b3426', cost: 'tomProfnastil' },
+  metcher: { name: 'Metallocherepitsa', texture: 'metcher', metal: 0.1, color: '#5a2f24', cost: 'tomMetcher' },
+  shifer: { name: 'Shifer', texture: 'shifer', color: '#8b8d8a', cost: 'tomShifer' },
+  bitum: { name: 'Yumshoq (bitum) tom', texture: 'bitum', color: '#4a3b34', cost: 'tomBitum' },
+  cherepitsa: { name: 'Sopol cherepitsa', texture: 'tom', color: '#7a4030', cost: 'tomSopol' },
+};
 
 export const COLORS = {
   wall: ['#a8927a', '#8d7f6f', '#6f5d4d', '#b86f4c', '#8e4a38', '#6b2f33', '#7f8a76', '#55684f', '#2f4a3d', '#6b7680', '#3f5566', '#23384d', '#5b4a63', '#4a4d50', '#2b2d30', '#b5a48c', '#d8cbb5', '#f1ece0'],
   facade: ['#a88d6a', '#8a6f52', '#7d4635', '#5c3528', '#6f7a6c', '#5e6a72', '#3d4448', '#a58a63', '#c9b592', '#e2d8c4'],
-  roof: ['#5a2f24', '#7a4030', '#4a3024', '#2f3d4c', '#2f4a39', '#55595d', '#1f2429'],
+  roof: ['#5a2f24', '#5b3426', '#7a4030', '#4a3024', '#4a3b34', '#2f3d4c', '#24507a', '#2f4a39', '#55595d', '#8b8d8a', '#1f2429'],
   frame: ['#4a3222', '#6b4428', '#a8743f', '#4a4f55', '#1f2226', '#ffffff'],
   door: ['#5a3a24', '#3d281a', '#86684c', '#3c4a45', '#2b2d31', '#6b2f2c', '#c79a68', '#f3f1ea'],
   item: ['#6f6252', '#4c5a68', '#2f4858', '#4f5a55', '#2f5a50', '#6b2f33', '#8e2231', '#b07a45', '#55684f', '#5e4029', '#8d6844', '#2b2d30', '#a89a86', '#efeeea'],

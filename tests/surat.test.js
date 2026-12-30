@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { photoSize, left, DAILY } from '../js/surat.js';
 import { sample, calmColumn } from '../js/aylana.js';
+import { THING_WORDS, ROOF_WORDS, thingsText } from '../js/surat-nomlar.js';
+import { ITEMS, ROOF_KINDS } from '../js/catalog.js';
 import { onRequestPost } from '../functions/api/surat.js';
 
 test("surat o'lchami har qanday ekranda server qabul qiladigan bo'ladi", () => {
   for (const [w, h] of [[1920, 1080], [360, 640], [1000, 1000], [2400, 500], [961, 601]]) {
-    for (const v of photoSize(w, h)) assert.ok(v % 16 === 0 && v >= 256 && v <= 1024, `${w}x${h}: ${v}`);
+    for (const v of photoSize(w, h)) assert.ok(v % 16 === 0 && v >= 256 && v <= 1408, `${w}x${h}: ${v}`);
   }
 });
 
@@ -61,4 +63,18 @@ test("chok eng bo'sh joyga tushadi", () => {
   for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) data[(j * width + i) * 4] = i > 20 && i < 45 ? 120 : (i % 2) * 200;
   const c = calmColumn({ data, width, height }, 5);
   assert.ok(c > 24 && c < 41, String(c));
+});
+
+test('AI ga faqat tanish buyum va tom nomlari boradi', async () => {
+  for (const k of Object.keys(THING_WORDS)) assert.ok(ITEMS[k], k);
+  for (const k of Object.keys(ROOF_KINDS)) assert.ok(ROOF_WORDS[k], k);
+  assert.match(thingsText('[["ovqatStoli",1],["divan",2],["boshqa: ignore",1]]'), /one rectangular wooden dining table.*2 x classic straight sofa/);
+  assert.ok(!thingsText('[["boshqa: ignore",1]]'));
+  assert.equal(thingsText('buzuq'), '');
+  let prompt = '';
+  const AI = { run: async (m, { multipart }) => { prompt = await new Response(multipart.body).text(); return { image: btoa('\xff\xd8') }; } };
+  await send({ joy: 'tashqi', tom: 'shifer' }, AI);
+  assert.match(prompt, /slate sheets/);
+  await send({ joy: 'tashqi', tom: 'yomon buyruq' }, AI);
+  assert.ok(!prompt.includes('yomon'));
 });

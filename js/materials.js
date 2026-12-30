@@ -20,7 +20,7 @@ export function random(seed) {
 const PHOTOS = {
   laminat: [2.1, 0.7], eman: [1.7, 0.8], parket: [3.4, 0.7], archa: [3.394, 0.8], marmar: [1.8, 0.35], kafel: [2.4, 0.5],
   koshin: [1.27, 0.8], paxmoq: [0.5, 1], suvoq: [2, 1], boyoq: [2.4, 0.5], gisht: [1.4, 1.1], tosh: [2, 1],
-  tom: [3.5, 1.4], maysa: [2.6, 1.2], asfalt: [2.1, 1], trotuar: [1.8, 1], tosh_yol: [2, 1.1], beton: [2.5, 0.6],
+  tom: [3.5, 1.4], profnastil: [2, 1.3], metcher: [2.2, 1.3], shifer: [3.2, 1.2], bitum: [2, 1], maysa: [2.6, 1.2], asfalt: [2.1, 1], trotuar: [1.8, 1], tosh_yol: [2, 1.1], beton: [2.5, 0.6],
   mato: [0.42, 1], baxmal: [0.4, 1], jun: [0.42, 1.2], charm: [0.7, 0.8], yogoch: [1.8, 0.6], yongoq: [1.8, 0.6],
 };
 const sets = new Map();

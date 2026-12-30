@@ -6,7 +6,7 @@ import { planWithDesign } from './design.js';
 import { escape } from './share.js';
 import { WORKS } from './works.js';
 import { WALLS } from './blocks.js';
-import { ROOFS, FACADES } from './catalog.js';
+import { ROOFS, ROOF_KINDS, FACADES } from './catalog.js';
 import { HEATS } from './heating.js';
 
 const ORDER = ['living', 'kitchen', 'bedroom', 'bathroom', 'extra', 'hall'];
@@ -40,7 +40,7 @@ export function albumHtml({ plan, input, design, prices, pictures, brand = null,
     ['Xonalar', `${rooms.filter((v) => v.type === 'bedroom').length} yotoqxona, ${rooms.filter((v) => v.type === 'bathroom').length} hammom`],
     ['Ichki maydoni', `${Math.round(rooms.reduce((s, v) => s + v.area, 0))} m²`],
     ['Devor', WALLS[h.wallKind].name],
-    ['Tom', ROOFS[h.roof].name ?? ROOFS[h.roof]],
+    ['Tom', `${ROOFS[h.roof]}${h.roof === 'tekis' ? '' : `, ${ROOF_KINDS[h.roofKind].name.toLowerCase()}`}`],
     ['Fasad', FACADES[h.facade].name ?? FACADES[h.facade]],
     ['Isitish', HEATS[h.heat].name ?? HEATS[h.heat]],
   ];

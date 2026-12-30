@@ -2,7 +2,7 @@
 import {
   Group, Mesh, InstancedMesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3, Matrix4, Quaternion, Color, DoubleSide,
 } from '../vendor/three.js';
-import { ITEMS, FLOORS, FACADES, STEPS, FINISHES, PATHS } from './catalog.js';
+import { ITEMS, FLOORS, FACADES, ROOF_KINDS, STEPS, FINISHES, PATHS } from './catalog.js';
 import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn, stairShape, footprint } from './geometry.js';
 import { yardPaths } from './furnish.js';
 import { mat, wood, chrome, glass, random, scanned } from './materials.js';
@@ -428,13 +428,17 @@ function buildStairs(plan, design, stage, step2 = null) {
   return set();
 }
 
-function buildRoof(plan, design, stage, step = null) {
+const roofMat = ({ roofKind = 'profnastil', roofColor }, double = false) => {
+  const { texture, metal = 0 } = ROOF_KINDS[roofKind];
+  return mat(roofColor, { map: texture, metal, double, yard: true });
+};
+function buildRoof(plan, design, stage, step = null, chimney = true) {
   const { w, d } = plan.house;
   const { roof, roofColor } = design.house;
   const group = new Group();
   const y = 0;
   const over = 0.55;
-  const cover = mat(roofColor, { map: 'tom', yard: true });
+  const cover = roofMat(design.house);
   const trim = mat('#e9e5dc', { rough: 0.7, yard: true });
 
   if (roof === 'tekis') {
@@ -512,7 +516,7 @@ function buildRoof(plan, design, stage, step = null) {
           const p = (s, q) => at(e ? L - inset * q : inset * q, s, y0 + h * q + 0.045);
           tin.poly([p(0, 0), p(S, 0), p(S - inset * top, top), p(inset * top, top)], vec(e ? nh : -nh, 0, ny), [[0, 0], [S, 0], [S - inset * top, slope * top], [inset * top, slope * top]]);
         }
-        group.add(tin.mesh(mat(roofColor, { map: 'tom', double: true, yard: true })));
+        group.add(tin.mesh(roofMat(design.house, true)));
       }
       group.add(film.mesh(mat('#8ea3b5', { rough: 0.5, double: true, yard: true })));
     }
@@ -543,7 +547,7 @@ function buildRoof(plan, design, stage, step = null) {
         [[0, 0], [S - 2 * over, 0], [S - 2 * over, drop], [S / 2 - over, h], [0, drop]]);
     }
   }
-  group.add(cov.mesh(roof === 'shatyor' && stage !== STEP.tom ? cover : mat(roofColor, { map: 'tom', double: true, yard: true })));
+  group.add(cov.mesh(roof === 'shatyor' && stage !== STEP.tom ? cover : roofMat(design.house, true)));
   if (ends.pos.length) group.add(ends.mesh(facadeMat(design.house, stage)));
   const eave = new Faces();
   eave.box(-over, -over, w + over, d + over, y, y0 - 0.002);
@@ -558,6 +562,7 @@ function buildRoof(plan, design, stage, step = null) {
   const ridge = L - 2 * inset;
   const c = at(L / 2, S / 2, 0);
   if (ridge > 0.3) k.box(alongX ? ridge : 0.22, 0.09, alongX ? 0.22 : ridge, c[0], y0 + h - 0.045, c[2], mat(roofColor, { rough: 0.8, yard: true }));
+  if (!chimney) return group;
   // Mo'ri
   const m = at(L * 0.62, S * 0.36, 0);
   k.box(0.55, 1.5, 0.55, m[0], y0 + h * 0.6, m[2], mat('#8a5542', { map: 'gisht', yard: true, grain: false }));
@@ -630,6 +635,23 @@ export function trimGrass(mesh, plan, input, items, { porch, roads }) {
   mesh.instanceColor.needsUpdate = true;
 }
 
+const LANE = 9; // ko'chaning eni: bir devordan ikkinchisigacha
+
+/** Temir darvoza: ikki tavaqa, ramka va naqsh chiziqlari. z - ko'cha chizig'i, pillar - ustun rangi. */
+function darvoza(k, x, wide, z, iron, gold, pillar, h = 2.45) {
+  for (const px of [x - 0.13, x + wide + 0.13]) k.box(0.28, h + 0.3, 0.34, px, 0, z, pillar);
+  const leaves = wide > 1.6 ? 2 : 1;
+  const w = wide / leaves;
+  for (let i = 0; i < leaves; i++) {
+    const c = x + (i + 0.5) * w;
+    k.box(w - 0.02, h - 0.1, 0.05, c, 0.08, z, iron);
+    for (const y of [0.3, h * 0.52, h - 0.35]) k.box(w - 0.2, 0.035, 0.075, c, y, z, gold);
+    for (const e of [-0.5, 0.5]) k.box(0.035, h - 0.6, 0.075, c + e * (w - 0.24), 0.3, z, gold);
+    k.box(w * 0.34, h * 0.2, 0.07, c, h * 0.66, z, gold);
+    k.box(w * 0.34 - 0.07, h * 0.2 - 0.07, 0.08, c, h * 0.66 + 0.035, z, iron);
+  }
+}
+
 /** Atrofdagi mahalla: qo'shni uylar, devorlar va daraxtlar. Ko'cha narigi tomoni faqat ichkaridan ko'rinadi. */
 function around({ lotW: W, lotD: D }) {
   const rnd = random(5);
@@ -650,43 +672,73 @@ function around({ lotW: W, lotD: D }) {
   const wall = mat('#cfc5b1', { map: 'suvoq', yard: true });
   const cap = mat('#7d5140', { map: 'gisht', yard: true });
   const hedge = (k, w, d, x, z) => {
-    k.box(w, 1.7, d, x, 0, z, wall);
-    k.box(w + 0.1, 0.06, d + 0.1, x, 1.7, z, cap);
+    k.box(w, 2, d, x, 0, z, wall);
+    k.box(w + 0.1, 0.06, d + 0.1, x, 2, z, cap);
   };
-  const home = (part, x0, z0, face, side = 0) => {
-    // side: yonimizdagi hovli, uyi bizdan narida va ichkariroqda turadi
-    // face: 1 - ko'cha old tomonda (+z), -1 - orqada
+  const beton = mat('#9a968d', { map: 'beton', yard: true });
+  const gateMats = ['#3b2a20', '#24382f', '#2c3f55', '#4a2a24'].map((c) => mat(c, { rough: 0.45, metal: 0.45, yard: true }));
+  const gold = mat('#a5824a', { rough: 0.4, metal: 0.6, yard: true });
+  const post = mat('#6b4a30', { map: 'yogoch', yard: true });
+  const soil = mat('#6d5641', { map: 'suvoq', yard: true, grain: false });
+  const rows = mat('#465a2c', { map: 'maysa', yard: true });
+  const paints = ['#c9b694', '#d8cfbe', '#cdbfae', '#b98f63', '#d9d2c3', '#c2a37a'];
+  const kinds = ['profnastil', 'profnastil', 'profnastil', 'shifer', 'shifer', 'metcher'];
+  /**
+   * O'zbekcha hovli: uy ko'cha chizig'iga taqalgan, yonida baland devor va temir darvoza,
+   * ichkarida ayvon, yon qanot va bog'. face: ko'cha qaysi tomonda (1 yoki -1), left: uy hovlining chap chetida.
+   */
+  const home = (part, x0, z0, face, left, near = true) => {
     const k = block(part);
-    const w = Math.min(W * (side ? 0.5 : 0.8), 8.5 + rnd() * 4);
-    const d = Math.min(D * 0.5, 7.5 + rnd() * 3);
-    const x = x0 + ((side ? side < 0 : rnd() < 0.5) ? 0.4 : W - w - 0.4);
-    const z = face > 0 ? z0 + D - d - 1.6 - rnd() * 2 - (side ? 3.5 : 0) : z0 + 1.6 + rnd() * 2;
-    const h = !side && rnd() < 0.22 ? 6 : 3.3;
-    const paint = mat(pick(['#c9b694', '#d8cfbe', '#b9a184', '#cdbfae', '#a9826a']), { map: 'suvoq', yard: true });
-    const frame = mat(pick(['#4a3222', '#e4e2dc']), { rough: 0.5, yard: true });
-    k.box(w, h, d, x + w / 2, 0, z + d / 2, paint);
-    for (let y = 1.1; y < h; y += 3) {
-      const n = Math.max(2, Math.round(w / 3.2));
-      for (const [zz, s] of [[z, -1], [z + d, 1]]) {
-        for (let i = 0; i < n; i++) {
-          const wx = x + ((i + 0.5) * w) / n;
-          k.box(1.7, 1.5, 0.08, wx, y - 0.05, zz + s * 0.01, frame);
-          for (const e of [-0.4, 0.4]) k.box(0.7, 1.3, 0.1, wx + e, y + 0.05, zz + s * 0.012, glassy);
-        }
-      }
-      for (const [xx, s] of [[x, -1], [x + w, 1]]) {
-        for (const t of [0.3, 0.7]) {
-          k.box(0.08, 1.5, 1.4, xx + s * 0.01, y - 0.05, z + d * t, frame);
-          k.box(0.1, 1.3, 1.16, xx + s * 0.012, y + 0.05, z + d * t, glassy);
-        }
-      }
-    }
-    const roof = buildRoof({ house: { w, d } }, { house: { roof: pick(['shatyor', 'shatyor', 'ikkiNishab']), roofColor: pick(['#5a2f24', '#55595d', '#6b3a2a', '#2f4a39']), facade: 'suvoq', facadeColor: '#c9b694' } }, DONE);
-    roof.position.set(x, h, z);
-    k.group.add(roof);
-    // Bog': uyning orqasidagi bo'sh joy
-    const [g0, g1] = face > 0 ? [z0 + 1.5, z - 1.5] : [z + d + 1.5, z0 + D - 1.5];
-    for (let i = 0; i < (part[0] === 'o' ? 1 : 4); i++) plant(part, x0 + 1.5 + rnd() * (W - 3), g0 + rnd() * Math.max(0, g1 - g0), 0.7 + rnd() * 0.4);
+    const at = (t) => (face > 0 ? z0 + D - t : z0 + t); // t - ko'chadan ichkariga, metr
+    const slab = (x, w, t0, t1, y, h, m) => k.box(w, h, t1 - t0, x + w / 2, y, (at(t0) + at(t1)) / 2, m);
+    const w = Math.min(W * 0.62, 8 + rnd() * 3.5);
+    const deep = Math.min(D * 0.36, 6 + rnd() * 1.5);
+    const x = left ? x0 + 0.05 : x0 + W - w - 0.05;
+    const two = rnd() < 0.16;
+    const h = two ? 6.2 : 3.3 + rnd() * 0.3;
+    const paint = mat(pick(paints), { map: rnd() < 0.25 ? 'gisht' : 'suvoq', yard: true });
+    const frame = mat(pick(['#e4e2dc', '#e4e2dc', '#4a3222']), { rough: 0.5, yard: true });
+    const window = (cx, y, t, out) => {
+      slab(cx - 0.7, 1.4, t - 0.05, t + 0.05, y, 1.5, frame);
+      for (const e of [-0.33, 0.33]) slab(cx + e - 0.28, 0.56, t - 0.06 * out - 0.01, t + 0.06 * out + 0.01, y + 0.1, 1.3, glassy);
+    };
+    slab(x, w, 0, deep, 0, h, paint);
+    slab(x - 0.03, w + 0.06, -0.04, deep + 0.04, 0, 0.45, beton);
+    const n = Math.max(2, Math.floor(w / 3));
+    for (let y = 1.25; y < h - 1; y += 3) for (let i = 0; i < n; i++) for (const t of [0, deep]) window(x + ((i + 0.5) * w) / n, y, t, 1);
+    const kind = pick(kinds);
+    const roofColor = kind === 'shifer' ? pick(['#8b8d8a', '#7d7f7b']) : pick(['#5b3426', '#5a2f24', '#2f4a39', '#24507a', '#55595d']);
+    const lid = (rx, rw, t0, t1, y, shape) => {
+      const roof = buildRoof({ house: { w: rw, d: t1 - t0 } }, { house: { roof: shape, roofKind: kind, roofColor, facade: 'suvoq', facadeColor: '#c9b694' } }, DONE, null, false);
+      roof.position.set(rx, y, Math.min(at(t0), at(t1)));
+      k.group.add(roof);
+    };
+    lid(x, w, 0, deep, h, pick(['ikkiNishab', 'ikkiNishab', 'shatyor']));
+    // Ayvon: hovli tomonda ustunli soyabon
+    const eave = roofMat({ roofKind: kind, roofColor }, true);
+    slab(x, w, deep, deep + 2, 2.75, 0.09, eave);
+    if (near) for (let i = 0; i < 4; i++) slab(x + 0.15 + (i * (w - 0.42)) / 3, 0.12, deep + 1.8, deep + 1.92, 0, 2.75, post);
+    // Yon qanot: oshxona va xo'jalik xonalari devor bo'ylab ichkariga ketadi
+    const wing = 3.6 + rnd() * 0.8;
+    const wx = left ? x0 + 0.05 : x0 + W - wing - 0.05;
+    const end = Math.min(D - 1, deep + 2 + D * (0.24 + rnd() * 0.16));
+    slab(wx, wing, deep + 2, end, 0, 2.8, paint);
+    lid(wx, wing, deep + 2, end, 2.8, 'ikkiNishab');
+    // Ko'cha devori va darvoza
+    const [g0, g1] = left ? [x + w, x0 + W] : [x0, x];
+    const gate = 3.3;
+    const gx = left ? g0 + 0.25 : g1 - gate - 0.25;
+    const iron = pick(gateMats);
+    slab(left ? gx + gate : g0, left ? g1 - gx - gate : gx - g0, -0.08, 0.08, 0, 2.2, wall);
+    slab(left ? gx + gate : g0, left ? g1 - gx - gate : gx - g0, -0.13, 0.13, 2.2, 0.06, cap);
+    darvoza(k, gx, gate, at(0), iron, gold, paint);
+    slab(gx - 0.2, gate + 0.4, -0.55, 0.45, 2.75, 0.07, eave);
+    // Hovlining o'rtasi beton, ichkarisi ekin yeri
+    slab(x0 + 0.1, W - 0.2, 0.1, deep + 7, -0.02, 0.035, beton);
+    slab(x0 + 0.1, W - 0.2, deep + 7, D - 0.1, -0.02, 0.03, soil);
+    if (near) for (let t = deep + 7.6; t < D - 0.8; t += 0.9) slab(left ? wx + wing + 0.4 : x0 + 0.5, W - wing - 0.9, t, t + 0.45, 0, 0.09, rows);
+    // Bog': o'rik, gilos, tok
+    for (let i = 0; i < (part[0] === 'o' ? 1 : 3); i++) plant(part, (left ? x0 + W * 0.55 : x0 + 1.5) + rnd() * (W * 0.45 - 1.5), Math.min(at(deep + 3.5), at(D - 1.5)) + rnd() * Math.max(0, D - deep - 5), 0.55 + rnd() * 0.3);
   };
   const reach = Math.ceil((small ? 45 : 70) / W);
   for (let i = -reach; i <= reach; i++) {
@@ -696,23 +748,54 @@ function around({ lotW: W, lotD: D }) {
     const part = far ? `c${side}` : side;
     const back = far ? part : `b${side}`;
     if (i) {
-      home(part, x0, 0, 1, Math.abs(i) === 1 ? i : 0);
+      home(part, x0, 0, 1, Math.abs(i) === 1 ? i < 0 : rnd() < 0.5, !far); // yonimizdagi uy bizdan narigi chetda
       hedge(block(part), 0.14, D, x0 + (i < 0 ? 0 : W), D / 2);
     }
-    home(back, x0, -D, -1);
+    home(back, x0, -D, -1, rnd() < 0.5, false);
     hedge(block(back), 0.14, D, x0, -D / 2);
-    // Uzoqroq qatorlar: tomlar va daraxtlar
-    if (!small) home(`c${side}`, x0 + W * 0.3, -2 * D - 7, 1);
-    if (!far) home(`o${side}`, x0 + W * 0.2, D + 9.5, -1);
+    // Orqadagi ko'chaning narigi tomoni
+    if (!small) home(`c${side}`, x0 + W * 0.3, -2 * D - 7, 1, rnd() < 0.5, false);
+    if (!far) home(`o${side}`, x0, D + LANE, -1, rnd() < 0.5);
+    if (Math.abs(i) < 4) home('ofar', x0 + W * 0.4, 2 * D + LANE + 4, -1, rnd() < 0.5, false);
+  }
+  // Ko'cha bo'ylab daraxt, simyog'och va sariq gaz quvuri. O'z uyimiz oldi ochiq qoladi.
+  const pole = mat('#a3a097', { map: 'beton', yard: true });
+  const wire = mat('#1d1f20', { rough: 0.7, yard: true });
+  const gas = mat('#d3a62a', { rough: 0.5, yard: true });
+  for (const s of [-1, 1]) {
+    const part = s < 0 ? 'l' : 'r';
+    const from = s < 0 ? -1.5 : W + 1.5;
+    for (let i = 0; i < (small ? 5 : 9); i++) plant(part, from + s * (1.5 + i * 6.5), D + 1.75, 0.6 + rnd() * 0.25);
+    const k = block(part);
+    k.box(48, 0.055, 0.055, from + s * 24, 2.42, D + 0.16, gas);
+    for (let i = 0; i <= 8; i++) k.box(0.04, 2.42, 0.04, from + s * i * 6, 0, D + 0.16, gas);
+    for (let i = 0; i < 2; i++) {
+      const px = from + s * (4 + i * 26);
+      block('ol').box(0.2, 7.5, 0.2, px, 0, D + LANE - 0.7, pole);
+      block('ol').box(0.08, 0.08, 1.3, px, 6.9, D + LANE - 0.7, pole);
+    }
+  }
+  const span = W + 11;
+  for (const z of [-0.5, 0.5]) {
+    // Sim ozgina osilib turadi
+    const n = 10;
+    for (let i = 0; i < n; i++) {
+      const sag = (t) => 6.95 - 0.55 * 4 * t * (1 - t);
+      const [a, b] = [i / n, (i + 1) / n];
+      block('ol').box(span / n + 0.02, 0.018, 0.018, -5.5 + span * ((a + b) / 2), (sag(a) + sag(b)) / 2, D + LANE - 0.7 + z, wire);
+    }
   }
   const wide = (2 * reach + 1) * W;
   hedge(block('bl'), wide, 0.14, W / 2, -D);
-  hedge(block('ol'), wide, 0.14, W / 2, D + 9.5);
   // Olisda daraxtzor: ufq yalang bo'lib qolmaydi
   for (let i = 0; i < (small ? 24 : 70); i++) {
     const a = Math.PI * (0.96 + 1.08 * (i / 70) * (small ? 70 / 24 : 1));
     const r = 82 + rnd() * 45;
     plant(a < Math.PI * 1.5 ? 'f1' : 'f2', W / 2 + Math.cos(a) * r, D / 2 + Math.sin(a) * r, 1.5 + rnd());
+  }
+  for (let i = 0; i < (small ? 12 : 34); i++) {
+    const a = Math.PI * (0.06 + (0.88 * i) / (small ? 12 : 34));
+    plant('ofar', W / 2 + Math.cos(a) * (88 + rnd() * 35), D / 2 + Math.sin(a) * (88 + rnd() * 35), 1.5 + rnd());
   }
   const inside = { o: 'walk', c: 'outside', f: 'outside' }; // qaysi ko'rinishda kerak
   const list = Object.entries(blocks).map(([part, k]) => {
@@ -761,9 +844,12 @@ export function buildLand(plan, input, { path = 'tosh', lawn = 'rulon' } = {}) {
   soil.name = 'soil';
   soil.visible = false;
   ground(400, 6, W / 2, D + 5, -0.012, mat('#5c5e60', { map: 'asfalt', yard: true }));
+  ground(400, 1.6, W / 2, D + LANE - 0.8, 0.002, mat('#a39c90', { map: 'trotuar', yard: true }));
   ground(400, 1.9, W / 2, D + 1.05, 0.004, mat('#a39c90', { map: 'trotuar', yard: true }));
   const k = kit(group);
-  for (let x = -60; x < 60 + W; x += 4) k.box(1.8, 0.004, 0.12, x, -0.01, D + 5, mat('#d9d8d2', { rough: 0.9, yard: true }));
+  // Ariq: ko'cha chetidagi beton nov
+  k.box(400, 0.012, 0.34, W / 2, -0.012, D + 2.32, mat('#2e3230', { rough: 0.25, yard: true }));
+  k.box(400, 0.09, 0.08, W / 2, -0.03, D + 2.53, mat('#a5a19a', { map: 'beton', yard: true }));
   // Bordyur
   k.box(400, 0.13, 0.15, W / 2, -0.03, D + 2.05, mat('#a5a19a', { map: 'beton', yard: true }));
 
@@ -800,25 +886,21 @@ export function buildLand(plan, input, { path = 'tosh', lawn = 'rulon' } = {}) {
     k.box(w, h, d, (x0 + x1) / 2, 0, (z0 + z1) / 2, wall);
     k.box(w + 0.1, 0.06, d + 0.1, (x0 + x1) / 2, h, (z0 + z1) / 2, cap);
   };
-  side(0, 0, W, 0, 1.7);
-  side(0, 0, 0, D, 1.7);
-  side(W, 0, W, D, 1.7);
+  side(0, 0, W, 0, 2);
+  side(0, 0, 0, D, 2);
+  side(W, 0, W, D, 2);
   const cuts = gates
     .map(([a, b]) => [Math.max(0.15, house.x + a), Math.min(W - 0.15, house.x + b)])
     .sort((a, b) => a[0] - b[0]);
-  // Qo'shnilar devori ko'cha bo'ylab davom etadi.
-  for (const [a, b] of [[-90, -0.2], [W + 0.2, W + 90]]) side(a, D, b, D, 1.7);
   let x = 0;
-  const iron = mat('#1f2624', { rough: 0.45, metal: 0.7, yard: true });
+  const iron = mat('#33261e', { rough: 0.45, metal: 0.45, yard: true });
+  const gold = mat('#a5824a', { rough: 0.4, metal: 0.6, yard: true });
   for (const [a, b] of cuts) {
-    side(x, D, a, D, 1.2);
-    for (const px of [a, b]) k.box(0.22, 1.75, 0.22, px, 0, D, cap);
-    const n = Math.round((b - a) / 0.16);
-    for (let i = 1; i < n; i++) k.box(0.03, 1.3, 0.03, a + ((b - a) * i) / n, 0.1, D, iron);
-    for (const y of [0.12, 0.75, 1.36]) k.box(b - a, 0.05, 0.05, (a + b) / 2, y, D, iron);
+    side(x, D, a, D, 2);
+    darvoza(k, a, b - a, D, iron, gold, cap, 2.2);
     x = b;
   }
-  side(x, D, W, D, 1.2);
+  side(x, D, W, D, 2);
   const land = new Group();
   const picks = group.children.filter((m) => m.userData.pick);
   picks.forEach((m) => group.remove(m));
