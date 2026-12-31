@@ -60,6 +60,48 @@ export function outside(m) {
   return m;
 }
 
+// Ko'chadagi sirt yap-yangi turmaydi: [katta dog'lar, pastdagi loy sachrashi, tik yomg'ir izi]
+const WORN = {
+  suvoq: [0.17, 0.42, 0.13], gisht: [0.2, 0.3, 0.12], beton: [0.3, 0.3, 0.12], tosh: [0.2, 0.25, 0.05],
+  asfalt: [0.42, 0, 0], trotuar: [0.34, 0, 0], profnastil: [0.2, 0, 0.12], shifer: [0.42, 0, 0.25], metcher: [0.18, 0, 0.1],
+};
+/** Quyosh va yomg'ir izi. Joyi dunyo koordinatasidan olinadi, shuning uchun tekstura takrori ham bilinmaydi. */
+function weather(m, [blot, mud, rain]) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vWorn;\nvoid main() {')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n vWorn = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vWorn;
+      float wornH(vec2 p) { p = fract(p * vec2(0.1031, 0.1097)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+      float wornN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(wornH(i), wornH(i + vec2(1, 0)), f.x), mix(wornH(i + vec2(0, 1)), wornH(i + vec2(1, 1)), f.x), f.y); }
+      float wornF(vec2 p) { return wornN(p) * 0.5 + wornN(p * 2.3 + 7.1) * 0.3 + wornN(p * 5.9 + 3.7) * 0.2; }
+      void main() {`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 fn = normalize(cross(dFdx(vWorn), dFdy(vWorn)) + 1e-9);
+        float up = abs(fn.y);
+        float along = abs(fn.x) > abs(fn.z) ? vWorn.z : vWorn.x;
+        vec2 q = up > 0.7 ? vWorn.xz : vec2(along, vWorn.y + floor(vWorn.x + vWorn.z) * 0.0);
+        diffuseColor.rgb *= 1.0 + (wornF(q * 0.55 + 40.0) - 0.5) * 2.0 * ${blot.toFixed(3)};
+        if (up < 0.3) {
+          float streak = smoothstep(0.52, 0.85, wornN(vec2(along * 5.5, vWorn.y * 0.28)) * 0.7 + wornN(vec2(along * 17.0, vWorn.y * 0.5)) * 0.3);
+          diffuseColor.rgb *= 1.0 - streak * ${rain.toFixed(3)};
+          float h = 0.16 + 0.42 * wornF(vec2(along * 1.7, 3.0));
+          float low = (1.0 - smoothstep(0.0, h, vWorn.y)) * (0.6 + 0.4 * wornN(vec2(along, vWorn.y) * 14.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.52, 0.45, 0.37), low * ${(mud * 1.6).toFixed(3)});
+        }
+      }`)
+      // Soyadagi yuzaga faqat ko'k osmon emas, yerdan qaytgan iliq nur ham tushadi
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      {
+        float down = 0.5 - 0.5 * normalize(cross(dFdx(vWorn), dFdy(vWorn)) + 1e-9).y * (gl_FrontFacing ? 1.0 : -1.0);
+        float lum = dot(irradiance, vec3(0.2126, 0.7152, 0.0722));
+        irradiance = mix(irradiance, lum * vec3(1.1, 1.0, 0.86), clamp(down * 1.5, 0.0, 0.9));
+      }`);
+  };
+  m.customProgramCacheKey = () => `worn${blot}|${mud}|${rain}`;
+}
+
 /** Bir xil rang va tekstura uchun bitta material ishlatiladi. */
 export function mat(color, {
   map = null, rough = null, metal = 0, glow = 0, double = false, yard = false, grain = true, vary = false,
@@ -83,6 +125,7 @@ export function mat(color, {
       };
       m.customProgramCacheKey = () => 'vary';
     }
+    if (yard && (WORN[map] || (!map && !metal && !glow))) weather(m, WORN[map] ?? [0.05, 0.1, 0]);
     if (glow) {
       m.emissive.set(color);
       m.emissiveIntensity = glow;

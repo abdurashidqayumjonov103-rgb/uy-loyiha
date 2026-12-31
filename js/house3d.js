@@ -1,6 +1,6 @@
 // Reja va dizayndan 3D uy hamda hovlini yig'adi.
 import {
-  Group, Mesh, InstancedMesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3, Matrix4, Quaternion, Color, DoubleSide,
+  Group, Mesh, InstancedMesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3, Matrix4, Quaternion, Color, DoubleSide, TorusGeometry, CylinderGeometry,
 } from '../vendor/three.js';
 import { ITEMS, FLOORS, FACADES, ROOF_KINDS, STEPS, FINISHES, PATHS } from './catalog.js';
 import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn, stairShape, footprint } from './geometry.js';
@@ -708,19 +708,88 @@ function long(k, w, h, d, x, y, z, m) {
   for (let i = 0; i < n; i++) k.box(w / n, h, d, x - w / 2 + (w * (i + 0.5)) / n, y, z, m);
 }
 
-/** Temir darvoza: ikki tavaqa, ramka va naqsh chiziqlari. z - ko'cha chizig'i, pillar - ustun rangi. */
-function darvoza(k, x, wide, z, iron, gold, pillar, h = 2.45) {
-  for (const px of [x - 0.13, x + wide + 0.13]) k.box(0.28, h + 0.3, 0.34, px, 0, z, pillar);
+/** Temir darvoza: pastida bo'rtma panellar, tepasida temirchi naqshi. z - ko'cha chizig'i, pillar - ustun, fine - yaqindan ko'rinadi. */
+function darvoza(k, x, wide, z, iron, gold, pillar, h = 2.45, fine = false) {
+  const stone = mat('#b9b2a5', { map: 'beton', yard: true });
+  for (const px of [x - 0.13, x + wide + 0.13]) {
+    k.box(0.34, h + 0.25, 0.4, px, 0, z, pillar);
+    k.box(0.4, 0.36, 0.46, px, 0, z, stone);
+    k.box(0.44, 0.07, 0.5, px, h + 0.25, z, stone);
+    k.box(0.34, 0.05, 0.4, px, h + 0.32, z, stone);
+  }
   const leaves = wide > 1.6 ? 2 : 1;
   const w = wide / leaves;
+  const top = h - 0.12;
   for (let i = 0; i < leaves; i++) {
     const c = x + (i + 0.5) * w;
-    k.box(w - 0.02, h - 0.1, 0.05, c, 0.08, z, iron);
-    for (const y of [0.3, h * 0.52, h - 0.35]) k.box(w - 0.2, 0.035, 0.075, c, y, z, gold);
-    for (const e of [-0.5, 0.5]) k.box(0.035, h - 0.6, 0.075, c + e * (w - 0.24), 0.3, z, gold);
-    k.box(w * 0.34, h * 0.2, 0.07, c, h * 0.66, z, gold);
-    k.box(w * 0.34 - 0.07, h * 0.2 - 0.07, 0.08, c, h * 0.66 + 0.035, z, iron);
+    const wid = w - 0.03;
+    k.box(wid, top - 0.06, 0.012, c, 0.06, z, iron); // tunuka
+    for (const y of [0.06, 0.92, 1.62, top - 0.05]) k.box(wid, 0.055, 0.06, c, y, z, iron);
+    for (const e of [-1, 1]) k.box(0.055, top - 0.06, 0.06, c + e * (wid / 2 - 0.0275), 0.06, z, iron);
+    // Pastki bo'rtma panellar
+    const n = leaves === 2 ? 2 : 1;
+    const pw = (wid - 0.11) / n;
+    for (let j = 0; j < n; j++) {
+      const px = c - wid / 2 + 0.055 + pw * (j + 0.5);
+      for (const [y, ph] of [[0.16, 0.71], [1.02, 0.55]]) for (const e of fine ? [0, 1, 2] : [0]) k.box(pw - 0.12 - e * 0.07, ph - e * 0.07, 0.03 + e * 0.014, px, y + e * 0.035, z, iron);
+    }
+    if (!fine) continue;
+    // Yuqorisi: tik chiviqlar, halqalar va nayza uchlari
+    const [y0, y1] = [1.675, top - 0.05];
+    const bars = Math.round((wid - 0.1) / 0.125);
+    for (let j = 1; j < bars; j++) {
+      const bx = c - wid / 2 + 0.05 + ((wid - 0.1) * j) / bars;
+      k.box(0.014, y1 - y0, 0.014, bx, y0, z + 0.022, iron);
+      k.box(0.012, 0.1, 0.012, bx, top, z, iron);
+      k.add(new CylinderGeometry(0.001, 0.017, 0.07, 4), gold, bx, top + 0.13, z);
+    }
+    for (let j = 0; j < bars; j++) k.add(new TorusGeometry(0.048, 0.007, 6, 20), j % 2 ? iron : gold, c - wid / 2 + 0.05 + ((wid - 0.1) * (j + 0.5)) / bars, (y0 + y1) / 2, z + 0.03);
+    // Tutqich va qulf
+    const hx = c + (leaves === 2 ? (i ? -1 : 1) : 1) * (wid / 2 - 0.1);
+    k.box(0.05, 0.24, 0.012, hx, 0.96, z + 0.036, gold);
+    k.box(0.022, 0.022, 0.05, hx, 1.12, z + 0.06, gold);
+    k.box(0.13, 0.02, 0.02, hx - Math.sign(hx - c) * 0.045, 1.121, z + 0.085, gold);
   }
+}
+
+/** Suvoqli fasad bezagi: burchak toshlari, karniz, deraza va eshik hoshiyasi. Bitta qavat uchun, y qavat polidan. */
+function fasadBezak(plan, design, floor) {
+  const { w, d } = plan.house;
+  const k = kit();
+  const stone = mat('#ddd5c6', { map: 'suvoq', yard: true });
+  const last = floor === plan.floors.length - 1;
+  const top = WALL_H + (last ? 0.22 : 0.2);
+  const ring = (y, h, out) => {
+    for (const z of [0, d]) k.box(w + out * 2, h, out * 2, w / 2, y, z, stone);
+    for (const x of [0, w]) k.box(out * 2, h, d - out * 2, x, y, d / 2, stone);
+  };
+  if (last) {
+    ring(top - 0.3, 0.07, 0.035);
+    ring(top - 0.14, 0.14, 0.07);
+  } else ring(top - 0.06, 0.16, 0.05);
+  // Burchak toshlari: uzun va kaltasi navbat bilan
+  for (let i = 0, y = 0.01; y < top - 0.55; i++, y += 0.31) {
+    const [a, b] = i % 2 ? [0.5, 0.32] : [0.32, 0.5];
+    for (const [x, sx] of [[0, 1], [w, -1]]) for (const [z, sz] of [[0, 1], [d, -1]]) {
+      k.box(a, 0.285, 0.05, x + sx * (a / 2 - 0.025), y, z, stone);
+      k.box(0.05, 0.285, b, x, y, z + sz * (b / 2 - 0.025), stone);
+    }
+  }
+  for (const o of design.openings) {
+    if (o.floor !== floor || (o.a !== 'outside' && o.b !== 'outside')) continue;
+    const flat = o.dir === 'h';
+    const face = flat ? (o.y < d / 2 ? 0 : d) : o.x < w / 2 ? 0 : w;
+    const t = flat ? o.x : o.y;
+    const bar = (bw, bh, out, c, y) => (flat ? k.box(bw, bh, out * 2, c, y, face, stone) : k.box(out * 2, bh, bw, face, y, c, stone));
+    const f = 0.13;
+    const up = o.sill + o.height;
+    for (const e of [-1, 1]) bar(f, o.height, 0.03, t + e * (o.width / 2 + f / 2), o.sill);
+    bar(o.width + f * 2, f, 0.03, t, up);
+    bar(o.width + f * 2 + 0.1, 0.05, 0.075, t, up + f);
+    bar(0.17, f + 0.08, 0.055, t, up - 0.02); // qulf tosh
+    if (o.sill > 0.2) bar(o.width + f * 2 + 0.08, 0.07, 0.085, t, o.sill - 0.075);
+  }
+  return merge(k.group);
 }
 
 /** Atrofdagi mahalla: qo'shni uylar, devorlar va daraxtlar. Ko'cha narigi tomoni faqat ichkaridan ko'rinadi. */
@@ -742,11 +811,12 @@ function around({ lotW: W, lotD: D }) {
   const glassy = mat('#26323a', { rough: 0.06, metal: 0.55, yard: true });
   const wall = mat('#cfc5b1', { map: 'suvoq', yard: true });
   const cap = mat('#7d5140', { map: 'gisht', yard: true });
+  const beton = mat('#9a968d', { map: 'beton', yard: true });
   const hedge = (k, w, d, x, z) => {
     long(k, w, 2, d, x, 0, z, wall);
+    long(k, w + 0.05, 0.4, d + 0.05, x, 0, z, beton);
     long(k, w + 0.1, 0.06, d + 0.1, x, 2, z, cap);
   };
-  const beton = mat('#9a968d', { map: 'beton', yard: true });
   const gateMats = ['#3b2a20', '#24382f', '#2c3f55', '#4a2a24'].map((c) => mat(c, { rough: 0.45, metal: 0.45, yard: true }));
   const gold = mat('#a5824a', { rough: 0.4, metal: 0.6, yard: true });
   const post = mat('#6b4a30', { map: 'yogoch', yard: true });
@@ -836,7 +906,10 @@ function around({ lotW: W, lotD: D }) {
   for (const s of [-1, 1]) {
     const part = s < 0 ? 'l' : 'r';
     const from = s < 0 ? -1.5 : W + 1.5;
-    for (let i = 0; i < (small ? 5 : 9); i++) plant(part, from + s * (5 + i * 6.5), D + 1.75, 0.6 + rnd() * 0.25);
+    for (let i = 0; i < (small ? 5 : 9); i++) {
+      const [x, size] = [from + s * (1.2 + i * 5.2), 0.62 + rnd() * 0.25];
+      for (let n = 0; n < (small ? 1 : 2); n++) plant(part, x, D + 1.75, size); // ikki shox-shabba ustma-ust: quyuq bo'ladi
+    }
     const k = block(part);
     long(k, 48, 0.055, 0.055, from + s * 24, 2.42, D + 0.16, gas);
     for (let i = 0; i <= 8; i++) k.box(0.04, 2.42, 0.04, from + s * i * 6, 0, D + 0.16, gas);
@@ -957,6 +1030,20 @@ export function buildLand(plan, input, { path = 'tosh', lawn = 'rulon' } = {}) {
     k.box(w, h, d, (x0 + x1) / 2, 0, (z0 + z1) / 2, wall);
     k.box(w + 0.1, 0.06, d + 0.1, (x0 + x1) / 2, h, (z0 + z1) / 2, cap);
   };
+  // Ko'cha devori: beton tsokol va har uch metrda g'isht ustun
+  const base = mat('#8f8a80', { map: 'beton', yard: true });
+  const street = (x0, x1) => {
+    side(x0, D, x1, D, 2);
+    const len = x1 - x0;
+    if (len < 0.4) return;
+    k.box(len, 0.42, 0.22, (x0 + x1) / 2, 0, D, base);
+    const n = Math.max(1, Math.round(len / 3));
+    for (let i = 1; i < n; i++) {
+      const px = x0 + (len * i) / n;
+      k.box(0.36, 2.12, 0.3, px, 0, D, cap);
+      k.box(0.44, 0.06, 0.38, px, 2.12, D, base);
+    }
+  };
   side(0, 0, W, 0, 2);
   side(0, 0, 0, D, 2);
   side(W, 0, W, D, 2);
@@ -967,11 +1054,11 @@ export function buildLand(plan, input, { path = 'tosh', lawn = 'rulon' } = {}) {
   const iron = mat('#33261e', { rough: 0.45, metal: 0.45, yard: true });
   const gold = mat('#a5824a', { rough: 0.4, metal: 0.6, yard: true });
   for (const [a, b] of cuts) {
-    side(x, D, a, D, 2);
-    darvoza(k, a, b - a, D, iron, gold, cap, 2.2);
+    street(x, a);
+    darvoza(k, a, b - a, D, iron, gold, cap, 2.2, true);
     x = b;
   }
-  side(x, D, W, D, 2);
+  street(x, W);
   const land = new Group();
   const picks = group.children.filter((m) => m.userData.pick);
   picks.forEach((m) => group.remove(m));
@@ -1133,6 +1220,7 @@ export function buildHouse(plan, design, work = null) {
         }
       }
     }
+    if (stage >= DONE && !step && design.house.facade === 'suvoq') full.add(fasadBezak(plan, design, k));
     const g = new Group();
     g.position.y = floorY(k);
     g.add(base, full, cut, ceilings);

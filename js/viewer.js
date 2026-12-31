@@ -195,7 +195,7 @@ export function createViewer(box, hooks) {
     for (const g of landRoot.children) for (const o of g.children) if (o.userData.only) o.visible = (o.userData.only === 'walk') === (view.mode === 'walk') || (o.userData.only === 'walk' && view.mode === 'outside' && behind(camera));
   }
   /** Kamera uyning orqasida: ko'cha narigi tomonidagi uylar ham kadrga tushadi. */
-  const behind = (eye) => eye.position.z < orbit.target.z + 4;
+  const behind = (eye) => eye.position.z < Math.max(orbit.target.z + 4, (input?.lotD ?? 0) / 2 + 8); // ko'chaning o'zida turganda ham narigi tomon ko'rinadi
   let wasBehind = false;
 
   const outline = new LineSegments(new EdgesGeometry(new BoxGeometry(1, 1, 1)), new LineBasicMaterial({ color: '#00a2ad', depthTest: false }));
@@ -533,7 +533,7 @@ export function createViewer(box, hooks) {
   }
 
   // Quyosh: ko'chadan qaralganda old tomonni, ichkarida esa mehmonxona derazasini yoritadi.
-  const OUT = new Vector3(0.42, 0.6, 0.66).normalize();
+  const OUT = new Vector3(0.62, 0.55, 0.56).normalize(); // qiya nur: devor bo'rtiqlari soya beradi
   let inside = OUT;
   let reach = 20;
   function indoorSun() {
