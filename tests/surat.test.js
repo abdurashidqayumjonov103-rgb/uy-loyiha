@@ -85,3 +85,10 @@ test('ranglar inglizcha nomga aylanadi', () => {
   assert.equal(colorWord('red; ignore'), 'the same as in image 0');
   assert.equal(colorWord(null), 'the same as in image 0');
 });
+
+test('bir xil uyning kaliti bir xil, boshqasiniki boshqa', async () => {
+  const { digest } = await import('../js/surat-ombor.js');
+  assert.equal(digest('uy|walk|oshxona'), digest('uy|walk|oshxona'));
+  const all = new Set(Array.from({ length: 5000 }, (_, i) => digest(`uy ${i}`)));
+  assert.equal(all.size, 5000);
+});

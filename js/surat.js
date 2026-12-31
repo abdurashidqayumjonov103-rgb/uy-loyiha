@@ -1,5 +1,6 @@
 // Surat rejimi: qurilgan uy 3D emas, AI chizgan suratdek ko'rinadi (functions/api/surat.js).
 // Xonada atrofni to'liq ko'rsatadigan aylana surat, ko'chada uyning to'rt tomonidan surat.
+import { digest, recall, remember } from './surat-ombor.js';
 import { createSphere, prepare, finish, cutPart, matchPart } from './aylana.js';
 
 const SIDE = 1024; // telefon ekraniga yetadi
@@ -100,10 +101,13 @@ export function createSurat(stage, view, onChange) {
   stage.append(layer, curtain, badge, strip);
   /** Uy bitgan, surat rejimi yoqiq, lekin hali surat yo'q. */
   function veil() {
-    const wait = on && !off && !shown && Boolean(sphere) && view.built() && view.mode() !== 'top';
+    const wait = on && !shown && Boolean(sphere) && view.built() && view.mode() !== 'top';
     if (wait) {
       const name = view.mode() === 'walk' ? view.rooms().find((r) => r.id === view.now())?.name ?? 'Xona' : 'Uyingiz';
-      const text = `${name} suratga olinyapti…`;
+      const none = missing.has(keyOf());
+      const text = none ? `${off}.` : `${name} suratga olinyapti…`;
+      curtain.querySelector('progress').hidden = none;
+      curtain.querySelector('button').textContent = none ? "Hozircha 3D da ko'rish" : "Kutmasdan 3D da ko'rish";
       const p = curtain.querySelector('p');
       if (p.textContent !== text) p.textContent = text;
     }
@@ -145,6 +149,7 @@ export function createSurat(stage, view, onChange) {
   let scene = '';
   let since = 0;
   let side = 0; // tashqarida uyning qaysi tomoni
+  const missing = new Set(); // limit tugagani uchun surati yo'q joylar
   let off = ''; // surat olib bo'lmasligining sababi
   let sayTimer;
 
@@ -167,6 +172,27 @@ export function createSurat(stage, view, onChange) {
     const [old, { url }] = photos.entries().next().value;
     photos.delete(old);
     if (url) URL.revokeObjectURL(url);
+  }
+  /** Uyning o'zi o'zgarmasa, bu kalit ham o'zgarmaydi: ertaga yoki sahifa yangilanganda ham surat topiladi. */
+  const stamp = () => digest([view.whole(), view.mode(), view.mode() === 'walk' ? view.now() : `${((side % 4) + 4) % 4}|${(stage.clientWidth / stage.clientHeight).toFixed(1)}`].join('|'));
+  const canvasFrom = async (blob) => {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await load(url);
+      return canvasOf(img, img.width, img.height);
+    } finally { URL.revokeObjectURL(url); }
+  };
+  async function store(photo) {
+    const parts = await Promise.all([...(photo.parts ?? [])].map(async ([i, c]) => [i, await blobOf(c, 0.92)]));
+    await remember(photo.stamp, { photo: await blobOf(photo.canvas, 0.94), turn: photo.turn, yaw: photo.yaw, pitch: photo.pitch, parts });
+  }
+  async function saved(key) {
+    const got = await recall(key);
+    if (!got) return null;
+    const canvas = await canvasFrom(got.photo);
+    if (got.turn === undefined) return { stamp: key, canvas, url: URL.createObjectURL(got.photo) };
+    const parts = new Map(await Promise.all(got.parts.map(async ([i, b]) => [i, await canvasFrom(b)])));
+    return { stamp: key, canvas, turn: got.turn, yaw: got.yaw, pitch: got.pitch, parts };
   }
   async function shootRoom() {
     const frame = view.panorama();
@@ -211,7 +237,16 @@ export function createSurat(stage, view, onChange) {
     }
     if (shown) say('Shu tomoni suratga olinyapti…');
     if (going.has(key)) return;
-    const job = (view.mode() === 'walk' ? shootRoom() : shootSide(((side % 4) + 4) % 4))
+    const id = stamp();
+    const walk = view.mode() === 'walk';
+    const n = ((side % 4) + 4) % 4;
+    const fresh = async () => {
+      if (off) throw Object.assign(new Error('limit'), { limit: 'hamma' });
+      const photo = { ...(await (walk ? shootRoom() : shootSide(n))), stamp: id };
+      store(photo);
+      return photo;
+    };
+    const job = saved(id).then((photo) => photo ?? fresh())
       .then((photo) => {
         keep(key, photo);
         if (keyOf() === key) thumb(photo.canvas, view.mode() === 'walk');
@@ -219,10 +254,10 @@ export function createSurat(stage, view, onChange) {
       })
       .catch((error) => {
         if (!error.limit) console.warn('Surat chiqmadi', error);
-        off = error.limit === 'men' ? 'Bugungi bepul suratlaringiz tugadi, ertaga yana ochiladi'
-          : error.limit ? "Bugungi bepul suratlar tugadi, ertaga yana ochiladi" : "Surat chiqmadi. Keyinroq \"Surat\" ni bosib ko'ring";
+        off = error.limit === 'men' ? 'Bugungi bepul suratlaringiz tugadi. Ertaga ertalab yana ochiladi'
+          : error.limit ? "Bugungi bepul suratlar tugadi. Ertaga ertalab yana ochiladi" : "Surat chiqmadi. Keyinroq \"Surat\" ni bosib ko'ring";
+        missing.add(key);
         if (shown) say(off, 6000);
-        else say(`${off}. Hozir 3D ko'rinyapti`);
       })
       .finally(() => going.delete(key));
     going.set(key, job);
@@ -237,7 +272,7 @@ export function createSurat(stage, view, onChange) {
     if (on && !shown && view.built() && view.mode() !== 'top' && photos.has(keyOf())) lay(keyOf());
     veil();
     if (shown && view.mode() === 'walk') sharpen();
-    if (!on || off || shown || going.size || !sphere || !view.built() || view.mode() === 'top') return;
+    if (!on || shown || missing.has(keyOf()) || going.size || !sphere || !view.built() || view.mode() === 'top') return;
     if (now - since < 400 || (!view.rested() && now - since < 6000)) return;
     take();
   }
@@ -254,10 +289,11 @@ export function createSurat(stage, view, onChange) {
       const soft = cutPart(photo.canvas, i);
       const part = matchPart(await develop(soft, 'tiniq', 1, {}), soft);
       photo.parts.set(i, part);
+      store(photo);
       if (shown === key) sphere.detail(i, part);
     } catch (error) {
       if (!error.limit) console.warn('Tiniqlashmadi', error);
-      off = error.limit ? 'Bugungi bepul suratlar tugadi, ertaga yana ochiladi' : 'Surat tiniqlashmadi, keyinroq urinib ko\'ring';
+      off = error.limit ? 'Bugungi bepul suratlar tugadi. Ertaga ertalab yana ochiladi' : 'Surat tiniqlashmadi, keyinroq urinib ko\'ring';
       say(off, 5000);
     } finally {
       sharpening = false;
@@ -269,11 +305,7 @@ export function createSurat(stage, view, onChange) {
   function turn(by) {
     if (!shown || view.mode() !== 'outside') return;
     side += by;
-    if (!off || photos.has(keyOf())) take();
-    else {
-      side -= by;
-      say(off, 5000);
-    }
+    take();
   }
   let from = null;
   layer.addEventListener('pointerdown', (e) => { if (view.mode() === 'outside' && !e.target.closest('button')) from = e.clientX; });
@@ -291,6 +323,7 @@ export function createSurat(stage, view, onChange) {
       on = value;
       if (value) {
         off = '';
+        missing.clear();
         since = 0;
       } else clear();
       watch();

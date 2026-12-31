@@ -131,6 +131,7 @@ export function createStudio(root, hooks) {
     corner: (n) => viewer.corner(n),
     rooms: () => plan.floors.flatMap((f, floor) => f.rooms.filter((r) => r.type !== 'stairs').map((r) => ({ id: r.id, name: plan.floors.length > 1 ? `${r.name}, ${floor + 1}-qavat` : r.name }))),
     edit: () => editMode(),
+    whole: () => JSON.stringify([input, plan.id, { ...design, next: 0 }]),
     now: () => (viewer.view.mode === 'walk' ? state.room : 'tashqi'),
     go: (id) => {
       if (id === 'tashqi') {
