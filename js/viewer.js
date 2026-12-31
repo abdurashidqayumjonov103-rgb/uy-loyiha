@@ -15,7 +15,7 @@ import { buildHouse, buildLand, trimGrass, warmRoofs, buildItem, placeItem, disp
 import { preload } from './models.js';
 import { present, STEP } from './works.js';
 import { SKY_TURN, loadSky, settled, loading, setGpu, whenModel } from './assets.js';
-import { setTap, setSky, glassUniform, isOutdoor } from './materials.js';
+import { framesInside, setTap, setSky, glassUniform, isOutdoor } from './materials.js';
 import { createLight, giUniforms, lit as teach } from './gi.js';
 import { downlights, coveLights, COVE, nearest } from './spots.js';
 import { createPipeline, createDome, createProbe } from './post.js';
@@ -406,6 +406,7 @@ export function createViewer(box, hooks) {
       fill.intensity = 0;
       lamp.intensity = 0;
       aimBeams(null);
+      framesInside(false);
       scene.environment = sky;
       // Tashqaridan qaralganda xona ichi qorong'iroq bo'ladi.
       scene.environmentIntensity = view.mode === 'outside' ? 0.35 : 1;
@@ -611,6 +612,7 @@ export function createViewer(box, hooks) {
   }
   function use(r) {
     expose(r);
+    framesInside(true);
     scene.environment = r.env.texture;
     scene.environmentIntensity = r.env2;
     fill.intensity = r.fill * (rays.get(r.key) ? 0.35 : 1);

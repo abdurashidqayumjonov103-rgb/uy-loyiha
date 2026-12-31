@@ -127,12 +127,19 @@ function paint(id, t, px) {
     }));
   } else if (t.kind === 'beton') {
     grid(0.6, 0.6, (x, y) => cell(x, y, 0.6, 0.6, shade(t.color, 0.95 + rnd() * 0.08), (X, Y, A, B) => {
-      for (let i = 0; i < 260; i++) {
-        c.globalAlpha = 0.035;
-        c.fillStyle = rnd() > 0.5 ? '#fff' : '#000';
-        c.beginPath();
-        c.ellipse(X + rnd() * A, Y + rnd() * B, rnd() * k * 0.09, rnd() * k * 0.05, rnd() * 3, 0, 7);
-        c.fill();
+      // Yumshoq bulutsimon tus va mayda donador iz: haqiqiy keramogranitdagidek
+      for (let i = 0; i < 26; i++) {
+        const [x, y, r] = [X + rnd() * A, Y + rnd() * B, (0.08 + rnd() * 0.16) * k];
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        const on = rnd() > 0.5 ? '255,255,255' : '0,0,0';
+        g.addColorStop(0, `rgba(${on},0.05)`);
+        g.addColorStop(1, `rgba(${on},0)`);
+        c.fillStyle = g;
+        c.fillRect(X, Y, A, B);
+      }
+      for (let i = 0; i < 5200; i++) {
+        c.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.075)';
+        c.fillRect(X + rnd() * A, Y + rnd() * B, 1 + rnd() * 1.6, 1 + rnd() * 1.6);
       }
       c.globalAlpha = 1;
     }));

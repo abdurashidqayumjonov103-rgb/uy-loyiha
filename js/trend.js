@@ -8,7 +8,7 @@ import { tap, mat, wood, cloth, mirror, ceramic, glass, random } from './materia
 const gold = () => mat('#c79f58', { rough: 0.27, metal: 1 });
 const black = () => mat('#1b1c1e', { rough: 0.42, metal: 0.5 });
 const velvet = (c) => mat(c, { map: 'baxmal' });
-const boucle = (c) => mat(c, { map: 'paxmoq' });
+const boucle = (c) => mat(c, { map: 'bukle' });
 const led = () => mat('#ffe6bd', { glow: 1.5 });
 const marble = (c = '#dedbd4') => mat(c, { map: 'marmar', rough: 0.22, grain: false });
 const tex = () => mat('#050608', { rough: 0.06 });

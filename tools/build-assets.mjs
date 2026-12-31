@@ -29,11 +29,12 @@ const TEXTURES = {
   trotuar: ['concrete_pavement', 0.6, 1, 1024],
   tosh_yol: ['patterned_paving', 0.6, 0.9, 1024],
   beton: ['concrete_floor_02', 0.4, 0.45, 1024],
-  mato: ['rough_linen', 0.3, 1, 512],
-  baxmal: ['velour_velvet', 0.3, 1, 512],
+  mato: ['rough_linen', 0.2, 1.7, 1024],
+  bukle: ['curly_teddy_natural', 0.1, 1.25, 1024],
+  baxmal: ['velour_velvet', 0.2, 1.3, 1024],
   jun: ['poly_wool_herringbone', 0.3, 0.8, 512],
   charm: ['fabric_leather_02', 0.3, 0.8, 512],
-  yogoch: ['oak_veneer_01', 1, 1, 1024],
+  yogoch: ['white_oak_veneer', 0.8, 1.05, 2048], // archa.webp oldingisidan (oak_veneer_01) yasalgan
   yongoq: ['walnut_veneer', 1, 1, 1024],
 };
 

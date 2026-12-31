@@ -41,6 +41,8 @@ class Faces {
   /** Tik yuza. dir 'h': x bo'ylab, z = c. sign: qaysi tomonga qaraydi. */
   wall(dir, c, t0, t1, y0, y1, sign) {
     if (t1 - t0 < 1e-4 || y1 - y0 < 1e-4) return;
+    // Bo'laklar bir-biriga ozgina kiradi: oralig'idan yorug' chiziq ko'rinmasin
+    [t0, t1, y0, y1] = [t0 - 0.0012, t1 + 0.0012, y0 - 0.0012, y1 + 0.0012];
     const p = (t, y) => (dir === 'h' ? [t, y, c] : [c, y, t]);
     const n = dir === 'h' ? [0, 0, sign] : [sign, 0, 0];
     this.poly([p(t0, y0), p(t1, y0), p(t1, y1), p(t0, y1)], n, [[t0, y0], [t1, y0], [t1, y1], [t0, y1]]);
@@ -639,6 +641,12 @@ export function trimGrass(mesh, plan, input, items, { porch, roads }) {
 
 const LANE = 9; // ko'chaning eni: bir devordan ikkinchisigacha
 
+/** x bo'ylab uzun buyum 16 metrdan bo'laklab qo'yiladi: juda cho'ziq uchburchak devor orasidan chiziq bo'lib ko'rinadi. */
+function long(k, w, h, d, x, y, z, m) {
+  const n = Math.ceil(w / 16);
+  for (let i = 0; i < n; i++) k.box(w / n, h, d, x - w / 2 + (w * (i + 0.5)) / n, y, z, m);
+}
+
 /** Temir darvoza: ikki tavaqa, ramka va naqsh chiziqlari. z - ko'cha chizig'i, pillar - ustun rangi. */
 function darvoza(k, x, wide, z, iron, gold, pillar, h = 2.45) {
   for (const px of [x - 0.13, x + wide + 0.13]) k.box(0.28, h + 0.3, 0.34, px, 0, z, pillar);
@@ -674,8 +682,8 @@ function around({ lotW: W, lotD: D }) {
   const wall = mat('#cfc5b1', { map: 'suvoq', yard: true });
   const cap = mat('#7d5140', { map: 'gisht', yard: true });
   const hedge = (k, w, d, x, z) => {
-    k.box(w, 2, d, x, 0, z, wall);
-    k.box(w + 0.1, 0.06, d + 0.1, x, 2, z, cap);
+    long(k, w, 2, d, x, 0, z, wall);
+    long(k, w + 0.1, 0.06, d + 0.1, x, 2, z, cap);
   };
   const beton = mat('#9a968d', { map: 'beton', yard: true });
   const gateMats = ['#3b2a20', '#24382f', '#2c3f55', '#4a2a24'].map((c) => mat(c, { rough: 0.45, metal: 0.45, yard: true }));
@@ -769,7 +777,7 @@ function around({ lotW: W, lotD: D }) {
     const from = s < 0 ? -1.5 : W + 1.5;
     for (let i = 0; i < (small ? 5 : 9); i++) plant(part, from + s * (5 + i * 6.5), D + 1.75, 0.6 + rnd() * 0.25);
     const k = block(part);
-    k.box(48, 0.055, 0.055, from + s * 24, 2.42, D + 0.16, gas);
+    long(k, 48, 0.055, 0.055, from + s * 24, 2.42, D + 0.16, gas);
     for (let i = 0; i <= 8; i++) k.box(0.04, 2.42, 0.04, from + s * i * 6, 0, D + 0.16, gas);
     for (let i = 0; i < 2; i++) {
       const px = from + s * (4 + i * 26);
@@ -830,7 +838,7 @@ export function buildLand(plan, input, { path = 'tosh', lawn = 'rulon' } = {}) {
   const { house } = plan;
   const group = new Group();
   const ground = (w, d, x, z, y, m) => {
-    const g = new PlaneGeometry(w, d);
+    const g = new PlaneGeometry(w, d, Math.ceil(w / 16), Math.ceil(d / 16)); // uzun yuzada chuqurlik xatosi bo'lmasin
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d);
     const mesh = new Mesh(g, m);
@@ -850,10 +858,10 @@ export function buildLand(plan, input, { path = 'tosh', lawn = 'rulon' } = {}) {
   ground(400, 1.9, W / 2, D + 1.05, 0.004, mat('#a39c90', { map: 'trotuar', yard: true }));
   const k = kit(group);
   // Ariq: ko'cha chetidagi beton nov
-  k.box(400, 0.012, 0.34, W / 2, -0.012, D + 2.32, mat('#2e3230', { rough: 0.25, yard: true }));
-  k.box(400, 0.09, 0.08, W / 2, -0.03, D + 2.53, mat('#a5a19a', { map: 'beton', yard: true }));
+  long(k, 400, 0.012, 0.34, W / 2, -0.012, D + 2.32, mat('#2e3230', { rough: 0.25, yard: true }));
+  long(k, 400, 0.09, 0.08, W / 2, -0.03, D + 2.53, mat('#a5a19a', { map: 'beton', yard: true }));
   // Bordyur
-  k.box(400, 0.13, 0.15, W / 2, -0.03, D + 2.05, mat('#a5a19a', { map: 'beton', yard: true }));
+  long(k, 400, 0.13, 0.15, W / 2, -0.03, D + 2.05, mat('#a5a19a', { map: 'beton', yard: true }));
 
   const { gates, paths } = yardPaths(plan, input);
   const stone = mat(PATHS[path].color, { map: PATHS[path].texture, yard: true });

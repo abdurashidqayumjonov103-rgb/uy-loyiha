@@ -9,6 +9,7 @@ Osmon: [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal
 ### Materiallar
 
 - [ceramic_roof_01](https://polyhaven.com/a/ceramic_roof_01)
+- [curly_teddy_natural](https://polyhaven.com/a/curly_teddy_natural)
 - [clean_asphalt](https://polyhaven.com/a/clean_asphalt)
 - [concrete_floor_02](https://polyhaven.com/a/concrete_floor_02)
 - [concrete_pavement](https://polyhaven.com/a/concrete_pavement)
@@ -29,6 +30,7 @@ Osmon: [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal
 - [terry_cloth](https://polyhaven.com/a/terry_cloth)
 - [velour_velvet](https://polyhaven.com/a/velour_velvet)
 - [walnut_veneer](https://polyhaven.com/a/walnut_veneer)
+- [white_oak_veneer](https://polyhaven.com/a/white_oak_veneer)
 - [white_stucco](https://polyhaven.com/a/white_stucco)
 - [wood_floor](https://polyhaven.com/a/wood_floor)
 

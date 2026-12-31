@@ -5,7 +5,7 @@ import {
   ExtrudeGeometry, Shape, Path, Vector2, RoundedBoxGeometry, Color, BufferAttribute, mergeGeometries,
 } from '../vendor/three.js';
 import { ITEMS } from './catalog.js';
-import {
+import { frameMat,
   mat, wood, cloth, chrome, tap, mirror, ceramic, glass, random, scanned, rugMat,
 } from './materials.js';
 import { instance } from './assets.js';
@@ -705,7 +705,7 @@ export function preload(types) {
 /** Rom: akfa ramka, tavaqalar va oyna. O'rtasi (0, 0, 0) da, pasti y = 0. */
 function makeWindow({ width: w, height: h, thick, type }, color) {
   const k = kit();
-  const m = mat(color, { rough: 0.32, yard: true });
+  const m = frameMat(color);
   const seal = mat('#17191b', { rough: 0.8, yard: true });
   const f = 0.055;
   const depth = 0.07;
