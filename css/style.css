@@ -491,7 +491,13 @@ td:last-child { font-weight: 600; padding-left: 0.75rem; }
 .surat-turns button + button { left: auto; right: 0.6rem; }
 .surat-badge { left: 0.6rem; bottom: 0.6rem; max-width: calc(100% - 1.2rem); margin: 0; padding: 0.35rem 0.7rem; border-radius: 4px; background: rgb(16 22 36 / 0.78); color: var(--oq); font-size: 0.85rem; pointer-events: none; }
 .surat-strip { position: absolute; inset: auto 0 0; z-index: 1; display: none; gap: 0.4rem; padding: 0.5rem; overflow-x: auto; background: rgb(16 22 36 / 0.72); }
-.stage.photo-on .surat-strip { display: flex; }
+.stage.photo-on .surat-strip, .stage.photo-wait .surat-strip { display: flex; }
+.surat-curtain { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.8rem; padding: 1rem; background: #1c2940; color: var(--oq); text-align: center; }
+.surat-curtain[hidden] { display: none; }
+.surat-curtain p { font-size: 1.15rem; font-weight: 600; }
+.surat-curtain progress { width: min(16rem, 60vw); accent-color: #5fc3cb; }
+.stage .surat-curtain button { background: none; border-color: rgb(255 255 255 / 0.5); color: var(--oq); font-weight: 400; }
+.stage.photo-wait .pad, .stage.photo-wait .climb, .stage.photo-wait .selection, .stage.photo-wait .busy, .stage.photo-wait [data-act="undo"], .stage.photo-wait [data-act="photo"] { display: none; }
 .stage .surat-strip button { flex: none; display: flex; align-items: flex-end; width: 6.4rem; height: 4.2rem; min-height: 0; padding: 0; border: 2px solid transparent; background: #2b3650 center / cover; color: var(--oq); overflow: hidden; }
 .stage .surat-strip button[aria-pressed='true'] { border-color: var(--oq); }
 .surat-strip span { width: 100%; padding: 0.15rem 0.3rem; background: rgb(16 22 36 / 0.72); font-size: 0.75rem; line-height: 1.2; text-align: center; }

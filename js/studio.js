@@ -130,6 +130,7 @@ export function createStudio(root, hooks) {
     },
     corner: (n) => viewer.corner(n),
     rooms: () => plan.floors.flatMap((f, floor) => f.rooms.filter((r) => r.type !== 'stairs').map((r) => ({ id: r.id, name: plan.floors.length > 1 ? `${r.name}, ${floor + 1}-qavat` : r.name }))),
+    edit: () => editMode(),
     now: () => (viewer.view.mode === 'walk' ? state.room : 'tashqi'),
     go: (id) => {
       if (id === 'tashqi') {
@@ -1050,6 +1051,7 @@ export function createStudio(root, hooks) {
     if (state.room === id) return;
     state.room = id;
     $('room-select').value = id;
+    surat.nudge();
     if (['room', 'crew'].includes(state.panel)) drawPanel();
   }
 
@@ -1207,6 +1209,7 @@ export function createStudio(root, hooks) {
     },
     show(mode, floor) {
       viewer.setMode(mode, floor);
+      surat.nudge();
       const here = plan.floors[floor].rooms;
       if (!here.some((r) => r.id === state.room)) setRoom((here.find((r) => r.type === 'living') ?? here.find((r) => r.type === 'bedroom') ?? here[0]).id);
       $('pad').hidden = mode !== 'walk';

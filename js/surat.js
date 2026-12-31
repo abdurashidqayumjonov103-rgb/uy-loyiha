@@ -93,10 +93,31 @@ export function createSurat(stage, view, onChange) {
   strip.setAttribute('role', 'group');
   strip.setAttribute('aria-label', 'Xonalar');
   strip.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) view.go(b.dataset.go); });
-  stage.append(layer, badge, strip);
+  // Surat tayyor bo'lguncha 3D ko'rinmaydi: uning o'rnida parda turadi
+  const curtain = el('div', 'surat-curtain', { hidden: true });
+  curtain.innerHTML = '<p role="status"></p><progress aria-label="Surat tayyorlanyapti"></progress><button type="button" data-do="skip">Kutmasdan 3D da ko\'rish</button>';
+  curtain.querySelector('button').addEventListener('click', () => view.edit());
+  stage.append(layer, curtain, badge, strip);
+  /** Uy bitgan, surat rejimi yoqiq, lekin hali surat yo'q. */
+  function veil() {
+    const wait = on && !off && !shown && Boolean(sphere) && view.built() && view.mode() !== 'top';
+    if (wait) {
+      const name = view.mode() === 'walk' ? view.rooms().find((r) => r.id === view.now())?.name ?? 'Xona' : 'Uyingiz';
+      const text = `${name} suratga olinyapti…`;
+      const p = curtain.querySelector('p');
+      if (p.textContent !== text) p.textContent = text;
+    }
+    if (curtain.hidden === wait) {
+      curtain.hidden = !wait;
+      stage.classList.toggle('photo-wait', wait);
+    }
+    if (wait && stripAt !== view.now()) drawStrip();
+  }
   const thumbs = new Map(); // joy -> kichik rasm
+  let stripAt = '';
   function drawStrip() {
     const now = view.now();
+    stripAt = now;
     const list = [{ id: 'tashqi', name: 'Tashqari' }, ...view.rooms()];
     strip.replaceChildren(...list.map(({ id, name }) => {
       const b = el('button', '', { type: 'button' });
@@ -135,10 +156,9 @@ export function createSurat(stage, view, onChange) {
   }
   const keyOf = () => (view.mode() === 'walk' ? scene : `${scene}|${((side % 4) + 4) % 4}`);
   function clear() {
-    if (!shown && badge.hidden) return;
     shown = null;
     layer.classList.remove('on');
-    say('');
+    if (!off) say('');
     onChange(false);
   }
   function keep(key, photo) {
@@ -175,6 +195,8 @@ export function createSurat(stage, view, onChange) {
     }
     layer.classList.toggle('walk', walk);
     layer.classList.add('on');
+    curtain.hidden = true;
+    stage.classList.remove('photo-wait');
     const first = !shown;
     shown = key;
     drawStrip();
@@ -187,7 +209,7 @@ export function createSurat(stage, view, onChange) {
       lay(key);
       return;
     }
-    say(shown ? 'Shu tomoni suratga olinyapti…' : 'Surat tayyorlanyapti…');
+    if (shown) say('Shu tomoni suratga olinyapti…');
     if (going.has(key)) return;
     const job = (view.mode() === 'walk' ? shootRoom() : shootSide(((side % 4) + 4) % 4))
       .then((photo) => {
@@ -199,7 +221,8 @@ export function createSurat(stage, view, onChange) {
         if (!error.limit) console.warn('Surat chiqmadi', error);
         off = error.limit === 'men' ? 'Bugungi bepul suratlaringiz tugadi, ertaga yana ochiladi'
           : error.limit ? "Bugungi bepul suratlar tugadi, ertaga yana ochiladi" : "Surat chiqmadi. Keyinroq \"Surat\" ni bosib ko'ring";
-        if (keyOf() === key || shown) say(off, 6000);
+        if (shown) say(off, 6000);
+        else say(`${off}. Hozir 3D ko'rinyapti`);
       })
       .finally(() => going.delete(key));
     going.set(key, job);
@@ -210,11 +233,12 @@ export function createSurat(stage, view, onChange) {
     if (view.scene() !== scene) {
       [scene, since, side] = [view.scene(), now, 0];
       clear();
-      return;
     }
+    if (on && !shown && view.built() && view.mode() !== 'top' && photos.has(keyOf())) lay(keyOf());
+    veil();
     if (shown && view.mode() === 'walk') sharpen();
     if (!on || off || shown || going.size || !sphere || !view.built() || view.mode() === 'top') return;
-    if (now - since < 900 || (!view.rested() && now - since < 20000)) return;
+    if (now - since < 400 || (!view.rested() && now - since < 6000)) return;
     take();
   }
   let sharpening = false;
@@ -240,7 +264,7 @@ export function createSurat(stage, view, onChange) {
       if (badge.textContent === 'Tiniqlashyapti…') say('');
     }
   }
-  setInterval(watch, 300);
+  setInterval(watch, 150);
 
   function turn(by) {
     if (!shown || view.mode() !== 'outside') return;
@@ -269,8 +293,11 @@ export function createSurat(stage, view, onChange) {
         off = '';
         since = 0;
       } else clear();
+      watch();
     },
     isOn: () => on,
+    /** Xona yoki ko'rinish almashdi: parda darrov tushadi, 3D ko'rinib qolmaydi. */
+    nudge: watch,
     /** Ekrandagi suratni telefonga saqlaydi. */
     async save() {
       if (!shown) return;

@@ -549,6 +549,8 @@ export function createLight(onReady) {
     sort,
     /** Xona nuri: {mean} yoki undefined. */
     get: (key) => state.get(key),
+    /** Shu xonaning nuri suratga yetarli aniqlikda hisoblangan (butun uyni kutish shart emas). */
+    fine: (key) => state.get(key)?.epoch === epoch && state.get(key).round >= 1,
     pause(on) {
       paused = on;
       if (!on) pump();

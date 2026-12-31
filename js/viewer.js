@@ -376,7 +376,8 @@ export function createViewer(box, hooks) {
   const LAMP = ['#ffd9a6', '#ffe2ba'].map((c) => new Color(c));
   function bake() {
     dirtyLight = true;
-    if (!ready || !skyMap || drag || view.mode !== 'walk') return; // xonaga kirilganda boshlanadi
+    // Uy bitgan bo'lsa, tashqaridan qaralayotgandayoq boshlanadi: xonaga kirganda kutilmaydi
+    if (!ready || !skyMap || drag || !(view.mode === 'walk' || (view.mode === 'outside' && work === null))) return;
     dirtyLight = false;
     const inverse = home.matrixWorld.clone().invert();
     const list = (roots) => {
@@ -1427,8 +1428,8 @@ export function createViewer(box, hooks) {
     },
     /** Kamera turgan joy: o'zgarmasa, ekrandagi kadr ham o'zgarmagan. */
     pose: () => [view.mode, view.floor, canvas.width, canvas.height, ...[...camera.position.toArray(), ...camera.quaternion.toArray()].map((v) => v.toFixed(3))].join(),
-    /** Mebel yuklangan va xona nuri hisoblab bo'lingan. */
-    rested: () => ready && !loading() && performance.now() > busyUntil && (view.mode !== 'walk' || (Boolean(rays.get(lit)) && !rays.busy())),
+    /** Mebel yuklangan va turgan xonaning nuri hisoblab bo'lingan. */
+    rested: () => ready && !loading() && performance.now() > busyUntil && (view.mode !== 'walk' || !rays.works() || rays.fine(lit)),
     load,
     setMode,
     enter,
