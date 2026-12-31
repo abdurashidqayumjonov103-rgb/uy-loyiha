@@ -20,6 +20,7 @@ import { createLight, giUniforms, lit as teach } from './gi.js';
 import { downlights, coveLights, COVE, nearest } from './spots.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 import { PHONE } from './device.js';
+import { olchagich } from './olchagich.js';
 
 const EYE = 1.6;
 const EXPOSURE = 0.98; // tashqarida
@@ -35,7 +36,7 @@ function firstLevel(renderer) {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
   if (/swiftshader|llvmpipe|basic render/i.test(name)) return 5;
-  if (PHONE) return 1;
+  if (PHONE) return 2;
   return /intel|uhd|iris|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(name) ? 2 : 1;
 }
 
@@ -46,10 +47,11 @@ export function createViewer(box, hooks) {
   const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.toneMapping = AgXToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
+  renderer.debug.checkShaderErrors = window.location.hostname === '127.0.0.1'; // tekshiruv har shaderda videokartani kutib turadi
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, PHONE ? 1.75 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, PHONE ? 1.5 : 2));
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
@@ -60,7 +62,7 @@ export function createViewer(box, hooks) {
   const sun = new DirectionalLight('#ffeed6', 6.2);
   sun.castShadow = true;
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  sun.shadow.mapSize.setScalar(small || PHONE ? 1536 : 3072);
+  sun.shadow.mapSize.setScalar(PHONE ? 1024 : small ? 1536 : 3072);
   sun.shadow.radius = 2;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
@@ -70,7 +72,7 @@ export function createViewer(box, hooks) {
   // Turgan xonadagi spotlar: aniq soya va yuzalardagi yaltirash. Soni o'zgarmaydi, shaderlar qayta tuzilmaydi.
   const beams = Array.from({ length: PHONE ? 1 : firstLevel(renderer) > 1 ? 2 : 4 }, () => {
     const b = new SpotLight('#ffe9cf', 0, 9, 1.02, 0.85, 2);
-    b.castShadow = true;
+    b.castShadow = !PHONE;
     b.shadow.mapSize.setScalar(small || PHONE ? 512 : 1024);
     b.shadow.radius = 5;
     b.shadow.bias = -0.0006;
@@ -162,7 +164,7 @@ export function createViewer(box, hooks) {
         b.target.updateMatrixWorld();
       }
     });
-    if (key !== beamsAt) shadows();
+    if (key !== beamsAt && !PHONE) shadows(); // telefonda spot soyasiz: quyosh soyasi har qadamda qayta chizilmasin
     beamsAt = key;
   }
 
@@ -232,11 +234,11 @@ export function createViewer(box, hooks) {
   // move: harakatda bitta CSS pikselga to'g'ri keladigan nuqta, smooth: qirralar silliqlanadi, mirror: pol aksining aniqligi.
   // Telefonda to'xtagan kadr ham shu darajada chiziladi: qo'l tekkanda ko'rinish o'zgarib qolmaydi.
   const LEVELS = PHONE ? [
-    { move: 1.75, smooth: true, shade: true, grass: true, mirror: 0.35 },
-    { move: 1.75, smooth: true, shade: true, grass: true },
-    { move: 1.75, smooth: true, shade: false, grass: true },
-    { move: 1.5, smooth: true, shade: false, grass: false },
-    { move: 1.2, smooth: true, shade: false, grass: false },
+    { move: 1.5, smooth: true, shade: true, grass: true, mirror: 0.35 },
+    { move: 1.5, smooth: true, shade: true, grass: true },
+    { move: 1.5, smooth: true, shade: false, grass: true },
+    { move: 1.3, smooth: true, shade: false, grass: false },
+    { move: 1.1, smooth: true, shade: false, grass: false },
     { move: 0.9, smooth: false, shade: false, grass: false },
   ] : [
     { move: 3, smooth: true, shade: true, grass: true, mirror: 0.6, glass: true },
@@ -307,6 +309,7 @@ export function createViewer(box, hooks) {
       if (polish && !PHONE) wobble(0);
       if (++polish < (quality.level > 4 ? 1 : quality.level > 2 && PHONE ? 2 : SETTLE) && !frame) frame = requestAnimationFrame(render);
     }
+    frames++;
     fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
     gl.flush();
     if (moving) {
@@ -334,6 +337,8 @@ export function createViewer(box, hooks) {
     quality.fast = 0;
     reveal();
   }
+  let frames = 0;
+  olchagich(box, renderer, () => ({ frames, level: quality.level, phase: loading() ? 'yuklash' : `${view.mode === 'walk' ? 'ichkari' : 'tashqari'}${performance.now() < busyUntil ? ' harakat' : ''}` }));
   const shadows = () => {
     shadowDirty = true;
     draw();

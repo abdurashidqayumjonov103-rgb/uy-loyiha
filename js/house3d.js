@@ -2,6 +2,7 @@
 import {
   Group, Mesh, InstancedMesh, BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3, Matrix4, Quaternion, Color, DoubleSide, TorusGeometry, CylinderGeometry,
 } from '../vendor/three.js';
+import { PHONE } from './device.js';
 import { ITEMS, FLOORS, FACADES, ROOF_KINDS, STEPS, FINISHES, PATHS } from './catalog.js';
 import { STOREY, WALL_H, SIDES, sideSpan, wallInfo, openingsOn, stairShape, footprint } from './geometry.js';
 import { yardPaths } from './furnish.js';
@@ -881,7 +882,7 @@ function around({ lotW: W, lotD: D }) {
     // Bog': o'rik, gilos, tok
     for (let i = 0; i < (part[0] === 'o' ? 1 : 3); i++) plant(part, (left ? x0 + W * 0.55 : x0 + 1.5) + rnd() * (W * 0.45 - 1.5), Math.min(at(deep + 3.5), at(D - 1.5)) + rnd() * Math.max(0, D - deep - 5), 0.55 + rnd() * 0.3);
   };
-  const reach = Math.ceil((small ? 45 : 70) / W);
+  const reach = Math.ceil((PHONE ? 30 : small ? 45 : 70) / W);
   for (let i = -reach; i <= reach; i++) {
     const x0 = i * W;
     const far = Math.abs(i) > 2; // uzoqdagilari ichkaridan ko'rinmaydi

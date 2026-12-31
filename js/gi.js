@@ -219,7 +219,7 @@ function triangles(geometry, matrix, out) {
 
 // ---------- Hisoblash navbati ----------
 
-const ROUNDS = PHONE ? [12, 48] : (navigator.hardwareConcurrency || 4) >= 6 ? [12, 36, 80, 160] : [12, 36, 90]; // har nuqtaga nechta nur: avval tez va taxminiy, keyin aniqroq
+const ROUNDS = PHONE ? [12, 40] : (navigator.hardwareConcurrency || 4) >= 6 ? [12, 36, 80, 160] : [12, 36, 90]; // har nuqtaga nechta nur: avval tez va taxminiy, keyin aniqroq
 const DEPTH = 4;
 const GRID = 0.32;
 const LAYERS = 8;

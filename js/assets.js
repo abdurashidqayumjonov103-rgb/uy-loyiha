@@ -3,6 +3,7 @@ import {
   Texture, TextureLoader, GLTFLoader, HDRLoader, MeshoptDecoder, Mesh, Group, Matrix4,
   RepeatWrapping, SRGBColorSpace, DataUtils, EquirectangularReflectionMapping,
 } from '../vendor/three.js';
+import { PHONE } from './device.js';
 
 const ROOT = new URL('../assets/', import.meta.url).href;
 const textureLoader = new TextureLoader();
@@ -51,8 +52,14 @@ const upload = (texture) => new Promise((ok) => {
   pump();
 });
 
+// Telefon xotirasi kichik: 1024 lik surat videokartada 5 MB dan ortiq joy oladi, yuzlab surat uni to'ldirib qotiradi.
+const NEAR = /^(laminat|eman|parket|archa|yogoch|marmar|kafel)$/; // yaqindan ko'rinadigan sirtlar tiniq qoladi
+const small = (blob, width, most, options = {}) => (PHONE && width > most
+  ? createImageBitmap(blob, { ...options, resizeWidth: most, resizeHeight: most, resizeQuality: 'high' }).catch(() => createImageBitmap(blob, options))
+  : createImageBitmap(blob, options));
+
 /** Suratdan olingan tekstura. meters: bitta takror necha metr. */
-export function photo(file, meters, color, anisotropy = 8) {
+export function photo(file, meters, color, anisotropy = PHONE ? 4 : 8) {
   const t = new Texture();
   t.flipY = false; // rasm ochilayotganda ag'dariladi
   t.wrapS = RepeatWrapping;
@@ -63,7 +70,7 @@ export function photo(file, meters, color, anisotropy = 8) {
   track((async () => {
     const res = await fetch(`${ROOT}textures/${file}.webp`);
     if (!res.ok) return;
-    t.image = await createImageBitmap(await res.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    t.image = await small(await res.blob(), 2048, NEAR.test(file) ? 1024 : file.endsWith('_r') ? 256 : 512, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     t.needsUpdate = true;
     await upload(t);
   })().catch(() => {}));
@@ -127,9 +134,26 @@ export function model(name) {
         if (!o.isMesh) return;
         o.geometry.userData.shared = true;
         parts.push({ geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() });
-        if (o.material.map) o.material.map.anisotropy = 8;
+        if (o.material.map) o.material.map.anisotropy = PHONE ? 2 : 8;
         for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (o.material[k]) maps.add(o.material[k]);
       });
+      if (PHONE) {
+        const color = new Set(parts.map((p) => p.material.map));
+        const made = new Map(); // bitta surat bir necha joyda ishlatilishi mumkin
+        await Promise.all([...maps].map(async (t) => {
+          const from = t.image;
+          const most = color.has(t) ? 512 : 256;
+          if (!from?.width || from.width <= most) return;
+          const key = `${t.source.uuid}|${most}`;
+          if (!made.has(key)) {
+            made.set(key, createImageBitmap(from, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: most, resizeHeight: Math.max(1, Math.round((from.height * most) / from.width)), resizeQuality: 'high' }).then((image) => new t.source.constructor(image)).catch(() => null));
+          }
+          const source = await made.get(key);
+          if (!source) return;
+          t.source = source;
+          t.needsUpdate = true;
+        }));
+      }
       await Promise.all([...maps].map(upload));
       models.set(name, parts);
     }).catch(() => { models.set(name, false); })).then(() => onModel());
