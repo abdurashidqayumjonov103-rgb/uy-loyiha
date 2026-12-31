@@ -1,6 +1,7 @@
 // Materiallar. Teksturalar haqiqiy sirtlarning surati: rang, g'adir-budurlik va silliqlik.
 // Rang teksturasi neytral qilib tayyorlangan, shuning uchun istalgan rangga bo'yasa bo'ladi.
 import { MeshStandardMaterial, DoubleSide, Color, CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../vendor/three.js';
+import { PHONE } from './device.js';
 import { photo } from './assets.js';
 
 const LEVEL = 0.5; // teksturaning o'rtacha yorqinligi, tools/build-assets.mjs dagi bilan bir xil
@@ -74,7 +75,7 @@ function weather(m, [blot, mud, rain]) {
       float wornH(vec2 p) { p = fract(p * vec2(0.1031, 0.1097)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
       float wornN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(wornH(i), wornH(i + vec2(1, 0)), f.x), mix(wornH(i + vec2(0, 1)), wornH(i + vec2(1, 1)), f.x), f.y); }
-      float wornF(vec2 p) { return wornN(p) * 0.5 + wornN(p * 2.3 + 7.1) * 0.3 + wornN(p * 5.9 + 3.7) * 0.2; }
+      float wornF(vec2 p) { return ${PHONE ? 'wornN(p * 1.3)' : 'wornN(p) * 0.5 + wornN(p * 2.3 + 7.1) * 0.3 + wornN(p * 5.9 + 3.7) * 0.2'}; }
       void main() {`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       {
@@ -84,10 +85,10 @@ function weather(m, [blot, mud, rain]) {
         vec2 q = up > 0.7 ? vWorn.xz : vec2(along, vWorn.y + floor(vWorn.x + vWorn.z) * 0.0);
         diffuseColor.rgb *= 1.0 + (wornF(q * 0.55 + 40.0) - 0.5) * 2.0 * ${blot.toFixed(3)};
         if (up < 0.3) {
-          float streak = smoothstep(0.52, 0.85, wornN(vec2(along * 5.5, vWorn.y * 0.28)) * 0.7 + wornN(vec2(along * 17.0, vWorn.y * 0.5)) * 0.3);
+          float streak = smoothstep(0.52, 0.85, ${PHONE ? 'wornN(vec2(along * 7.0, vWorn.y * 0.3)) * 0.9' : 'wornN(vec2(along * 5.5, vWorn.y * 0.28)) * 0.7 + wornN(vec2(along * 17.0, vWorn.y * 0.5)) * 0.3'});
           diffuseColor.rgb *= 1.0 - streak * ${rain.toFixed(3)};
           float h = 0.16 + 0.42 * wornF(vec2(along * 1.7, 3.0));
-          float low = (1.0 - smoothstep(0.0, h, vWorn.y)) * (0.6 + 0.4 * wornN(vec2(along, vWorn.y) * 14.0));
+          float low = (1.0 - smoothstep(0.0, h, vWorn.y)) * ${PHONE ? '0.8' : '(0.6 + 0.4 * wornN(vec2(along, vWorn.y) * 14.0))'};
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.52, 0.45, 0.37), low * ${(mud * 1.6).toFixed(3)});
         }
       }`)

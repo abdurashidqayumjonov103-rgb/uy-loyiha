@@ -1,4 +1,5 @@
 // Kafel va gulqog'oz naqshlari. Rasm brauzerning o'zida chiziladi: rang, choklar bo'rtig'i va yaltirashi.
+import { PHONE } from './device.js';
 import { MeshStandardMaterial, CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../vendor/three.js';
 import { random, mat, outside } from './materials.js';
 import { WALLS } from './blocks.js';
@@ -406,7 +407,7 @@ export function tileMat(id, { tone = '', grout = 'mos', surface = 'asl', tint = 
   const key = `${set}|${rough}|${def.tint ? tint : ''}`;
   let maps = sets.get(set);
   if (!maps) {
-    const { color, height } = paint(id, def, 1024);
+    const { color, height } = paint(id, def, PHONE ? 768 : 1024);
     maps = { map: texture(color, def.size, true), normalMap: texture(relief(height, def.bump ?? 1.2), def.size) };
   }
   // Oxirgi ishlatilgani ro'yxat oxiriga o'tadi, eskisi xotiradan chiqadi.

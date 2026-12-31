@@ -19,6 +19,7 @@ import { framesInside, setTap, setSky, glassUniform, isOutdoor } from './materia
 import { createLight, giUniforms, lit as teach } from './gi.js';
 import { downlights, coveLights, COVE, nearest } from './spots.js';
 import { createPipeline, createDome, createProbe } from './post.js';
+import { PHONE } from './device.js';
 
 const EYE = 1.6;
 const EXPOSURE = 0.98; // tashqarida
@@ -26,6 +27,7 @@ const EXPOSURE = 0.98; // tashqarida
 const SPOT_DAY = 12;
 const SPOT_DARK = 8;
 const POLISH = 24; // to'xtaganda shuncha kadr ustma-ust yig'iladi
+const SETTLE = PHONE ? 6 : POLISH; // telefonda kam: to'xtagandan keyin barmoq tegsa darrov javob bersin
 
 /** Harakatdagi sifat videokartaga qarab boshlanadi, keyin o'zi moslashadi. */
 function firstLevel(renderer) {
@@ -33,6 +35,7 @@ function firstLevel(renderer) {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
   if (/swiftshader|llvmpipe|basic render/i.test(name)) return 5;
+  if (PHONE) return 1;
   return /intel|uhd|iris|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(name) ? 2 : 1;
 }
 
@@ -46,7 +49,7 @@ export function createViewer(box, hooks) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, PHONE ? 1.75 : 2));
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
@@ -57,7 +60,7 @@ export function createViewer(box, hooks) {
   const sun = new DirectionalLight('#ffeed6', 6.2);
   sun.castShadow = true;
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  sun.shadow.mapSize.setScalar(small ? 1536 : 3072);
+  sun.shadow.mapSize.setScalar(small || PHONE ? 1536 : 3072);
   sun.shadow.radius = 2;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
@@ -65,10 +68,10 @@ export function createViewer(box, hooks) {
   const lamp = new PointLight('#ffeed8', 0, 12, 1.6); // derazasiz xonaning chirog'i
   scene.add(sun, sun.target, fill, lamp);
   // Turgan xonadagi spotlar: aniq soya va yuzalardagi yaltirash. Soni o'zgarmaydi, shaderlar qayta tuzilmaydi.
-  const beams = Array.from({ length: firstLevel(renderer) > 1 ? 2 : 4 }, () => {
+  const beams = Array.from({ length: PHONE ? 1 : firstLevel(renderer) > 1 ? 2 : 4 }, () => {
     const b = new SpotLight('#ffe9cf', 0, 9, 1.02, 0.85, 2);
     b.castShadow = true;
-    b.shadow.mapSize.setScalar(small ? 512 : 1024);
+    b.shadow.mapSize.setScalar(small || PHONE ? 512 : 1024);
     b.shadow.radius = 5;
     b.shadow.bias = -0.0006;
     b.shadow.normalBias = 0.02;
@@ -227,7 +230,15 @@ export function createViewer(box, hooks) {
 
   // Harakatda ham kadr to'xtagandagidek tiniq: aniqlik pasaytirilmaydi, sekin videokartada avval aks va soya soddalashadi.
   // move: harakatda bitta CSS pikselga to'g'ri keladigan nuqta, smooth: qirralar silliqlanadi, mirror: pol aksining aniqligi.
-  const LEVELS = [
+  // Telefonda to'xtagan kadr ham shu darajada chiziladi: qo'l tekkanda ko'rinish o'zgarib qolmaydi.
+  const LEVELS = PHONE ? [
+    { move: 1.75, smooth: true, shade: true, grass: true, mirror: 0.35 },
+    { move: 1.75, smooth: true, shade: true, grass: true },
+    { move: 1.75, smooth: true, shade: false, grass: true },
+    { move: 1.5, smooth: true, shade: false, grass: false },
+    { move: 1.2, smooth: true, shade: false, grass: false },
+    { move: 0.9, smooth: false, shade: false, grass: false },
+  ] : [
     { move: 3, smooth: true, shade: true, grass: true, mirror: 0.6, glass: true },
     { move: 3, smooth: true, shade: true, grass: true, mirror: 0.45, glass: true },
     { move: 2, smooth: true, shade: true, grass: true, mirror: 0.3 },
@@ -278,7 +289,7 @@ export function createViewer(box, hooks) {
     }
     if (!ready || !canvas.clientWidth) return;
     const moving = performance.now() < busyUntil;
-    rays.pause(moving && quality.level > 1); // sekin kompyuterda avval yurish ravon bo'lsin
+    rays.pause(moving && (PHONE || quality.level > 1)); // sekin kompyuterda avval yurish ravon bo'lsin
     const calm = lit;
     light(moving);
     const busy = !lit || calm !== lit || (ahead && ahead.key !== lit && moving); // xona nuri hisoblangan kadr sekin, u o'lchovga kirmaydi
@@ -290,10 +301,11 @@ export function createViewer(box, hooks) {
     const q = LEVELS[quality.level];
     if (moving) pipeline.render(scene, camera, { moving, scale: Math.min(1, q.move / renderer.getPixelRatio()), smooth: q.smooth, shade: q.shade, floor: q.mirror ? shine(q.mirror) : null, glass: q.glass ? mirrorAhead() : null, walls: walls() });
     else {
-      if (polish) wobble(polish);
-      pipeline.render(scene, camera, { floor: shine(0.6), glass: mirrorAhead(), walls: walls(), turn: polish });
-      if (polish) wobble(0);
-      if (++polish < (quality.level > 4 ? 1 : POLISH) && !frame) frame = requestAnimationFrame(render);
+      if (polish && !PHONE) wobble(polish); // har safar soyalarni qayta chizadi, telefonga og'ir
+      if (PHONE) pipeline.render(scene, camera, { shade: q.shade, floor: q.mirror ? shine(q.mirror) : null, glass: quality.level < 3 ? mirrorAhead() : null, walls: walls(), turn: polish });
+      else pipeline.render(scene, camera, { floor: shine(0.6), glass: mirrorAhead(), walls: walls(), turn: polish });
+      if (polish && !PHONE) wobble(0);
+      if (++polish < (quality.level > 4 ? 1 : quality.level > 2 && PHONE ? 2 : SETTLE) && !frame) frame = requestAnimationFrame(render);
     }
     fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
     gl.flush();
@@ -306,7 +318,7 @@ export function createViewer(box, hooks) {
   }
   /** Kompyuter ulgurmasa sifat tushadi, bemalol ulgursa bir pog'ona ko'tariladi. */
   function pace(gap) {
-    if (gap > 48) {
+    if (gap > (PHONE ? 38 : 48)) {
       quality.fast = 0;
       quality.slow += gap > 90 ? 3 : 1;
     } else {
@@ -425,7 +437,7 @@ export function createViewer(box, hooks) {
     const r = record(room);
     bare(() => {
       expose(r);
-      r.env = probe.capture(r.at, known ? 1 : 2, known?.env);
+      r.env = probe.capture(r.at, known || (PHONE && rays.get(key)) ? 1 : 2, known?.env);
       if (tooDark(r)) {
         expose(r);
         r.env = probe.capture(r.at, 2, r.env);
@@ -573,7 +585,8 @@ export function createViewer(box, hooks) {
     return room ? [...new Set([room.id, ...near])].map((id) => `${view.floor}|${id}`) : [];
   }
 
-  const bare = (job) => without([...items.values(), ...plants(), outline], job);
+  const farAway = () => (PHONE ? landRoot.children.flatMap((g) => g.children).filter((o) => o.userData.far) : []); // qo'shni uylar 128 nuqtali suratda bilinmaydi
+  const bare = (job) => without([...items.values(), ...plants(), ...farAway(), outline], job);
   /** Derazasiz xonada chiroq yoqiladi. */
   function tooDark(r) {
     if (r.lamp || rays.get(r.key) || probe.level().level >= 0.008) return false;
@@ -646,7 +659,7 @@ export function createViewer(box, hooks) {
       return !known || known.old;
     };
     const list = plan.floors[view.floor].rooms.filter((r) => (r.type !== 'stairs' || route) && wanted(r));
-    const room = list.find((r) => near.has(r.id)) ?? list[0];
+    const room = list.find((r) => near.has(r.id)) ?? (PHONE ? null : list[0]); // telefon faqat yonidagi xonalarni tayyorlaydi
     if (room) ahead = record(room);
     return ahead;
   }
@@ -668,7 +681,7 @@ export function createViewer(box, hooks) {
   }
   function furnished(r) {
     r.side = Math.max(0, r.side);
-    without([...plants(), outline], () => {
+    without([...plants(), ...farAway(), outline], () => {
       expose(r);
       probe.side(r.at, r.side++, r.env);
     });
@@ -1456,6 +1469,12 @@ export function createViewer(box, hooks) {
       }
       relight();
       if (loading()) settled().then(relight);
+    },
+    /** Uy bitdi deb belgilaydi, chizishni keyingi refresh bajaradi. */
+    finished() {
+      work = null;
+      workStep = null;
+      select(null);
     },
     /** Buyumlar guruhi ochilganda modellarini oldindan yuklab qo'yadi. */
     warm(types) {

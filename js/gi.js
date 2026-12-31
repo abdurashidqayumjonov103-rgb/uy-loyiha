@@ -3,6 +3,7 @@
 import {
   DataTexture, Data3DTexture, DataUtils, RGBAFormat, HalfFloatType, LinearFilter, ClampToEdgeWrapping, Vector3, Vector4, Color, ShaderChunk,
 } from '../vendor/three.js';
+import { PHONE } from './device.js';
 import { WALL_H, STOREY } from './geometry.js';
 
 export const BASE = 0.3; // birinchi qavat poli yerdan shuncha baland
@@ -218,7 +219,7 @@ function triangles(geometry, matrix, out) {
 
 // ---------- Hisoblash navbati ----------
 
-const ROUNDS = (navigator.hardwareConcurrency || 4) >= 6 ? [12, 36, 80, 160] : [12, 36, 90]; // har nuqtaga nechta nur: avval tez va taxminiy, keyin aniqroq
+const ROUNDS = PHONE ? [12, 48] : (navigator.hardwareConcurrency || 4) >= 6 ? [12, 36, 80, 160] : [12, 36, 90]; // har nuqtaga nechta nur: avval tez va taxminiy, keyin aniqroq
 const DEPTH = 4;
 const GRID = 0.32;
 const LAYERS = 8;
@@ -228,7 +229,7 @@ const LAYERS = 8;
  */
 export function createLight(onReady) {
   const cores = navigator.hardwareConcurrency || 4;
-  const count = Math.max(1, Math.min(4, cores - 1));
+  const count = Math.max(1, Math.min(PHONE ? 2 : 4, cores - 1));
   let team = [];
   try {
     team = Array.from({ length: count }, () => {

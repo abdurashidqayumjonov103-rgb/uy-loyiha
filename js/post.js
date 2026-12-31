@@ -3,6 +3,7 @@ import {
   WebGLRenderTarget, WebGLCubeRenderTarget, CubeCamera, PMREMGenerator, DepthTexture, ShaderMaterial, Mesh, PlaneGeometry,
   SphereGeometry, OrthographicCamera, Scene, Vector2, Vector3, Vector4, Matrix4, Plane, PerspectiveCamera, LinearMipmapLinearFilter, HalfFloatType, UnsignedIntType, BackSide, NoToneMapping, ShaderChunk, ShaderLib,
 } from '../vendor/three.js';
+import { PHONE } from './device.js';
 
 // Silliqlashda (MSAA) qirradan tashqaridagi nuqta hisoblanib, oq uchqun chiqmasin.
 for (const [box, key, name] of [
@@ -65,6 +66,7 @@ const BLUR = `
   }`;
 
 const FINAL = `
+  #define TAPS ${PHONE ? 4 : 10}
   #include <tonemapping_pars_fragment>
   varying vec2 vUv;
   uniform sampler2D color, ao, depth;
@@ -117,11 +119,11 @@ const FINAL = `
         float grain = dot(c, vec3(0.21, 0.72, 0.07));
         float turn = fract(sin(dot(gl_FragCoord.xy + shift * 61.0, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
         vec3 sum = vec3(0.0);
-        for (int i = 0; i < 10; i++) {
-          float a = turn + float(i) * 2.39996, r = sqrt((float(i) + 0.5) / 10.0) * gloss.z;
+        for (int i = 0; i < TAPS; i++) {
+          float a = turn + float(i) * 2.39996, r = sqrt((float(i) + 0.5) / float(TAPS)) * gloss.z;
           sum += min(textureLod(mirror, at + vec2(cos(a) * 0.7, sin(a) * 1.7) * r, 1.0).rgb, vec3(4.0));
         }
-        c = c * (1.0 - f) + sum / 10.0 * f * (0.75 + 0.5 * smoothstep(0.02, 0.35, grain));
+        c = c * (1.0 - f) + sum / float(TAPS) * f * (0.75 + 0.5 * smoothstep(0.02, 0.35, grain));
       }
     }
     // Uzoqdagi narsalar havoda xiralashadi, ufq osmonga singib ketadi.
@@ -158,9 +160,9 @@ export function createPipeline(renderer) {
     return t;
   };
   // Tiniq kadr (to'xtaganda) va tez kadr (harakatda) alohida, har safar qayta yaratilmaydi.
-  const fine = target(4);
+  const fine = target(PHONE ? 2 : 4);
   const quick = target(0);
-  const quickSmooth = target(4);
+  const quickSmooth = target(PHONE ? 2 : 4);
   const a = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false });
   const b = a.clone();
   const ao = pass(AO, { depth: { value: null }, proj: { value: new Matrix4() }, inv: { value: new Matrix4() }, size: { value: new Vector2() }, radius: { value: 0.6 }, shift: { value: 0 } });
@@ -183,7 +185,7 @@ export function createPipeline(renderer) {
   const plane = new Plane();
   const cut = new Vector4();
   const near = new Vector4();
-  const beyond = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
+  const beyond = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: PHONE ? 0 : 4 });
   const UP = new Vector3(0, 1, 0);
   const over = (v, n, at) => v.addScaledVector(n, -2 * (v.dot(n) - at));
   /** Sahnani normal va at bilan berilgan tekislikka nisbatan teskari kameradan chizadi. matrix - natija qayerdan o'qilishi. */
@@ -263,7 +265,7 @@ export function createPipeline(renderer) {
       renderer.render(scene, camera);
       ao.uniforms.shift.value = (turn * 0.618) % 1;
       if (shade) {
-        const [w, h] = [Math.ceil(W / 1.5), Math.ceil(H / 1.5)];
+        const [w, h] = [Math.ceil(W / (PHONE ? 2.5 : 1.5)), Math.ceil(H / (PHONE ? 2.5 : 1.5))];
         if (a.width !== w || a.height !== h) {
           a.setSize(w, h);
           b.setSize(w, h);
@@ -367,7 +369,10 @@ export function createProbe(renderer, scene) {
   eye.coordinateSystem = renderer.coordinateSystem;
   eye.updateCoordinateSystem();
   const pmrem = new PMREMGenerator(renderer);
-  const px = new Uint16Array(SIDE * 4 * 4);
+  const FROM = 30;
+  const ROWS = 44;
+  const px = new Uint16Array(SIDE * ROWS * 4);
+  let known = null; // o'lchov natijasi: videokartadan o'qish kadrni to'xtatadi, bir suratga bir marta yetadi
   const spare = [];
   let dark = null;
   const place = (position) => {
@@ -377,6 +382,7 @@ export function createProbe(renderer, scene) {
   const face = (i) => {
     const again = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = false; // soya asosiy kadrda chiziladi
+    known = null;
     renderer.setRenderTarget(cube, i);
     renderer.render(scene, eye.children[i]);
     renderer.setRenderTarget(null);
@@ -385,13 +391,15 @@ export function createProbe(renderer, scene) {
   const gather = () => pmrem.fromCubemap(cube.texture, spare.pop() ?? null);
   /** O'rtacha yorug'lik va o'rtacha rang. */
   const level = () => {
+    if (known) return known;
     const rgb = [0, 0, 0];
     let sum = 0;
     let n = 0;
     for (const f of [0, 1, 4, 5]) {
+      renderer.readRenderTargetPixels(cube, 0, FROM, SIDE, ROWS, px, f);
       for (const y of [30, 50, 70]) {
-        renderer.readRenderTargetPixels(cube, 0, y, SIDE, 4, px, f);
-        for (let i = 0; i < px.length; i += 32) {
+        const start = (y - FROM) * SIDE * 4;
+        for (let i = start; i < start + SIDE * 16; i += 32) {
           // Deraza juda yorqin, u o'rtachani buzmasin.
           sum += Math.log(0.0002 + Math.min(4, half(px[i]) * 0.21 + half(px[i + 1]) * 0.72 + half(px[i + 2]) * 0.07));
           for (let j = 0; j < 3; j++) rgb[j] += Math.min(1.5, half(px[i + j]));
@@ -399,7 +407,8 @@ export function createProbe(renderer, scene) {
         }
       }
     }
-    return { level: Math.exp(sum / n), rgb: rgb.map((v) => v / n + 1e-4) };
+    known = { level: Math.exp(sum / n), rgb: rgb.map((v) => v / n + 1e-4) };
+    return known;
   };
   const free = (target) => { if (target) spare.push(target); };
   return {

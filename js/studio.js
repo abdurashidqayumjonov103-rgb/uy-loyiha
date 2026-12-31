@@ -387,6 +387,7 @@ export function createStudio(root, hooks) {
       remember();
       if (!design.style) applyStyle(plan, input, design, 'minimalizm', false);
       autoFurnish(plan, input, design);
+      viewer.finished(); // uy ikki marta emas, birdaniga bitgan holda quriladi
       viewer.refresh('all');
       finishHouse('Uy tayyor. Endi istagan joyini o\'zgartirsangiz bo\'ladi.');
     } else if (name === 'rebuild') {
