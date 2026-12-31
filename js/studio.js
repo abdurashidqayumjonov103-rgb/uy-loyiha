@@ -129,6 +129,18 @@ export function createStudio(root, hooks) {
       return [...count];
     },
     corner: (n) => viewer.corner(n),
+    rooms: () => plan.floors.flatMap((f, floor) => f.rooms.filter((r) => r.type !== 'stairs').map((r) => ({ id: r.id, name: plan.floors.length > 1 ? `${r.name}, ${floor + 1}-qavat` : r.name }))),
+    now: () => (viewer.view.mode === 'walk' ? state.room : 'tashqi'),
+    go: (id) => {
+      if (id === 'tashqi') {
+        hooks.onView('outside', 0);
+        return;
+      }
+      const to = allRooms().find((r) => r.room.id === id);
+      setRoom(id);
+      hooks.onView('walk', to.floor);
+      viewer.enter(id);
+    },
   }, (photo) => stage.classList.toggle('photo-on', photo));
   function editMode() {
     surat.set(false);

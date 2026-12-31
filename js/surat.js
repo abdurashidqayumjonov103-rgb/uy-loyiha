@@ -75,7 +75,7 @@ async function develop(frame, place, share, facts, before = null) {
 /**
  * view: built() - uy bitgan; mode() - 'walk', 'outside', 'top'; scene() - xona va uy holati (o'zgarsa boshqa matn);
  * things() - xonadagi buyumlar [[tur, soni]]; house() - tom turi va ranglar; rested() - mebel va nur tayyor; panorama() - {canvas, yaw}; corner(n) - uyning n-tomoni.
- * onChange(photo) - ekranda surat bormi.
+ * onChange(photo) - ekranda surat bormi. rooms() - [{id, name}], now() - turgan joyi, go(id) - boshqa joyga o'tish ('tashqi' - ko'cha).
  */
 export function createSurat(stage, view, onChange) {
   const el = (tag, className, extra = {}) => Object.assign(document.createElement(tag), { className, ...extra });
@@ -89,7 +89,32 @@ export function createSurat(stage, view, onChange) {
   layer.append(round, ...flats, turns);
   const badge = el('p', 'overlay surat-badge', { hidden: true });
   badge.setAttribute('role', 'status');
-  stage.append(layer, badge);
+  const strip = el('div', 'surat-strip');
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', 'Xonalar');
+  strip.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) view.go(b.dataset.go); });
+  stage.append(layer, badge, strip);
+  const thumbs = new Map(); // joy -> kichik rasm
+  function drawStrip() {
+    const now = view.now();
+    const list = [{ id: 'tashqi', name: 'Tashqari' }, ...view.rooms()];
+    strip.replaceChildren(...list.map(({ id, name }) => {
+      const b = el('button', '', { type: 'button' });
+      b.dataset.go = id;
+      b.setAttribute('aria-pressed', String(id === now));
+      const pic = thumbs.get(id);
+      if (pic) b.style.backgroundImage = `url(${pic})`;
+      b.append(el('span', '', { textContent: name }));
+      return b;
+    }));
+    strip.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function thumb(canvas, walk) {
+    const c = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+    const [w, h] = walk ? [canvas.width * 0.24, canvas.width * 0.18] : [Math.min(canvas.width, canvas.height * 1.33), Math.min(canvas.height, canvas.width * 0.75)];
+    c.getContext('2d').drawImage(canvas, (canvas.width - w) / 2, walk ? canvas.height * 0.36 : (canvas.height - h) / 2, w, h, 0, 0, 160, 120);
+    thumbs.set(view.now(), c.toDataURL('image/jpeg', 0.8));
+  }
   const sphere = createSphere(round, () => { if (badge.textContent.startsWith('Atrofga')) say(''); });
 
   const photos = new Map(); // kalit -> {canvas, turn, url}
@@ -152,6 +177,7 @@ export function createSurat(stage, view, onChange) {
     layer.classList.add('on');
     const first = !shown;
     shown = key;
+    drawStrip();
     say(first ? (walk ? 'Atrofga qarash uchun suring' : 'Boshqa tomonini ko\'rish uchun suring') : '', 4000);
     if (first) onChange(true);
   }
@@ -166,6 +192,7 @@ export function createSurat(stage, view, onChange) {
     const job = (view.mode() === 'walk' ? shootRoom() : shootSide(((side % 4) + 4) % 4))
       .then((photo) => {
         keep(key, photo);
+        if (keyOf() === key) thumb(photo.canvas, view.mode() === 'walk');
         if (on && keyOf() === key) lay(key);
       })
       .catch((error) => {

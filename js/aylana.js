@@ -17,7 +17,7 @@ const FRAG = `
     vec3 s = at(vec2(b.x, a.y)) * m.x * w0.y + at(vec2(a.x, b.y)) * w0.x * m.y + at(b) * m.x * m.y + at(vec2(d.x, b.y)) * w3.x * m.y + at(vec2(b.x, d.y)) * m.x * w3.y;
     s /= m.x * w0.y + w0.x * m.y + m.x * m.y + w3.x * m.y + m.x * w3.y;
     vec3 soft = (at(uv + vec2(e.x, 0.0) * 1.3) + at(uv - vec2(e.x, 0.0) * 1.3) + at(uv + vec2(0.0, e.y) * 1.3) + at(uv - vec2(0.0, e.y) * 1.3)) * 0.25;
-    return clamp(s + clamp((s - soft) * 0.9, -0.09, 0.09), 0.0, 1.0);
+    return clamp(s + clamp((s - soft) * 0.4, -0.05, 0.05), 0.0, 1.0);
   }
   uniform sampler2D p0, p1, p2, p3, p4, p5;
   uniform float on[6];
@@ -360,16 +360,23 @@ export function cutPart(photo, i) {
 
 /** Tiniqlangan bo'lakning yorug'ligi va rangini asl suratga tenglaydi: bo'laklar orasida chegara bilinmaydi. */
 export function matchPart(sharp, soft) {
-  const [w, h] = [22, 17];
+  const [w, h] = [6, 5]; // yirik to'r: buyum chetlarida rangli dog' chiqmaydi
   const canvas = copy(sharp, PART.w, PART.h);
   const c = canvas.getContext('2d');
   const img = c.getImageData(0, 0, PART.w, PART.h);
   const { data } = img;
-  const pixels = (from) => copy(copy(from, w * 4, h * 4), w, h).getContext('2d').getImageData(0, 0, w, h).data;
+  /** Katakning haqiqiy o'rtachasi: brauzer kichraytirganda nuqtalarni tashlab ketmasin. */
+  const pixels = (from) => {
+    const [W, H] = [w * 16, h * 16];
+    const src = copy(copy(from, W * 4, H * 4), W, H).getContext('2d').getImageData(0, 0, W, H).data;
+    const out = new Float32Array(w * h * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let a = 0; a < 3; a++) out[((y >> 4) * w + (x >> 4)) * 4 + a] += src[(y * W + x) * 4 + a] / 256;
+    return out;
+  };
   const [want, got] = [pixels(soft), pixels(sharp)];
   const gain = Float32Array.from({ length: w * h * 3 }, (_, i) => {
     const at = Math.floor(i / 3) * 4 + (i % 3);
-    return clamp((want[at] + 6) / (got[at] + 6), 0.6, 1.6);
+    return clamp((want[at] + 14) / (got[at] + 14), 0.72, 1.4);
   });
   for (let y = 0; y < PART.h; y++) {
     const gy = clamp(((y + 0.5) / PART.h) * h - 0.5, 0, h - 1.001);
