@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uz">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>To'lovni sozlash</title>
+<style>
+  body { font: 1.05rem/1.5 system-ui, sans-serif; color: #1d2942; background: #e6edf4; margin: 0; padding: 1.25rem; }
+  main { max-width: 30rem; margin: 0 auto; background: #fff; padding: 1.25rem; border-radius: 6px; }
+  h1 { font-size: 1.4rem; margin: 0 0 .75rem; }
+  label { display: block; margin: 0 0 1rem; font-weight: 600; }
+  small { display: block; font-weight: 400; color: #55607a; }
+  input { box-sizing: border-box; width: 100%; min-height: 48px; margin-top: .35rem; padding: .5rem .75rem; font: inherit; border: 1px solid #55607a; border-radius: 4px; }
+  button, .go { display: block; box-sizing: border-box; width: 100%; min-height: 52px; padding: .8rem; font: inherit; font-weight: 600; text-align: center; text-decoration: none; color: #fff; background: #0d767a; border: 0; border-radius: 4px; }
+  button:disabled { background: #8aa; }
+  #note { min-height: 1.5rem; margin: 1rem 0 0; font-weight: 600; }
+</style>
+<main>
+  <h1>To'lovni sozlash</h1>
+  <form id="form">
+    <label>1. Bot tokeni<small>@BotFather yozgan uzun qator. U hech kimga ko'rinmaydi.</small><input name="token" type="password" required autocomplete="off" spellcheck="false"></label>
+    <label>2. Karta raqami<small>Mijozlar pulni shu kartaga o'tkazadi, raqam ularga ko'rinadi. PIN va SMS kod kerak emas.</small><input name="karta" inputmode="numeric" required autocomplete="off" placeholder="8600 1234 5678 9012"></label>
+    <label>3. Karta egasi<small>Kartada qanday yozilgan bo'lsa, shunday.</small><input name="egasi" required autocomplete="off"></label>
+    <button>Saqlash</button>
+  </form>
+  <div id="next" hidden><p>Saqlandi. Endi botni oching va pastdagi <b>Start</b> tugmasini bosing, shunda buyurtmalar sizga keladi.</p><a class="go" id="go" target="_blank" rel="noopener">Botni ochish</a></div>
+  <p id="note" role="status"></p>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const kod = location.hash.slice(1);
+  if (!kod) $('note').textContent = "Havola to'liq emas. Uni boshidan oxirigacha nusxalab oching.";
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = e.target.querySelector('button');
+    b.disabled = true;
+    $('note').textContent = 'Tekshirilmoqda...';
+    const r = await fetch('/api/sozlash', { method: 'POST', body: JSON.stringify({ kod, ...Object.fromEntries(new FormData(e.target)) }) }).then((x) => x.json()).catch(() => ({ xato: "Internet yo'q. Qayta urinib ko'ring." }));
+    b.disabled = false;
+    $('note').textContent = r.xato ?? '';
+    if (!r.havola) return;
+    e.target.reset();
+    e.target.hidden = true;
+    $('next').hidden = false;
+    $('go').href = r.havola;
+    const wait = setInterval(async () => {
+      const now = await fetch('/api/tolov', { cache: 'no-store' }).then((x) => x.json()).catch(() => null);
+      if (!now?.tayyor) return;
+      clearInterval(wait);
+      $('next').hidden = true;
+      $('note').textContent = "✅ Hammasi ulandi. Sahifani yopsangiz bo'ladi.";
+    }, 3000);
+  });
+</script>
+</html>

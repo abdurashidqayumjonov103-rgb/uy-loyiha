@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { info, order, button } from '../server/tolov.js';
+import { createHash } from 'node:crypto';
+import { info, order, button, setup as install } from '../server/tolov.js';
 import { readCode } from '../js/license.js';
 
 /** Cloudflare D1 ning shu yerda ishlatiladigan qismi. */
@@ -19,7 +20,7 @@ const setup = () => {
   const sent = [];
   globalThis.fetch = async (url, { body }) => {
     sent.push([String(url).split('/').at(-1), JSON.parse(body)]);
-    return new Response(JSON.stringify({ ok: setup.up }));
+    return new Response(JSON.stringify({ ok: setup.up, result: String(url).endsWith('getMe') ? { username: 'sinov_bot' } : true }));
   };
   setup.up = true;
   return { sent, env: { DB: fakeD1(), BOT_TOKEN: '1:sinov', ADMIN_ID: '777', KARTA: '8600 0000 0000 0000', KARTA_EGASI: 'SINOV' } };
@@ -88,4 +89,35 @@ test("noto'g'ri, ko'p va yetib bormagan so'rov buyurtma bo'lmaydi", async () => 
   assert.equal((await order(post(good), env)).status, 429);
   assert.equal((await order(post(good, '2.2.2.2'), env)).status, 200);
   assert.equal((await info(new Request('https://x/api/tolov?id=yoq'), env)).status, 404);
+});
+
+test('bir martalik sozlash: token va karta kiradi, egasi Start bosib ulanadi, keyin havola yopiladi', async () => {
+  const { sent, env: { DB } } = setup();
+  const env = { DB };
+  await look(env);
+  const kod = 'bir-martalik';
+  const put = (until) => DB.prepare('INSERT OR REPLACE INTO sozlama VALUES (?, ?)').bind('sozlash', `${createHash('sha256').update(kod).digest('hex')}|${until}`).run();
+  const token = `12345678:${'a'.repeat(35)}`;
+  const form = { kod, token, karta: '8600-1234 1234 1234', egasi: 'Alisher V' };
+  const go = (body) => install(new Request('https://x', { method: 'POST', body: JSON.stringify(body) }), env);
+  assert.equal((await go(form)).status, 403); // havola hali berilmagan
+  await put(Date.now() - 1);
+  assert.equal((await go(form)).status, 403);
+  await put(Date.now() + 1e6);
+  for (const bad of [{ kod: 'x' }, { token: '123' }, { karta: '8600' }, { egasi: '' }]) assert.notEqual((await go({ ...form, ...bad })).status, 200);
+  const { havola } = await (await go(form)).json();
+  const secret = sent.findLast(([m]) => m === 'setWebhook')[1].secret_token;
+  assert.deepEqual((await look(env)).kerak, ['ADMIN_ID']);
+  const start = (text, from) => button(new Request('https://x', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify({ message: { text, from: { id: from }, chat: { id: from, type: 'private' } } }) }), env);
+  await start('/start', 5);
+  await start(`/start ${'0'.repeat(32)}`, 5);
+  assert.deepEqual((await look(env)).kerak, ['ADMIN_ID']);
+  await start(`/start ${havola.split('=')[1]}`, 777);
+  await start(`/start ${havola.split('=')[1]}`, 5); // ikkinchi odam o'tolmaydi
+  const about = await look(env);
+  assert.deepEqual([about.tayyor, about.karta, about.egasi], [true, '8600 1234 1234 1234', 'ALISHER V']);
+  assert.doesNotMatch(JSON.stringify(about), /aaaa|777/);
+  await order(post(good), env);
+  assert.equal(sent.at(-1)[1].chat_id, '777');
+  assert.equal((await go(form)).status, 403);
 });
