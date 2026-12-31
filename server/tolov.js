@@ -52,8 +52,15 @@ async function signKey(db) {
 }
 
 const hookSecret = (env) => hex(`uychi|${env.BOT_TOKEN}`);
-async function telegram(env, method, body) {
-  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+async function telegram(env, method, body, file = null) {
+  let sent = { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+  if (file) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(body)) form.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    form.append(file.kind, new Blob([file.bytes], { type: file.type }), file.name);
+    sent = { body: form };
+  }
+  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, { method: 'POST', ...sent });
   const got = await res.json().catch(() => ({}));
   return got.ok === true && (got.result ?? true);
 }
@@ -67,7 +74,19 @@ async function connect(env) {
 }
 
 const card = (o, state) => `${state}\n\nBuyurtma: ${o.raqam}\nIsm: ${o.ism}\nTelefon: ${o.telefon}\nTarif: ${TARIFFS[o.tarif].name}\nSumma: ${money(o.narx)} so'm`;
-const ASK = "\n\nAvval pul kartangizga tushganini bank ilovasidan ko'ring.";
+const ASK = "\n\nChek rasmini yasash oson: avval pul kartangizga tushganini bank ilovasidan ko'ring.";
+const HEAVY = 5e6; // chekning eng katta hajmi, bayt
+/** Chek: turi nomiga emas, faylning boshiga qarab aniqlanadi. Saqlanmaydi, to'g'ri Telegramga ketadi. */
+async function receipt(file) {
+  if (!file || typeof file === 'string' || !file.size || file.size > HEAVY) return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const head = String.fromCharCode(...bytes.subarray(0, 12));
+  if (head.startsWith('\xff\xd8\xff')) return { bytes, kind: 'photo', type: 'image/jpeg', name: 'chek.jpg' };
+  if (head.startsWith('\x89PNG')) return { bytes, kind: 'photo', type: 'image/png', name: 'chek.png' };
+  if (head.startsWith('RIFF') && head.endsWith('WEBP')) return { bytes, kind: 'photo', type: 'image/webp', name: 'chek.webp' };
+  if (head.startsWith('%PDF-')) return { bytes, kind: 'document', type: 'application/pdf', name: 'chek.pdf' };
+  return null;
+}
 const buttons = (id, both = true) => ({ inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: `ha:${id}` }, ...(both ? [{ text: '❌ Rad etish', callback_data: `yoq:${id}` }] : [])]] });
 
 /** GET: ?id bo'lsa buyurtma holati, bo'lmasa to'lov ma'lumoti. */
@@ -90,12 +109,16 @@ export async function info(request, raw) {
 export async function order(request, raw, now = Date.now()) {
   const env = await full(raw);
   if (missing(env).length) return json({ xato: "To'lov hali ulanmagan." }, 503);
-  const body = await request.json().catch(() => null);
+  if (Number(request.headers.get('content-length')) > HEAVY * 1.1) return json({ xato: 'Chek fayli juda katta, 5 MB dan oshmasin.' }, 413);
+  const form = await request.formData().catch(() => null);
+  const body = form && { tarif: form.get('tarif'), ism: form.get('ism'), telefon: form.get('telefon') };
   const t = Object.hasOwn(TARIFFS, body?.tarif) ? TARIFFS[body.tarif] : null;
   const [name, phone] = [clean(body?.ism, 60), clean(body?.telefon, 24)];
   if (!t?.price) return json({ xato: 'Tarif tanlanmagan.' }, 400);
   if (name.length < 2) return json({ xato: 'Ismingizni yozing.' }, 400);
   if (phone.replace(/\D/g, '').length < 9 || !/^[+\d ()-]+$/.test(phone)) return json({ xato: "Telefon raqamini to'liq yozing." }, 400);
+  const check = await receipt(form.get('chek'));
+  if (!check) return json({ xato: "Chek rasmini qo'ying: rasm yoki PDF, 5 MB gacha." }, 400);
   const who = (await hex(`${env.BOT_TOKEN}|${request.headers.get('cf-connecting-ip') ?? ''}`)).slice(0, 24);
   const recent = await env.DB.prepare('SELECT COUNT(*) AS hammasi, SUM(kim = ?) AS shu FROM buyurtma WHERE vaqt > ?').bind(who, now - 36e5).first();
   if (recent.shu >= MANY || recent.hammasi >= FLOOD) return json({ xato: "Juda ko'p so'rov yuborildi. Bir soatdan keyin urinib ko'ring." }, 429);
@@ -105,7 +128,7 @@ export async function order(request, raw, now = Date.now()) {
     env.DB.prepare('DELETE FROM buyurtma WHERE vaqt < ?').bind(now - KEEP),
     env.DB.prepare('INSERT INTO buyurtma VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)').bind(id, o.raqam, o.tarif, o.narx, name, phone, 'kutilmoqda', who, now),
   ]);
-  const sent = await telegram(env, 'sendMessage', { chat_id: env.ADMIN_ID, text: card(o, "🔔 Yangi to'lov") + ASK, reply_markup: buttons(id) }).catch(() => false);
+  const sent = await telegram(env, check.kind === 'photo' ? 'sendPhoto' : 'sendDocument', { chat_id: String(env.ADMIN_ID), caption: card(o, "🔔 Yangi to'lov") + ASK, reply_markup: buttons(id) }, check).catch(() => false);
   if (!sent) {
     await env.DB.prepare('DELETE FROM buyurtma WHERE id = ?').bind(id).run();
     return json({ xato: "Xabar sotuvchiga yetmadi. Birozdan keyin qayta bosing." }, 502);
@@ -141,7 +164,8 @@ export async function button(request, raw, now = Date.now()) {
   }
   const yes = state === 'tasdiqlandi';
   await answer(yes ? 'Tasdiqlandi, mijozda ochildi.' : 'Rad etildi.');
-  if (q.message) await telegram(env, 'editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, text: card(o, yes ? '✅ Tasdiqlandi' : "❌ Rad etildi (xato bo'lsa, tasdiqlash mumkin)"), ...(yes ? {} : { reply_markup: buttons(id, false) }) });
+  const withFile = q.message?.photo || q.message?.document;
+  if (q.message) await telegram(env, withFile ? 'editMessageCaption' : 'editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, [withFile ? 'caption' : 'text']: card(o, yes ? '✅ Tasdiqlandi' : "❌ Rad etildi (xato bo'lsa, tasdiqlash mumkin)"), ...(yes ? {} : { reply_markup: buttons(id, false) }) });
   return json({ ok: true });
 }
 

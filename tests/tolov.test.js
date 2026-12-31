@@ -19,16 +19,23 @@ export function fakeD1() {
 const setup = () => {
   const sent = [];
   globalThis.fetch = async (url, { body }) => {
-    sent.push([String(url).split('/').at(-1), JSON.parse(body)]);
+    const got = body instanceof FormData ? Object.fromEntries(body) : JSON.parse(body);
+    sent.push([String(url).split('/').at(-1), got]);
     return new Response(JSON.stringify({ ok: setup.up, result: String(url).endsWith('getMe') ? { username: 'sinov_bot' } : true }));
   };
   setup.up = true;
   return { sent, env: { DB: fakeD1(), BOT_TOKEN: '1:sinov', ADMIN_ID: '777', KARTA: '8600 0000 0000 0000', KARTA_EGASI: 'SINOV' } };
 };
-const post = (body, ip = '1.1.1.1') => new Request('https://x/api/tolov', { method: 'POST', headers: { 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
+const JPG = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8])]);
+const post = (body, ip = '1.1.1.1', chek = JPG) => {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(body ?? {})) form.append(k, v);
+  if (chek) form.append('chek', chek, 'x');
+  return new Request('https://x/api/tolov', { method: 'POST', headers: { 'cf-connecting-ip': ip }, body: form });
+};
 const good = { tarif: 'pro', ism: 'Alisher', telefon: '+998 90 123 45 67' };
 const look = async (env, id = '') => (await info(new Request(`https://x/api/tolov${id && `?id=${id}`}`), env)).json();
-const press = (secret, data, from = 777) => new Request('https://x/api/bot', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify({ callback_query: { id: 'q', from: { id: from }, data, message: { message_id: 5, chat: { id: 777 } } } }) });
+const press = (secret, data, from = 777) => new Request('https://x/api/bot', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify({ callback_query: { id: 'q', from: { id: from }, data, message: { message_id: 5, chat: { id: 777 }, photo: [{}] } } }) });
 
 test("sozlanmagan bo'lsa yopiq turadi va faqat yetishmagan nomni aytadi", async () => {
   assert.deepEqual(await look({ BOT_TOKEN: 'maxfiy' }), { tayyor: false, kerak: ['DB', 'ADMIN_ID', 'KARTA', 'KARTA_EGASI'] });
@@ -48,9 +55,12 @@ test('tasdiqlansa kod ochiladi, begona tasdiqlay olmaydi', async () => {
 
   const now = Date.UTC(2027, 0, 31, 20); // Toshkentda 1-fevral
   const { id } = await (await order(post(good), env, now)).json();
-  const [, message] = sent.at(-1);
+  const [how, message] = sent.at(-1);
+  assert.equal(how, 'sendPhoto');
+  assert.equal(message.photo.size, JPG.size);
+  assert.match(message.reply_markup, new RegExp(`ha:${id}`));
   assert.equal(message.chat_id, '777');
-  assert.match(message.text, /Alisher[\s\S]*Usta Pro[\s\S]*149 000/);
+  assert.match(message.caption, /Alisher[\s\S]*Usta Pro[\s\S]*149 000/);
   assert.equal((await look(env, id)).holat, 'kutilmoqda');
 
   assert.equal((await button(press('boshqa', `ha:${id}`), env, now)).status, 403);
@@ -60,6 +70,8 @@ test('tasdiqlansa kod ochiladi, begona tasdiqlay olmaydi', async () => {
   await button(press(secret, `ha:${id}`), env, now);
   const done = await look(env, id);
   assert.equal(done.holat, 'tasdiqlandi');
+  assert.equal(sent.at(-1)[0], 'editMessageCaption');
+  assert.match(sent.at(-1)[1].caption, /^✅/);
   assert.deepEqual(await readCode(done.kod, { key: about.kalit, now: '2027-02-01' }), { plan: 'pro', name: 'Alisher', until: '2027-03-03', expired: false });
   assert.equal(await readCode(done.kod), null); // ochiq kalit saytga yozilmaguncha o'tmaydi
   await button(press(secret, `ha:${id}`), env, now + 9e8);
@@ -82,6 +94,7 @@ test("rad etilsa kod yo'q, adashilgan bo'lsa keyin tasdiqlanadi", async () => {
 test("noto'g'ri, ko'p va yetib bormagan so'rov buyurtma bo'lmaydi", async () => {
   const { env } = setup();
   for (const bad of [null, {}, { ...good, tarif: 'bepul' }, { ...good, tarif: '__proto__' }, { ...good, ism: ' ' }, { ...good, telefon: '123' }, { ...good, telefon: 'x998901234567' }]) assert.equal((await order(post(bad), env)).status, 400);
+  for (const chek of [null, new Blob([]), new Blob(['<script>alert(1)</script>']), new Blob([await JPG.arrayBuffer(), new Uint8Array(5.1e6)])]) assert.ok((await order(post(good, '3.3.3.3', chek), env)).status >= 400);
   setup.up = false;
   assert.equal((await order(post(good), env)).status, 502);
   setup.up = true;

@@ -348,6 +348,9 @@ h4 { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 .sheet-box button:disabled { background: var(--osmon); border-color: var(--chiziq); color: var(--siyoh-och); cursor: default; }
 .sheet-box { width: min(38rem, calc(100% - 1.5rem)); max-height: 88dvh; padding: 0; border: 0; border-radius: 4px; color: var(--siyoh); }
 .card-no { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0.6rem 0 1rem; padding: 0.9rem 1rem; background: var(--osmon); border-radius: 4px; }
+.sheet-box .check { display: block; max-width: 100%; max-height: 12rem; margin: 0.6rem 0; border: 1px solid var(--chiziq); border-radius: 4px; }
+.sheet-box .check[hidden] { display: none; }
+.sheet-box [data-form="pay"] .field { display: block; margin-bottom: 0.8rem; }
 .card-no b { font-size: 1.25rem; letter-spacing: 0.04em; }
 .sheet-box::backdrop { background: rgb(29 41 66 / 0.6); }
 .sheet-box header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.1rem; background: var(--oq); border-bottom: 1px solid var(--chiziq); }

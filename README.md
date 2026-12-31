@@ -34,7 +34,7 @@ Uch tarif bor: Bepul, Loyiha paketi va Usta Pro. PDF paket (chizma, 3D rasmlar, 
 - `SHOPS`: hamkor do'konlar va ularning mahsulotlari.
 - `PUBLIC_KEY`: premium kodni tekshiradigan ochiq kalit. Kod yasaydigan maxfiy kalit sotuvchida turadi, bu repoga hech qachon qo'yilmaydi.
 
-To'lov: mijoz kartaga o'tkazib "To'lov qildim" ni bosadi, sotuvchiga Telegram bot orqali "Tasdiqlash" va "Rad etish" tugmalari keladi, tasdiqlansa tarif o'zi ochiladi (`server/tolov.js`, `functions/api/`). Pul tushganini sotuvchi o'zi bank ilovasidan ko'radi. Buyurtmalar Cloudflare D1 bazasida (`DB`). Bot tokeni va karta bir martalik `sozlash.html` havolasi orqali kiritiladi, repoga yozilmaydi. Hammasi qo'yilgach, `/api/tolov` qaytargan `kalit` `js/config.js` dagi `PAY_KEY` ga yoziladi. Ungacha eski tartib ishlaydi: Telegramda yozishib olinadi.
+To'lov: mijoz kartaga o'tkazib, chek rasmini qo'yadi, sotuvchiga Telegram bot orqali chek va "Tasdiqlash" va "Rad etish" tugmalari keladi, tasdiqlansa tarif o'zi ochiladi (`server/tolov.js`, `functions/api/`). Pul tushganini sotuvchi o'zi bank ilovasidan ko'radi. Buyurtmalar Cloudflare D1 bazasida (`DB`). Bot tokeni va karta bir martalik `sozlash.html` havolasi orqali kiritiladi, repoga yozilmaydi. Hammasi qo'yilgach, `/api/tolov` qaytargan `kalit` `js/config.js` dagi `PAY_KEY` ga yoziladi. Ungacha eski tartib ishlaydi: Telegramda yozishib olinadi.
 
 Kod soxtalashtirib bo'lmaydigan qilib imzolanadi, lekin tarif brauzerda tekshiriladi: texnik odam o'z brauzerida tekshiruvni chetlab o'tishi mumkin. Avtomatik to'lov uchun Click yoki Payme shartnomasi kerak.
 

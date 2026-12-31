@@ -170,7 +170,7 @@ export function createPremium(app) {
   let buying = 'paket';
   let timer;
   async function api(query = '', body = null) {
-    const res = await fetch(`/api/tolov${query}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+    const res = await fetch(`/api/tolov${query}`, body ? { method: 'POST', body } : { cache: 'no-store' });
     return { status: res.status, ...await res.json() };
   }
   const payReady = PAY_KEY ? api().then((r) => { if (r.tayyor && r.kalit.x === PAY_KEY.x) pay = r; }).catch(() => {}) : Promise.resolve();
@@ -179,18 +179,19 @@ export function createPremium(app) {
     const t = TARIFFS[o?.tarif ?? buying];
     const help = `<a target="_blank" rel="noopener" href="${telegram(TELEGRAM, `Salom! Buyurtma ${o?.raqam ?? ''} bo'yicha yozyapman.`)}">Telegramda yozish</a>`;
     if (o?.holat === 'kutilmoqda') {
-      return ["To'lov tekshirilmoqda", `<p><b>${t.name}</b>, buyurtma ${escape(o.raqam)}.</p><p class="note-line">Pul tushgani tekshirilyapti. Tasdiqlangach, tarif shu yerning o'zida ochiladi. Oynani yopsangiz ham bo'ladi, faqat shu brauzerda qayta kiring.</p><p class="hint">Uzoq kutib qoldingizmi? ${help}</p>`];
+      return ["To'lov tekshirilmoqda", `<p><b>${t.name}</b>, buyurtma ${escape(o.raqam)}.</p><p class="note-line">Chekingiz yuborildi, pul tushgani tekshirilyapti. Tasdiqlangach, tarif shu yerning o'zida ochiladi. Oynani yopsangiz ham bo'ladi, faqat shu brauzerda qayta kiring.</p><p class="hint">Uzoq kutib qoldingizmi? ${help}</p>`];
     }
     if (o?.holat === 'rad') {
-      return ["To'lov topilmadi", `<p class="note-line">Buyurtma ${escape(o.raqam)} bo'yicha pul tushmagan. To'lagan bo'lsangiz, chekni bizga yuboring: ${help}</p><div class="actions"><button type="button" data-do="pay-again">Qayta urinish</button></div>`];
+      return ["To'lov topilmadi", `<p class="note-line">Buyurtma ${escape(o.raqam)} bo'yicha pul tushmagan. To'lagan bo'lsangiz, bizga yozing: ${help}</p><div class="actions"><button type="button" data-do="pay-again">Qayta urinish</button></div>`];
     }
     return [`${t.name}ni olish`, `
       <p>1. Shu kartaga <b>${number(t.price)} so'm</b> o'tkazing:</p>
       <p class="card-no"><b>${escape(pay.karta)}</b><span>${escape(pay.egasi)}</span><button type="button" data-do="copy-card">Raqamni nusxalash</button></p>
-      <p>2. O'tkazib bo'lgach, ismingiz va telefoningizni yozing:</p>
-      <form data-form="pay"><label class="field">Ism<input name="ism" maxlength="60" required autocomplete="name"></label><label class="field">Telefon<input name="telefon" type="tel" maxlength="24" required autocomplete="tel" placeholder="+998 90 123 45 67"></label>
+      <p>2. O'tkazib bo'lgach, chek rasmini qo'ying:</p>
+      <form data-form="pay"><label class="field">Chek rasmi yoki PDF<input name="chek" type="file" accept="image/*,application/pdf" required></label><img class="check" alt="Tanlangan chek" hidden>
+      <label class="field">Ism<input name="ism" maxlength="60" required autocomplete="name"></label><label class="field">Telefon<input name="telefon" type="tel" maxlength="24" required autocomplete="tel" placeholder="+998 90 123 45 67"></label>
       <div class="actions"><button class="main">To'lov qildim</button></div></form>
-      <p class="hint">Ism va telefon faqat to'lovni tekshirish uchun kerak, 90 kundan keyin o'chiriladi.</p>`];
+      <p class="hint">Chekda summa, sana va vaqt ko'rinsin. Chek, ism va telefon faqat to'lovni tekshirish uchun sotuvchiga boradi.</p>`];
   };
   /** Kutilayotgan buyurtma tasdiqlandimi. Avval tez-tez, keyin siyrakroq so'raladi. */
   async function watch(turn = 0) {
@@ -216,11 +217,33 @@ export function createPremium(app) {
     }
     timer = setTimeout(() => watch(turn + 1), turn < 100 ? 6000 : 30000);
   }
+  /** Chek rasmi yengillashadi: telefon surati bir necha MB bo'ladi. Ochib bo'lmasa, asl fayl ketadi. */
+  async function light(file) {
+    if (!file.type.startsWith('image/')) return file;
+    try {
+      const pic = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const k = Math.min(1, 1800 / Math.max(pic.width, pic.height));
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [Math.round(pic.width * k), Math.round(pic.height * k)];
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(pic, 0, 0, c.width, c.height);
+      return await new Promise((ok) => { c.toBlob((b) => ok(b ?? file), 'image/jpeg', 0.85); });
+    } catch {
+      return file;
+    }
+  }
   async function sendOrder(form) {
     const b = form.querySelector('button.main');
     b.disabled = true;
-    const r = await api('', { tarif: buying, ism: form.ism.value, telefon: form.telefon.value }).catch(() => ({ xato: "Internet yo'q. Qayta urinib ko'ring." }));
+    b.textContent = 'Yuborilmoqda...';
+    const data = new FormData();
+    for (const [k, v] of [['tarif', buying], ['ism', form.ism.value], ['telefon', form.telefon.value]]) data.append(k, v);
+    data.append('chek', await light(form.chek.files[0]), 'chek');
+    const r = await api('', data).catch(() => ({ xato: "Internet yo'q. Qayta urinib ko'ring." }));
     b.disabled = false;
+    b.textContent = "To'lov qildim";
     if (!r.id) return say(r.xato ?? "Yuborilmadi. Qayta urinib ko'ring.");
     store.order = { id: r.id, raqam: r.raqam, tarif: buying, holat: 'kutilmoqda' };
     app.save();
@@ -276,6 +299,13 @@ export function createPremium(app) {
     const { brand } = e.target.dataset;
     if (brand) keep(() => { store.brand[brand] = e.target.value.trim(); }, 'Saqlandi.', false); // qayta chizilsa, keyingi maydonga yozilayotgani o'chib ketadi
     else if (e.target.matches('[data-logo]')) logo(e.target.files[0]);
+    else if (e.target.name === 'chek') {
+      const show = box.querySelector('img.check');
+      URL.revokeObjectURL(show.src);
+      const file = e.target.files[0];
+      show.hidden = !file?.type.startsWith('image/');
+      if (!show.hidden) show.src = URL.createObjectURL(file);
+    }
   });
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-do]');
