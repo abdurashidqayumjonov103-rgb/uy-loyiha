@@ -34,7 +34,9 @@ Uch tarif bor: Bepul, Loyiha paketi va Usta Pro. PDF paket (chizma, 3D rasmlar, 
 - `SHOPS`: hamkor do'konlar va ularning mahsulotlari.
 - `PUBLIC_KEY`: premium kodni tekshiradigan ochiq kalit. Kod yasaydigan maxfiy kalit sotuvchida turadi, bu repoga hech qachon qo'yilmaydi.
 
-Kod soxtalashtirib bo'lmaydigan qilib imzolanadi, lekin sayt serversiz ishlaydi: texnik odam o'z brauzerida tekshiruvni chetlab o'tishi mumkin. To'liq himoya va avtomatik to'lov uchun server kerak.
+To'lov: mijoz kartaga o'tkazib "To'lov qildim" ni bosadi, sotuvchiga Telegram bot orqali "Tasdiqlash" va "Rad etish" tugmalari keladi, tasdiqlansa tarif o'zi ochiladi (`server/tolov.js`, `functions/api/`). Pul tushganini sotuvchi o'zi bank ilovasidan ko'radi. Cloudflare Pages sozlamalari: `DB` (D1 baza), `BOT_TOKEN`, `ADMIN_ID`, `KARTA`, `KARTA_EGASI`. Hammasi qo'yilgach, `/api/tolov` qaytargan `kalit` `js/config.js` dagi `PAY_KEY` ga yoziladi. Ungacha eski tartib ishlaydi: Telegramda yozishib olinadi.
+
+Kod soxtalashtirib bo'lmaydigan qilib imzolanadi, lekin tarif brauzerda tekshiriladi: texnik odam o'z brauzerida tekshiruvni chetlab o'tishi mumkin. Avtomatik to'lov uchun Click yoki Payme shartnomasi kerak.
 
 ## Ishga tushirish
 

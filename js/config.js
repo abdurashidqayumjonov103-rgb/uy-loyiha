@@ -10,6 +10,9 @@ export const TELEGRAM = isOldSite() ? '' : 'uychi_ad';
 /** Premium kodlarni tekshiradigan ochiq kalit. Maxfiy yarmi faqat sotuvchida, bu yerga yozilmaydi. */
 export const PUBLIC_KEY = { kty: 'EC', crv: 'P-256', x: 'XuehwhUx_yZZiu8WSAJ4mvW41uBVKBoXMTJ2islvH-U', y: '907ial7ek0V7riiJjtOaSu5PvwQvvAgbqt7VOrkBm1U' };
 
+/** To'lov serveri yasagan kalitning ochiq yarmi. null bo'lsa, eski tartib: Telegramda yozishib olinadi. */
+export const PAY_KEY = null;
+
 /** saves: nechta loyiha saqlash mumkin. */
 export const TARIFFS = {
   bepul: { name: 'Bepul', price: 0, period: '', saves: 1, album: false, brand: false },

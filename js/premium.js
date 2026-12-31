@@ -1,5 +1,5 @@
 // Tariflar, saqlangan loyihalar, PDF paket va mijozga havola.
-import { TELEGRAM, TARIFFS, SHOPS } from './config.js';
+import { TELEGRAM, TARIFFS, SHOPS, PAY_KEY } from './config.js';
 import { readCode } from './license.js';
 import { pack, telegram, escape } from './share.js';
 import { albumHtml, shots } from './album.js';
@@ -165,7 +165,75 @@ export function createPremium(app) {
     document.title = was;
   }
 
+  // ---------- To'lov: mijoz aytadi, sotuvchi Telegramda tasdiqlaydi ----------
+  let pay = null; // {karta, egasi}, server tayyor bo'lsa
+  let buying = 'paket';
+  let timer;
+  async function api(query = '', body = null) {
+    const res = await fetch(`/api/tolov${query}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+    return { status: res.status, ...await res.json() };
+  }
+  const payReady = PAY_KEY ? api().then((r) => { if (r.tayyor && r.kalit.x === PAY_KEY.x) pay = r; }).catch(() => {}) : Promise.resolve();
+  PAGES.pay = () => {
+    const o = store.order;
+    const t = TARIFFS[o?.tarif ?? buying];
+    const help = `<a target="_blank" rel="noopener" href="${telegram(TELEGRAM, `Salom! Buyurtma ${o?.raqam ?? ''} bo'yicha yozyapman.`)}">Telegramda yozish</a>`;
+    if (o?.holat === 'kutilmoqda') {
+      return ["To'lov tekshirilmoqda", `<p><b>${t.name}</b>, buyurtma ${escape(o.raqam)}.</p><p class="note-line">Pul tushgani tekshirilyapti. Tasdiqlangach, tarif shu yerning o'zida ochiladi. Oynani yopsangiz ham bo'ladi, faqat shu brauzerda qayta kiring.</p><p class="hint">Uzoq kutib qoldingizmi? ${help}</p>`];
+    }
+    if (o?.holat === 'rad') {
+      return ["To'lov topilmadi", `<p class="note-line">Buyurtma ${escape(o.raqam)} bo'yicha pul tushmagan. To'lagan bo'lsangiz, chekni bizga yuboring: ${help}</p><div class="actions"><button type="button" data-do="pay-again">Qayta urinish</button></div>`];
+    }
+    return [`${t.name}ni olish`, `
+      <p>1. Shu kartaga <b>${number(t.price)} so'm</b> o'tkazing:</p>
+      <p class="card-no"><b>${escape(pay.karta)}</b><span>${escape(pay.egasi)}</span><button type="button" data-do="copy-card">Raqamni nusxalash</button></p>
+      <p>2. O'tkazib bo'lgach, ismingiz va telefoningizni yozing:</p>
+      <form data-form="pay"><label class="field">Ism<input name="ism" maxlength="60" required autocomplete="name"></label><label class="field">Telefon<input name="telefon" type="tel" maxlength="24" required autocomplete="tel" placeholder="+998 90 123 45 67"></label>
+      <div class="actions"><button class="main">To'lov qildim</button></div></form>
+      <p class="hint">Ism va telefon faqat to'lovni tekshirish uchun kerak, 90 kundan keyin o'chiriladi.</p>`];
+  };
+  /** Kutilayotgan buyurtma tasdiqlandimi. Avval tez-tez, keyin siyrakroq so'raladi. */
+  async function watch(turn = 0) {
+    clearTimeout(timer);
+    const o = store.order;
+    if (o?.holat !== 'kutilmoqda') return;
+    if (!document.hidden) {
+      const r = await api(`?id=${o.id}`).catch(() => null);
+      if (r?.holat === 'tasdiqlandi') {
+        if (box.open && page === 'pay') box.close();
+        await accept(r.kod);
+        store.order = null;
+        app.save();
+        return;
+      }
+      if (r?.holat === 'rad' || r?.status === 404) {
+        store.order = r.status === 404 ? null : { ...o, holat: 'rad' };
+        app.save();
+        if (box.open && page === 'pay') open('pay');
+        else say("To'lov topilmadi. Tarif tugmasini bosib, batafsil ko'ring.");
+        return;
+      }
+    }
+    timer = setTimeout(() => watch(turn + 1), turn < 100 ? 6000 : 30000);
+  }
+  async function sendOrder(form) {
+    const b = form.querySelector('button.main');
+    b.disabled = true;
+    const r = await api('', { tarif: buying, ism: form.ism.value, telefon: form.telefon.value }).catch(() => ({ xato: "Internet yo'q. Qayta urinib ko'ring." }));
+    b.disabled = false;
+    if (!r.id) return say(r.xato ?? "Yuborilmadi. Qayta urinib ko'ring.");
+    store.order = { id: r.id, raqam: r.raqam, tarif: buying, holat: 'kutilmoqda' };
+    app.save();
+    open('pay');
+    return watch();
+  }
+
   async function buy(id) {
+    if (pay) {
+      buying = id;
+      open('pay');
+      return;
+    }
     const t = TARIFFS[id];
     // Oyna darrov ochiladi: keyin ochilsa brauzer to'sib qo'yadi
     const tab = window.open('', '_blank');
@@ -197,6 +265,10 @@ export function createPremium(app) {
   box.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
   box.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (e.target.dataset.form === 'pay') {
+      sendOrder(e.target);
+      return;
+    }
     const name = new FormData(e.target).get('name').trim();
     if (name && store.saves.length < can('saves')) keep(() => store.saves.unshift(snapshot(name)), `"${name}" saqlandi.`);
   });
@@ -227,6 +299,12 @@ export function createPremium(app) {
       },
       shoot: makeAlbum, stop: () => { if (busy) busy.stop = true; }, print,
       album: () => open('album'),
+      'copy-card': () => navigator.clipboard?.writeText(pay.karta.replace(/\D/g, '')).then(() => say('Karta raqami nusxalandi.'), () => say('Nusxalanmadi, raqamni qo\'lda yozing.')),
+      'pay-again': () => {
+        store.order = null;
+        app.save();
+        open('pay');
+      },
       tariffs: () => {
         box.close();
         document.getElementById('tariflar').scrollIntoView();
@@ -245,7 +323,7 @@ export function createPremium(app) {
       <h2>Tariflar</h2>
       <div class="scroll"><table class="tariffs"><thead><tr><td></td>${all.map(([id, t]) => `<th scope="col" ${id === now ? 'class="now"' : ''}><b>${t.name}</b><span>${cost(t)}</span><small>${id === now ? 'Sizniki' : t.period || 'doim'}</small></th>`).join('')}</tr></thead>
         <tbody>${ROWS.map(([name, ...v]) => `<tr><th scope="row">${name}</th>${v.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      ${TELEGRAM ? `<div class="actions">${all.filter(([, t]) => t.price).map(([id, t]) => `<button type="button" class="${id === 'paket' ? 'main' : ''}" data-buy="${id}">${t.name}ni olish</button>`).join('')}</div><p class="hint">Telegram ochiladi. To'lovdan keyin sizga kod yuboriladi.</p>` : '<p class="note-line">Sotuv hali ochilmagan. Hozircha bepul tarif va PDF namunasidan foydalaning.</p>'}
+      ${TELEGRAM ? `<div class="actions">${all.filter(([, t]) => t.price).map(([id, t]) => `<button type="button" class="${id === 'paket' ? 'main' : ''}" data-buy="${id}">${t.name}ni olish</button>`).join('')}</div><p class="hint">${pay ? "Kartaga o'tkazasiz, tasdiqlangach tarif shu yerda o'zi ochiladi." : "Telegram ochiladi. To'lovdan keyin sizga kod yuboriladi."}</p>` : '<p class="note-line">Sotuv hali ochilmagan. Hozircha bepul tarif va PDF namunasidan foydalaning.</p>'}
       <form class="line" id="code-form"><input name="code" autocomplete="off" spellcheck="false" aria-label="Premium kod" placeholder="Kodni shu yerga qo'ying"><button>Kodni ochish</button></form>
       ${license ? `<p class="note-line">${TARIFFS[license.plan].name}${license.name ? `, ${escape(license.name)}` : ''}. ${license.expired ? `Muddati ${escape(license.until)} da tugagan.` : license.until ? `${escape(license.until)} gacha ishlaydi.` : 'Muddatsiz.'}</p>` : ''}
       <p id="premium-note" role="status"></p>
@@ -254,7 +332,9 @@ export function createPremium(app) {
   }
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const code = new FormData(e.target).get('code');
+    return accept(new FormData(e.target).get('code'));
+  });
+  async function accept(code) {
     const got = await readCode(code);
     if (!got) return say("Kod noto'g'ri. Boshidan oxirigacha to'liq nusxalanganini tekshiring.");
     if (got.expired) return say(`Bu kodning muddati ${got.until} da tugagan.`);
@@ -263,7 +343,7 @@ export function createPremium(app) {
     const kept = app.save();
     drawTariffs();
     return say(kept ? `${TARIFFS[got.plan].name} ochildi.` : `${TARIFFS[got.plan].name} ochildi, lekin brauzer uni eslab qolmadi. Kodni saqlab qo'ying.`);
-  });
+  }
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-buy]');
     if (b) buy(b.dataset.buy);
@@ -273,6 +353,11 @@ export function createPremium(app) {
     if (b && app.project()) open(b.dataset.premium);
   });
   drawTariffs();
+  payReady.then(() => {
+    drawTariffs();
+    watch();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) watch(); });
   if (store.code) {
     readCode(store.code).then((got) => {
       license = got;

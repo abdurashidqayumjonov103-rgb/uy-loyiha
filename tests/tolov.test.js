@@ -1,0 +1,91 @@
+// To'lov: buyurtma, Telegramdagi tasdiq va rad, begonalardan himoya.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { info, order, button } from '../server/tolov.js';
+import { readCode } from '../js/license.js';
+
+/** Cloudflare D1 ning shu yerda ishlatiladigan qismi. */
+export function fakeD1() {
+  const db = new DatabaseSync(':memory:');
+  const prepare = (sql, args = []) => ({
+    bind: (...v) => prepare(sql, v),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    run: async () => db.prepare(sql).run(...args),
+  });
+  return { prepare, batch: async (list) => { for (const s of list) await s.run(); } };
+}
+const setup = () => {
+  const sent = [];
+  globalThis.fetch = async (url, { body }) => {
+    sent.push([String(url).split('/').at(-1), JSON.parse(body)]);
+    return new Response(JSON.stringify({ ok: setup.up }));
+  };
+  setup.up = true;
+  return { sent, env: { DB: fakeD1(), BOT_TOKEN: '1:sinov', ADMIN_ID: '777', KARTA: '8600 0000 0000 0000', KARTA_EGASI: 'SINOV' } };
+};
+const post = (body, ip = '1.1.1.1') => new Request('https://x/api/tolov', { method: 'POST', headers: { 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
+const good = { tarif: 'pro', ism: 'Alisher', telefon: '+998 90 123 45 67' };
+const look = async (env, id = '') => (await info(new Request(`https://x/api/tolov${id && `?id=${id}`}`), env)).json();
+const press = (secret, data, from = 777) => new Request('https://x/api/bot', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify({ callback_query: { id: 'q', from: { id: from }, data, message: { message_id: 5, chat: { id: 777 } } } }) });
+
+test("sozlanmagan bo'lsa yopiq turadi va faqat yetishmagan nomni aytadi", async () => {
+  assert.deepEqual(await look({ BOT_TOKEN: 'maxfiy' }), { tayyor: false, kerak: ['DB', 'ADMIN_ID', 'KARTA', 'KARTA_EGASI'] });
+  assert.equal((await order(post(good), {})).status, 503);
+  assert.equal((await button(press('', 'ha:1'), {})).status, 403);
+});
+
+test('tasdiqlansa kod ochiladi, begona tasdiqlay olmaydi', async () => {
+  const { env, sent } = setup();
+  const about = await look(env);
+  assert.equal(about.tayyor, true);
+  assert.equal(about.kalit.d, undefined, 'maxfiy kalit chiqmasin');
+  assert.doesNotMatch(JSON.stringify(about), /sinov|777/);
+  const secret = sent.find(([m]) => m === 'setWebhook')[1].secret_token;
+  await look(env);
+  assert.equal(sent.filter(([m]) => m === 'setWebhook').length, 1);
+
+  const now = Date.UTC(2027, 0, 31, 20); // Toshkentda 1-fevral
+  const { id } = await (await order(post(good), env, now)).json();
+  const [, message] = sent.at(-1);
+  assert.equal(message.chat_id, '777');
+  assert.match(message.text, /Alisher[\s\S]*Usta Pro[\s\S]*149 000/);
+  assert.equal((await look(env, id)).holat, 'kutilmoqda');
+
+  assert.equal((await button(press('boshqa', `ha:${id}`), env, now)).status, 403);
+  await button(press(secret, `ha:${id}`, 778), env, now);
+  assert.deepEqual([(await look(env, id)).holat, (await look(env, id)).kod], ['kutilmoqda', null]);
+
+  await button(press(secret, `ha:${id}`), env, now);
+  const done = await look(env, id);
+  assert.equal(done.holat, 'tasdiqlandi');
+  assert.deepEqual(await readCode(done.kod, { key: about.kalit, now: '2027-02-01' }), { plan: 'pro', name: 'Alisher', until: '2027-03-03', expired: false });
+  assert.equal(await readCode(done.kod), null); // ochiq kalit saytga yozilmaguncha o'tmaydi
+  await button(press(secret, `ha:${id}`), env, now + 9e8);
+  await button(press(secret, `yoq:${id}`), env, now);
+  assert.equal((await look(env, id)).kod, done.kod); // ikkinchi bosish hech narsani o'zgartirmaydi
+});
+
+test("rad etilsa kod yo'q, adashilgan bo'lsa keyin tasdiqlanadi", async () => {
+  const { env, sent } = setup();
+  await look(env);
+  const secret = sent[0][1].secret_token;
+  const { id } = await (await order(post({ ...good, tarif: 'paket' }), env)).json();
+  await button(press(secret, `yoq:${id}`), env);
+  assert.deepEqual([(await look(env, id)).holat, (await look(env, id)).kod], ['rad', null]);
+  await button(press(secret, `ha:${id}`), env);
+  const { kod } = await look(env, id);
+  assert.equal((await readCode(kod, { key: (await look(env)).kalit })).until, null);
+});
+
+test("noto'g'ri, ko'p va yetib bormagan so'rov buyurtma bo'lmaydi", async () => {
+  const { env } = setup();
+  for (const bad of [null, {}, { ...good, tarif: 'bepul' }, { ...good, tarif: '__proto__' }, { ...good, ism: ' ' }, { ...good, telefon: '123' }, { ...good, telefon: 'x998901234567' }]) assert.equal((await order(post(bad), env)).status, 400);
+  setup.up = false;
+  assert.equal((await order(post(good), env)).status, 502);
+  setup.up = true;
+  for (let i = 0; i < 3; i++) assert.equal((await order(post(good), env)).status, 200);
+  assert.equal((await order(post(good), env)).status, 429);
+  assert.equal((await order(post(good, '2.2.2.2'), env)).status, 200);
+  assert.equal((await info(new Request('https://x/api/tolov?id=yoq'), env)).status, 404);
+});

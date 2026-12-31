@@ -327,7 +327,7 @@ createPremium({
   save: () => {
     if (!guest) return save();
     const mine = loadStore(storage); // mehmonda faqat premium qismi yoziladi
-    return saveStore(storage, Object.assign(mine, { saves: store.saves, brand: store.brand, code: store.code }));
+    return saveStore(storage, Object.assign(mine, { saves: store.saves, brand: store.brand, code: store.code, order: store.order }));
   },
   open: (p) => openProject(p),
   get studio() { return studio; },
