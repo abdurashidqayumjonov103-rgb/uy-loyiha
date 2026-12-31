@@ -215,7 +215,7 @@ function triangles(geometry, matrix, out) {
 
 // ---------- Hisoblash navbati ----------
 
-const ROUNDS = [12, 36, 80]; // har nuqtaga nechta nur: avval tez va taxminiy, keyin aniqroq
+const ROUNDS = (navigator.hardwareConcurrency || 4) >= 6 ? [12, 36, 80, 160] : [12, 36, 90]; // har nuqtaga nechta nur: avval tez va taxminiy, keyin aniqroq
 const DEPTH = 4;
 const GRID = 0.32;
 const LAYERS = 8;
@@ -479,8 +479,8 @@ export function createLight(onReady) {
     let area = 0;
     for (const [f, v] of all.faces) {
       const { cols, rows } = f;
-      const soft = smooth(v.soft, v.c2, v.r2, [9, 7, 5][round], [0.3, 0.5, 0.8][round]);
-      const direct = smooth(v.direct, cols, rows, [5, 3, 2][round], [1, 4, 8][round]);
+      const soft = smooth(v.soft, v.c2, v.r2, [9, 7, 6, 4][round], [0.3, 0.45, 0.55, 0.9][round]);
+      const direct = smooth(v.direct, cols, rows, [5, 3, 2, 2][round], [1, 4, 8, 10][round]);
       const get = (x, y, a) => soft[(Math.min(v.r2 - 1, Math.max(0, y)) * v.c2 + Math.min(v.c2 - 1, Math.max(0, x))) * 3 + a];
       for (let y = -PAD; y < rows + PAD; y++) {
         for (let x = -PAD; x < cols + PAD; x++) {
@@ -549,8 +549,6 @@ export function createLight(onReady) {
     sort,
     /** Xona nuri: {mean} yoki undefined. */
     get: (key) => state.get(key),
-    /** Shu xonaning nuri suratga yetarli aniqlikda hisoblangan (butun uyni kutish shart emas). */
-    fine: (key) => state.get(key)?.epoch === epoch && state.get(key).round >= 1,
     pause(on) {
       paused = on;
       if (!on) pump();

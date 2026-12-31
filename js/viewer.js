@@ -4,7 +4,7 @@ import {
   Raycaster, Vector2, Vector3, Plane, Box3, BoxGeometry, EdgesGeometry, LineSegments, LineBasicMaterial,
   SRGBColorSpace, PCFShadowMap, OrbitControls,
 } from '../vendor/three.js';
-import { ITEMS, TAPS } from './catalog.js';
+import { ITEMS, TAPS, FLOORS } from './catalog.js';
 import { roomTone, lightness } from './tone.js';
 import {
   clampToRoom, roomAt, fitOpening, stairRoute, footprint, wallPoint, SIDES, sideSpan, clamp, overlaps, STOREY,
@@ -17,16 +17,15 @@ import { present, STEP } from './works.js';
 import { SKY_TURN, loadSky, settled, loading, setGpu, whenModel } from './assets.js';
 import { setTap, setSky, glassUniform, isOutdoor } from './materials.js';
 import { createLight, giUniforms, lit as teach } from './gi.js';
-import { downlights, nearest } from './spots.js';
-import { CUBE, unwrap } from './aylana.js';
+import { downlights, coveLights, COVE, nearest } from './spots.js';
 import { createPipeline, createDome, createProbe } from './post.js';
 
 const EYE = 1.6;
-const MAIN = [/kravat|beshik/i, /divan|chesterfild/i, /garnitur/i, /vanna|dush/i, /ovqat|stol/i, /tvTumba|tvReyka|stenka/, /shkaf|javon/i];
 const EXPOSURE = 0.98; // tashqarida
 // Spot nuri xonaning o'rtacha yorug'ligidan necha marta kuchli (1 m masofada)
-const SPOT_DAY = 10;
+const SPOT_DAY = 12;
 const SPOT_DARK = 8;
+const POLISH = 24; // to'xtaganda shuncha kadr ustma-ust yig'iladi
 
 /** Harakatdagi sifat videokartaga qarab boshlanadi, keyin o'zi moslashadi. */
 function firstLevel(renderer) {
@@ -77,6 +76,72 @@ export function createViewer(box, hooks) {
     scene.add(b, b.target);
     return b;
   });
+  // Chiroq nuqta emas, kichik doira: to'xtaganda joyi ozgina siljitib chiziladi, soya cheti haqiqiydek yoyiladi
+  const rest = new Map();
+  function wobble(n) {
+    const a = n * 2.39996;
+    const r = Math.sqrt(((n * 0.618) % 1) + 0.02);
+    beams.forEach((b, i) => {
+      if (!n) {
+        if (rest.has(b)) b.position.copy(rest.get(b));
+        rest.delete(b);
+      } else {
+        rest.set(b, b.position.clone());
+        b.position.x += Math.cos(a + i) * r * 0.075;
+        b.position.z += Math.sin(a + i) * r * 0.075;
+      }
+    });
+    if (!n) {
+      if (rest.has(sun)) sun.position.copy(rest.get(sun));
+      rest.delete(sun);
+    } else {
+      rest.set(sun, sun.position.clone());
+      const far = sun.position.length() * 0.0075;
+      sun.position.x += Math.cos(a) * r * far;
+      sun.position.y += Math.sin(a) * r * far;
+    }
+    if (n) renderer.shadowMap.needsUpdate = true;
+    else if (polish >= POLISH - 1) renderer.shadowMap.needsUpdate = true; // asl joyiga qaytadi
+  }
+  /** Ichkaridan qaralganda uy chegarasi: undan tashqarisi (deraza orti) suratdagidek yorug' chiqadi. */
+  const walls = () => (view.mode !== 'walk' || !roomNow() ? null : { lo: [home.position.x - 0.05, home.position.z - 0.05], hi: [home.position.x + plan.house.w + 0.05, home.position.z + plan.house.d + 0.05] });
+  /** Turgan xona polining yaltirashi: parket va kafelda aks, gilam qoplamada yo'q. */
+  function shine(scale) {
+    const room = view.mode === 'walk' && !climb && roomNow();
+    if (!room || room.type === 'stairs' || (work !== null && work <= STEP.pol)) return null;
+    const floor = FLOORS[design.rooms[room.id].floor];
+    if (floor.texture === 'paxmoq') return null;
+    return { y: floorY(view.floor), scale, gloss: floor.wet ? 1.25 : 1.05, blur: floor.wet ? 0.005 : 0.009 };
+  }
+  /** Kadrdagi eng katta ko'zgu: aksi alohida, haqiqiy joyidan chiziladi. */
+  const glassBox = new Box3();
+  function mirrorAhead() {
+    if (view.mode !== 'walk') return null;
+    let best = null;
+    const look = new Vector3();
+    camera.getWorldDirection(look);
+    for (const g of items.values()) {
+      if (!g.visible) continue;
+      g.traverse((o) => {
+        if (!o.isMesh || !o.material.userData.mirror) return;
+        glassBox.setFromObject(o);
+        const wide = glassBox.getSize(new Vector3());
+        const axis = wide.x < wide.z ? 'x' : 'z';
+        if (Math.min(wide.x, wide.z) > 0.09 || wide.y < 0.2) return; // qiya turgani hisobga kirmaydi
+        const middle = glassBox.getCenter(new Vector3());
+        const to = middle.clone().sub(camera.position);
+        const far = to.length();
+        if (to.dot(look) < 0.2 * far) return;
+        const sign = Math.sign(camera.position[axis] - middle[axis]) || 1;
+        const score = (Math.max(wide.x, wide.z) * wide.y) / (far * far);
+        if (!best || score > best.score) best = { score, axis, sign, lo: glassBox.min.clone(), hi: glassBox.max.clone() };
+      });
+    }
+    if (!best) return null;
+    const normal = new Vector3();
+    normal[best.axis] = best.sign;
+    return { normal, at: best.sign > 0 ? best.hi[best.axis] : -best.lo[best.axis], lo: best.lo, hi: best.hi, scale: 0.8 };
+  }
   let beamsAt = '';
   /** Spotlarni odam qarab turgan joyga ko'chiradi, kuchi xonaning o'rtacha yorug'ligiga moslanadi. */
   function aimBeams(r) {
@@ -158,9 +223,9 @@ export function createViewer(box, hooks) {
   // Sifat darajalari faqat harakat paytiga tegishli: to'xtaganda kadr doim to'liq tiniq.
   // move: harakatda bitta CSS pikselga to'g'ri keladigan nuqta, smooth: qirralar silliqlanadi.
   const LEVELS = [
-    { move: 1.5, smooth: true, shade: true, grass: true },
-    { move: 1.25, smooth: true, shade: true, grass: true },
-    { move: 1, smooth: true, shade: false, grass: true },
+    { move: 1.5, smooth: true, shade: true, grass: true, mirror: 0.6 },
+    { move: 1.25, smooth: true, shade: true, grass: true, mirror: 0.5 },
+    { move: 1, smooth: true, shade: false, grass: true, mirror: 0.35 },
     { move: 0.9, smooth: false, shade: false, grass: true },
     { move: 0.75, smooth: false, shade: false, grass: false },
     { move: 0.5, smooth: false, shade: false, grass: false }, // faqat juda sekin kompyuterda
@@ -177,7 +242,9 @@ export function createViewer(box, hooks) {
   let shadowAt = 0;
   const fences = []; // videokarta hali chizayotgan kadrlar
   const gl = renderer.getContext();
+  let polish = 0; // to'xtagandan beri nechta kadr ustma-ust yig'ildi
   function draw() {
+    polish = 0;
     if (!frame) frame = requestAnimationFrame(render);
   }
   /** Harakat: tez kadrlar chiziladi, to'xtagach bitta tiniq kadr. */
@@ -216,7 +283,13 @@ export function createViewer(box, hooks) {
       shadowAt = now;
     }
     const q = LEVELS[quality.level];
-    pipeline.render(scene, camera, moving ? { moving, scale: Math.min(1, q.move / renderer.getPixelRatio()), smooth: q.smooth, shade: q.shade } : {});
+    if (moving) pipeline.render(scene, camera, { moving, scale: Math.min(1, q.move / renderer.getPixelRatio()), smooth: q.smooth, shade: q.shade, floor: q.mirror ? shine(q.mirror) : null, glass: q.mirror ? mirrorAhead() : null, walls: walls() });
+    else {
+      if (polish) wobble(polish);
+      pipeline.render(scene, camera, { floor: shine(0.6), glass: mirrorAhead(), walls: walls(), turn: polish });
+      if (polish) wobble(0);
+      if (++polish < (quality.level > 4 ? 1 : POLISH) && !frame) frame = requestAnimationFrame(render);
+    }
     fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
     gl.flush();
     if (moving) {
@@ -332,8 +405,8 @@ export function createViewer(box, hooks) {
       // Tashqaridan qaralganda xona ichi qorong'iroq bo'ladi.
       scene.environmentIntensity = view.mode === 'outside' ? 0.35 : 1;
       pipeline.balance.set(1, 1, 1);
-      pipeline.grade(view.mode === 'top' ? 0.35 : 0.7, 1);
-      renderer.toneMappingExposure = view.mode === 'top' ? EXPOSURE * 1.25 : EXPOSURE * 1.05;
+      pipeline.grade(view.mode === 'top' ? 0.35 : 0.8, 1);
+      renderer.toneMappingExposure = EXPOSURE * 1.3;
       return;
     }
     const known = rooms.get(key);
@@ -420,6 +493,7 @@ export function createViewer(box, hooks) {
         if (spotsOn()) {
           const spots = downlights(room);
           for (const s of spots) bulbs.push({ x: s.x, z: s.y, y: y + 2.76, r: 0.03, cone: 0.42, color: LAMP[1].toArray().map((v) => v * power * 0.9) });
+          for (const s of coveLights(room)) bulbs.push({ x: s.x, z: s.y, y: y + 2.8 - COVE.low + 0.05, r: 0.02, up: true, color: LAMP[0].toArray().map((v) => v * power * 0.16) });
         } else if (!bulbs.length && room.type !== 'living' && room.type !== 'bedroom') lamp(room.x + room.w / 2, room.y + room.d / 2, 2.66, 0.12, 0.8);
         lamps.set(id, bulbs);
       }
@@ -508,7 +582,8 @@ export function createViewer(box, hooks) {
     // Nurning rangi: o'lchangan rang / sirtlar rangi. Shu tus olib tashlanadi, ozgina iliqligi qoladi.
     const tint = rgb.map((v, i) => v / r.tone[i]);
     const mid = lightness(tint);
-    r.white = tint.map((v) => clamp((mid / v) ** 0.3, 0.86, 1.16));
+    // Kun nuri ham, chiroq ham oq devorni oq ko'rsatsin: sarg'ish tus olib tashlanadi, ko'kish tus qo'shilmaydi
+    r.white = tint.map((v, i) => clamp((mid / v) ** 0.5, i === 2 ? 0.97 : 0.84, i === 0 ? 1.03 : 1.22));
     r.exposure = Math.min(gain, 2.8);
     r.env2 = gain / r.exposure;
     r.fill = (Math.PI * level * gain * 0.26) / r.exposure;
@@ -541,7 +616,7 @@ export function createViewer(box, hooks) {
       giUniforms.giLo.value.copy(r.box[0]);
       giUniforms.giHi.value.copy(r.box[1]);
     }
-    renderer.toneMappingExposure = r.exposure * (rays.get(r.key) && r.spots ? 0.62 : 1); // spotlar o'zi yoritadi, aks holda kadr oqarib ketadi
+    renderer.toneMappingExposure = r.exposure * (rays.get(r.key) && r.spots ? (r.day ? 0.78 : 0.62) : 1); // spotlar o'zi yoritadi, aks holda kadr oqarib ketadi
     pipeline.balance.set(...r.white);
     aimBeams(r);
     if (rays.get(r.key)) pipeline.grade(0.5, 0.8);
@@ -1353,83 +1428,6 @@ export function createViewer(box, hooks) {
 
   return {
     view,
-    /**
-     * Turgan xonaning aylana kadri (2:1): 6 tomonga qarab olinadi. {canvas, yaw, pitch}: yaw, pitch - avval qaraladigan tomon.
-     * Nuqta xona o'rtasiga yaqin, lekin mebel ichida emas.
-     */
-    panorama(width = 2048, side = 1024) {
-      const room = roomNow();
-      if (!room) return null;
-      const tall = design.items.filter((v) => v.floor === view.floor && ['floor', 'wall'].includes(ITEMS[v.type].place) && ITEMS[v.type].h > 0.5 && here(v.type)).map(footprint);
-      // Xonaning asosiy buyumi ro'parada turadi: karavot, divan, oshxona mebeli...
-      const mine = design.items.filter((v) => v.floor === view.floor && here(v.type) && roomAt(plan.floors[view.floor], v.x, v.y) === room);
-      const main = MAIN.map((test) => mine.find((v) => test.test(v.type))).find(Boolean);
-      let best = { score: -Infinity, x: room.x + room.w / 2, y: room.y + room.d / 2 };
-      for (let i = 0; i <= 16; i++) {
-        for (let j = 0; j <= 16; j++) {
-          const [x, y] = [room.x + (room.w * (i + 0.5)) / 17, room.y + (room.d * (j + 0.5)) / 17];
-          if (!free(x, y)) continue;
-          const near = Math.min(1.1, x - room.x, room.x + room.w - x, y - room.y, room.y + room.d - y, ...tall.map((f) => Math.hypot(Math.max(f.x - x, 0, x - f.x - f.w), Math.max(f.y - y, 0, y - f.y - f.d))));
-          const score = near * 3 - Math.hypot(x - room.x - room.w / 2, y - room.y - room.d / 2) * (main ? 0.4 : 1) + (main ? 0.9 * Math.min(3.6, Math.hypot(x - main.x, y - main.y)) : 0);
-          if (score > best.score) best = { score, x, y };
-        }
-      }
-      const eye = new PerspectiveCamera(90, 1, 0.08, 400);
-      const at = new Vector3(home.position.x + best.x, floorY(view.floor) + EYE - 0.1, home.position.z + best.y);
-      const ratio = renderer.getPixelRatio();
-      const was = outline.visible;
-      outline.visible = false;
-      light(false);
-      renderer.shadowMap.needsUpdate = true;
-      shadowDirty = false;
-      shooting = { w: side, h: side };
-      renderer.setPixelRatio(1);
-      resize();
-      const faces = [];
-      try {
-        const flat = Object.assign(document.createElement('canvas'), { width: side, height: side }).getContext('2d', { willReadFrequently: true });
-        for (const [x, y, z] of CUBE) {
-          eye.position.copy(at);
-          eye.up.set(0, y ? 0 : 1, y);
-          eye.lookAt(at.x + x, at.y + y, at.z + z);
-          eye.updateMatrixWorld(true);
-          pipeline.render(scene, eye, { edge: 0 });
-          flat.drawImage(canvas, 0, 0);
-          faces.push(flat.getImageData(0, 0, side, side).data);
-        }
-      } finally {
-        shooting = null;
-        renderer.setPixelRatio(ratio);
-        outline.visible = was;
-        resize();
-      }
-      return { canvas: unwrap(faces, side, width), yaw: main ? Math.atan2(main.x - best.x, best.y - main.y) : walk.yaw, pitch: main ? clamp(Math.atan2(-0.75, Math.hypot(main.x - best.x, main.y - best.y)), -0.34, -0.08) : -0.08 };
-    },
-    /** Uyning to'rt tomonidan biri: hozirgi ko'rinish step marta 90 gradusga aylantiriladi. */
-    corner(step) {
-      const eye = camera.clone();
-      eye.position.sub(orbit.target).applyAxisAngle(new Vector3(0, 1, 0), (step * Math.PI) / 2).add(orbit.target);
-      eye.lookAt(orbit.target);
-      eye.updateMatrixWorld(true);
-      const was = outline.visible;
-      outline.visible = false;
-      const across = landRoot.children.flatMap((g) => g.children).filter((o) => o.userData.only === 'walk');
-      const seen = across.map((o) => o.visible);
-      across.forEach((o) => { o.visible = behind(eye); });
-      light(false);
-      renderer.shadowMap.needsUpdate = true;
-      pipeline.render(scene, eye);
-      across.forEach((o, i) => { o.visible = seen[i]; });
-      renderer.shadowMap.needsUpdate = true;
-      const url = canvas.toDataURL('image/jpeg', 0.95);
-      outline.visible = was;
-      draw();
-      return url;
-    },
-    /** Kamera turgan joy: o'zgarmasa, ekrandagi kadr ham o'zgarmagan. */
-    pose: () => [view.mode, view.floor, canvas.width, canvas.height, ...[...camera.position.toArray(), ...camera.quaternion.toArray()].map((v) => v.toFixed(3))].join(),
-    /** Mebel yuklangan va turgan xonaning nuri hisoblab bo'lingan. */
-    rested: () => ready && !loading() && performance.now() > busyUntil && (view.mode !== 'walk' || !rays.works() || rays.fine(lit)),
     load,
     setMode,
     enter,
@@ -1597,7 +1595,13 @@ export function createViewer(box, hooks) {
         renderer.shadowMap.needsUpdate = true;
         shadowDirty = false;
       }
-      pipeline.render(scene, camera);
+      const many = shooting ? POLISH : Math.max(1, polish);
+      for (let i = 0; i < many; i++) {
+        if (i) wobble(i);
+        pipeline.render(scene, camera, { floor: shine(0.6), glass: mirrorAhead(), walls: walls(), turn: i });
+        if (i) wobble(0);
+      }
+      renderer.shadowMap.needsUpdate = true;
       const url = canvas.toDataURL(type, quality);
       outline.visible = was;
       draw();

@@ -1,7 +1,0 @@
-# Cloudflare Pages sozlamasi: AI - bepul kunlik limitli surat xizmati (functions/api/surat.js)
-name = "uychi-uz"
-pages_build_output_dir = "."
-compatibility_date = "2026-01-20"
-
-[ai]
-binding = "AI"

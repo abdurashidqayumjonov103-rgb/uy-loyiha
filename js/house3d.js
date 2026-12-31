@@ -12,7 +12,7 @@ import { tileMat, wallMat } from './tiles.js';
 import { STEP } from './works.js';
 import { WALLS } from './blocks.js';
 import { lightUv, sameLight, BASE } from './gi.js';
-import { downlights } from './spots.js';
+import { downlights, hasCove, COVE } from './spots.js';
 import { raw, floorMat, tileOf, siteFloor, siteYard, rafters } from './site3d.js';
 
 export { BASE };
@@ -767,7 +767,7 @@ function around({ lotW: W, lotD: D }) {
   for (const s of [-1, 1]) {
     const part = s < 0 ? 'l' : 'r';
     const from = s < 0 ? -1.5 : W + 1.5;
-    for (let i = 0; i < (small ? 5 : 9); i++) plant(part, from + s * (1.5 + i * 6.5), D + 1.75, 0.6 + rnd() * 0.25);
+    for (let i = 0; i < (small ? 5 : 9); i++) plant(part, from + s * (5 + i * 6.5), D + 1.75, 0.6 + rnd() * 0.25);
     const k = block(part);
     k.box(48, 0.055, 0.055, from + s * 24, 2.42, D + 0.16, gas);
     for (let i = 0; i <= 8; i++) k.box(0.04, 2.42, 0.04, from + s * i * 6, 0, D + 0.16, gas);
@@ -1037,13 +1037,26 @@ export function buildHouse(plan, design, work = null) {
       if (!(hole && k < plan.floors.length - 1) && high === null && !(step === 'tosin')) {
         const faces = new Faces();
         faces.flat(r.x, r.y, r.x + r.w, r.y + r.d, WALL_H, -1);
-        ceilings.add(faces.mesh(stage < STEP.suvoq || ['grunt', 'mayoq'].includes(step) ? raw.concrete() : stage < STEP.malyar || step === 'shpak' ? raw.plaster() : step === 'jilvir' ? putty() : mat('#f3f1ec', { map: 'boyoq' }), { pick: { kind: 'ceiling', room: r.id, floor: k }, light: [plan, k, r, 'top'] }));
+        ceilings.add(faces.mesh(stage < STEP.suvoq || ['grunt', 'mayoq'].includes(step) ? raw.concrete() : stage < STEP.malyar || step === 'shpak' ? raw.plaster() : step === 'jilvir' ? putty() : mat('#fbfaf7', { map: 'boyoq' }), { pick: { kind: 'ceiling', room: r.id, floor: k }, light: [plan, k, r, 'top'] }));
         if (stage > STEP.malyar) {
           // Shiftga botirilgan mayda chiroqlar
           const light = kit();
           for (const { x, y } of downlights(r)) {
             light.cyl(0.046, 0.012, x, WALL_H - 0.012, y, mat('#1b1a19', { rough: 0.5 }));
             light.cyl(0.032, 0.004, x, WALL_H - 0.0155, y, mat('#fff1dc', { glow: 6 }));
+          }
+          if (hasCove(r)) {
+            // Shift chetidagi karniz va ichiga yashirilgan LED tasma: nur shiftga tushadi
+            const gips = mat('#f6f4ef', { map: 'boyoq' });
+            const led = mat('#ffdcae', { glow: 5 });
+            const y = WALL_H - COVE.low;
+            const [a, t] = [COVE.wide, 0.018];
+            const [x0, z0, x1, z1] = [r.x, r.y, r.x + r.w, r.y + r.d];
+            for (const [w, d, x, z] of [[r.w, a, (x0 + x1) / 2, z0 + a / 2], [r.w, a, (x0 + x1) / 2, z1 - a / 2], [a, r.d - 2 * a, x0 + a / 2, (z0 + z1) / 2], [a, r.d - 2 * a, x1 - a / 2, (z0 + z1) / 2]]) light.box(w, t, d, x, y, z, gips);
+            const [iw, id] = [r.w - 2 * a, r.d - 2 * a];
+            for (const [w, d, x, z] of [[iw + t, t, (x0 + x1) / 2, z0 + a], [iw + t, t, (x0 + x1) / 2, z1 - a], [t, id, x0 + a, (z0 + z1) / 2], [t, id, x1 - a, (z0 + z1) / 2]]) light.box(w, 0.05, d, x, y, z, gips);
+            const s = a - 0.1;
+            for (const [w, d, x, z] of [[r.w - 2 * s, 0.012, (x0 + x1) / 2, z0 + s], [r.w - 2 * s, 0.012, (x0 + x1) / 2, z1 - s], [0.012, r.d - 2 * s, x0 + s, (z0 + z1) / 2], [0.012, r.d - 2 * s, x1 - s, (z0 + z1) / 2]]) light.box(w, 0.006, d, x, y + t, z, led);
           }
           const spots = merge(light.group);
           spots.traverse((o) => { o.castShadow = false; });

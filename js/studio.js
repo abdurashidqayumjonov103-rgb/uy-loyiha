@@ -2,7 +2,6 @@
 import {
   ITEMS, GROUPS, FLOORS, FACADES, ROOFS, ROOF_KINDS, COLORS, STEPS, RAILS, RUNNERS, TILES, FINISHES, GROUTS, SURFACES, TAPS, PATHS, LAWNS, toneOf, alternatives, isPlumbing, RADIATORS, SIZE_LIST,
 } from './catalog.js';
-import { createSurat } from './surat.js';
 import { addItem, removeItem, rotateItem, replaceItem, createDesign, scratchDesign, autoFurnish, applyStyle, applyGarden, setUse, syncUses, resizeOpening, matchOpenings, placeRadiators,
 } from './design.js';
 import { clampToRoom, roomAt } from './geometry.js';
@@ -53,7 +52,6 @@ export function createStudio(root, hooks) {
       <div class="overlay top-left"><select id="room-select" aria-label="Xona tanlash"></select></div>
       <div class="overlay top-right">
         <button type="button" data-act="undo">Bekor qilish</button>
-        <button type="button" class="main" data-act="surat" hidden>Surat</button>
         <button type="button" data-act="photo">Saqlash</button>
         <button type="button" data-act="full">Katta ekran</button>
       </div>
@@ -113,47 +111,6 @@ export function createStudio(root, hooks) {
     },
   });
 
-  // Bitgan uy surat bo'lib ko'rinadi. O'zgartirish 3D da: odam biror narsani o'zgartirsa, 3D ga qaytadi.
-  let edits = 0;
-  const surat = createSurat(stage, {
-    built: () => Boolean(plan) && !building(),
-    mode: () => viewer.view.mode,
-    scene: () => (plan ? [plan.id, edits, viewer.view.mode, viewer.view.mode === 'walk' ? state.room : '', stage.clientWidth, stage.clientHeight].join('|') : ''),
-    rested: () => viewer.rested(),
-    panorama: () => viewer.panorama(),
-    house: () => ({ tom: design.house.roof === 'tekis' ? 'tekis' : design.house.roofKind, tomRang: design.house.roofColor, devorRang: design.house.facadeColor }),
-    things: () => {
-      const { room, floor } = current();
-      const count = new Map();
-      for (const i of design.items) if (i.floor === floor && i.x > room.x && i.x < room.x + room.w && i.y > room.y && i.y < room.y + room.d) count.set(i.type, (count.get(i.type) ?? 0) + 1);
-      return [...count];
-    },
-    corner: (n) => viewer.corner(n),
-    rooms: () => plan.floors.flatMap((f, floor) => f.rooms.filter((r) => r.type !== 'stairs').map((r) => ({ id: r.id, name: plan.floors.length > 1 ? `${r.name}, ${floor + 1}-qavat` : r.name }))),
-    edit: () => editMode(),
-    whole: () => JSON.stringify([input, plan.id, { ...design, next: 0 }]),
-    now: () => (viewer.view.mode === 'walk' ? state.room : 'tashqi'),
-    go: (id) => {
-      if (id === 'tashqi') {
-        hooks.onView('outside', 0);
-        return;
-      }
-      const to = allRooms().find((r) => r.room.id === id);
-      setRoom(id);
-      hooks.onView('walk', to.floor);
-      viewer.enter(id);
-    },
-  }, (photo) => stage.classList.toggle('photo-on', photo));
-  function editMode() {
-    surat.set(false);
-    syncSurat();
-  }
-  function syncSurat() {
-    const b = root.querySelector('[data-act="surat"]');
-    b.textContent = surat.isOn() ? "O'zgartirish" : 'Surat';
-    b.hidden = building();
-  }
-
   const allRooms = () => plan.floors.flatMap((f, floor) => f.rooms.map((room) => ({ floor, room })));
   const current = () => allRooms().find((r) => r.room.id === state.room);
 
@@ -167,8 +124,6 @@ export function createStudio(root, hooks) {
   const syncUndo = () => { root.querySelector('[data-act="undo"]').disabled = !state.history.length; };
 
   function changed() {
-    edits++;
-    editMode();
     hooks.onChange(design);
     drawSelection();
   }
@@ -485,12 +440,6 @@ export function createStudio(root, hooks) {
       viewer.takeStairs();
     }
     else if (name === 'close') viewer.select(null);
-    else if (name === 'surat') {
-      surat.set(!surat.isOn());
-      syncSurat();
-      if (surat.isOn() && viewer.view.mode === 'top') hooks.onView('outside', 0);
-      viewer.select(null);
-    } else if (name === 'photo' && stage.classList.contains('photo-on')) surat.save();
     else if (name === 'photo') {
       const a = document.createElement('a');
       a.href = viewer.picture();
@@ -667,8 +616,6 @@ export function createStudio(root, hooks) {
   function finishHouse(message) {
     design.built = WORKS.length;
     changed();
-    surat.set(true);
-    syncSurat();
     openPanel('add');
     hooks.onView('outside', 0);
     toast(message);
@@ -1052,7 +999,6 @@ export function createStudio(root, hooks) {
     if (state.room === id) return;
     state.room = id;
     $('room-select').value = id;
-    surat.nudge();
     if (['room', 'crew'].includes(state.panel)) drawPanel();
   }
 
@@ -1189,7 +1135,6 @@ export function createStudio(root, hooks) {
     load(next) {
       ({ plan, input, design } = next);
       state.history = [];
-      edits++;
       syncUndo();
       const rooms = plan.floors[0].rooms;
       state.room = rooms.find((r) => r.type === 'living').id;
@@ -1200,8 +1145,6 @@ export function createStudio(root, hooks) {
       clearTimeout(state.playing);
       state.playing = null;
       state.step = 0;
-      surat.set(!site);
-      syncSurat();
       viewer.load(next, site ? state.work : null);
       drawRooms();
       drawSelection();
@@ -1210,7 +1153,6 @@ export function createStudio(root, hooks) {
     },
     show(mode, floor) {
       viewer.setMode(mode, floor);
-      surat.nudge();
       const here = plan.floors[floor].rooms;
       if (!here.some((r) => r.id === state.room)) setRoom((here.find((r) => r.type === 'living') ?? here.find((r) => r.type === 'bedroom') ?? here[0]).id);
       $('pad').hidden = mode !== 'walk';

@@ -48,7 +48,7 @@ export const isOutdoor = (m) => outdoor.has(m);
 export function outside(m) {
   outdoor.add(m);
   m.envMap = sky;
-  m.envMapIntensity = 0.62; // soya quyoshdan aniq ajralib tursin
+  m.envMapIntensity = 0.78; // soya quyoshdan aniq ajralib tursin
   return m;
 }
 
@@ -97,7 +97,7 @@ export function setTap({ color, rough, metal }) {
   tapMat.roughness = rough;
   tapMat.metalness = metal;
 }
-export const mirror = () => mat('#f2f5f5', { rough: 0.015, metal: 1 });
+export const mirror = () => Object.assign(mat('#f2f5f5', { rough: 0.015, metal: 1 }), { userData: { mirror: true } });
 export const ceramic = (c = '#ffffff') => mat(c, { rough: 0.08 });
 
 // ---------- Oyna ----------

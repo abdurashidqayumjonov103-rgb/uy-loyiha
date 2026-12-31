@@ -384,6 +384,7 @@ function lampPower(l, dx, dy, dz, d2, nx, ny, nz, all) {
   const d = Math.sqrt(d2);
   const cos = all ? 1 : (dx * nx + dy * ny + dz * nz) / d;
   if (cos <= 0) return 0;
+  if (l.up && (all || ny > -0.5)) return 0; // karnizdagi LED faqat shiftni yoritadi, qolgani shiftdan qaytadi
   let beam = 1;
   if (l.cone) {
     // Spot faqat pastga yoritadi, chetiga qarab so'nadi

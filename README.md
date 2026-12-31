@@ -63,8 +63,7 @@ npm test
 - `js/service.js`: qozonxona, kirxona, bolalar va sport xonasi jihozlari
 - `js/ready.js`: "Nima yetishmaydi?" ro'yxati
 - `tools/build-tom.py`: profnastil, metallocherepitsa, shifer va bitum tom teksturalarini yasaydi (`ROOF_KINDS`)
-- `js/surat-nomlar.js`: AI ga aytiladigan buyum, tom va rang nomlari
-- `js/spots.js`: shiftdagi mayda chiroqlarning joylashuvi (ko'rinishi, nuri va soyasi shundan)
+- `js/spots.js`: shiftdagi mayda chiroqlar va karnizdagi yashirin LED
 - `tools/build-archa.py`: archa parket teksturasini yasaydi
 - `js/tone.js`: xona rangiga qarab yorug'lik moslashuvi
 - `js/works.js`: ustalar, sim va quvur yo'li
@@ -74,13 +73,12 @@ npm test
 - `js/report.js`: hisobot oynasi va chop etish
 - `js/config.js`, `js/license.js`, `js/premium.js`: tariflar, premium kod va ularning oynalari
 - `js/album.js`: PDF paket
-- `js/surat.js`, `js/aylana.js`, `functions/api/surat.js`: surat rejimi. Bitgan uy AI suratdek ko'rinadi: xonada 360 daraja, tashqarida to'rt tomon. Cloudflare Workers AI (`wrangler.toml` dagi `AI`), kunlik bepul limit umumiy, bitta qurilmaga `DAILY` ulush
 - `js/share.js`: loyihani havolaga joylash
 - `tur.html`, `js/tur.js`, `css/tur.css`: namuna uyning 360° sayri. Suratlar oldindan Blender Cycles da chizilgan (`assets/tur/`), mijozning o'z uyini ko'rsatmaydi
 - `js/styles.js`: remont turlari, rasmlari `assets/styles/` da
 - `js/site3d.js`, `js/tiles.js`: qurilish payti ko'rinishi, kafel naqshlari
 - `js/assets.js`: suratlar va skaner qilingan modellarni yuklaydi
-- `js/post.js`: osmon, burchak soyalari, xona nuri
+- `js/post.js`: osmon, burchak soyalari, pol va ko'zgu aksi, to'xtaganda kadrni sayqallash
 - `js/gi.js`, `js/gi-worker.js`: xonaga tushadigan nurning haqiqiy yo'li (derazadan kirgan osmon va quyosh nuri, chiroqlar, devordan qaytgan nur). Orqa fonda hisoblanadi
 - `js/viewer.js`: kamera, yurish, tanlash va surish
 - `js/studio.js`, `js/app.js`, `js/plan-svg.js`: ekran
