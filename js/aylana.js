@@ -31,7 +31,7 @@ const FRAG = `
     vec2 at = q.xy / q.z / half_;
     vec2 edge = 1.0 - abs(at);
     if (edge.x <= 0.0 || edge.y <= 0.0) return vec4(0.0);
-    return vec4(texture2D(p, vec2(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5)).rgb, 1.0) * ready * smoothstep(0.0, 0.13, edge.x) * smoothstep(0.0, 0.22, edge.y);
+    return vec4(texture2D(p, vec2(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5)).rgb, 1.0) * ready * smoothstep(0.05, 0.1, edge.x) * smoothstep(0.0, 0.22, edge.y);
   }
   void main() {
     vec3 d = normalize(vec3(v * lens, 1.0));

@@ -1354,7 +1354,7 @@ export function createViewer(box, hooks) {
   return {
     view,
     /**
-     * Turgan xonaning aylana kadri (2:1): 6 tomonga qarab olinadi. {canvas, yaw}: yaw - avval qaraladigan tomon.
+     * Turgan xonaning aylana kadri (2:1): 6 tomonga qarab olinadi. {canvas, yaw, pitch}: yaw, pitch - avval qaraladigan tomon.
      * Nuqta xona o'rtasiga yaqin, lekin mebel ichida emas.
      */
     panorama(width = 2048, side = 1024) {
@@ -1403,7 +1403,7 @@ export function createViewer(box, hooks) {
         outline.visible = was;
         resize();
       }
-      return { canvas: unwrap(faces, side, width), yaw: main ? Math.atan2(main.x - best.x, best.y - main.y) : walk.yaw };
+      return { canvas: unwrap(faces, side, width), yaw: main ? Math.atan2(main.x - best.x, best.y - main.y) : walk.yaw, pitch: main ? clamp(Math.atan2(-0.75, Math.hypot(main.x - best.x, main.y - best.y)), -0.34, -0.08) : -0.08 };
     },
     /** Uyning to'rt tomonidan biri: hozirgi ko'rinish step marta 90 gradusga aylantiriladi. */
     corner(step) {

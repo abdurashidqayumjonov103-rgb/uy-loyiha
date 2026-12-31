@@ -172,7 +172,7 @@ export function createSurat(stage, view, onChange) {
     const frame = view.panorama();
     const { canvas, turn } = prepare(frame.canvas);
     const photo = await develop(canvas, 'aylana', 2, { buyumlar: JSON.stringify(view.things()) });
-    return { canvas: finish(photo, canvas), turn, yaw: frame.yaw, parts: new Map() };
+    return { canvas: finish(photo, canvas), turn, yaw: frame.yaw, pitch: frame.pitch, parts: new Map() };
   }
   async function shootSide(n) {
     const img = await load(view.corner(n));
@@ -184,7 +184,7 @@ export function createSurat(stage, view, onChange) {
     const photo = photos.get(key);
     const walk = view.mode() === 'walk';
     if (walk) {
-      sphere.set(photo.canvas, photo.yaw - photo.turn);
+      sphere.set(photo.canvas, photo.yaw - photo.turn, photo.pitch);
       photo.parts.forEach((part, i) => sphere.detail(i, part, 1));
     }
     else {
