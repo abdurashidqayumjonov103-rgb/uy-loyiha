@@ -398,6 +398,20 @@ export function resizeOpening(plan, input, design, id, want) {
   }
   return null;
 }
+/** Rom yoki eshikni o'z devori bo'ylab suradi. Joy bo'lmasa false. */
+export function nudgeOpening(plan, design, id, by) {
+  const o = design.openings.find((v) => v.id === id);
+  const key = o.dir === 'h' ? 'x' : 'y';
+  for (const room of plan.floors[o.floor].rooms.filter((r) => r.id === o.b || r.id === o.a)) {
+    const side = Object.keys(SIDES).find((s) => openingsOn([o], o.floor, plan.house, room, s).length);
+    const got = side && fitOpening(plan, design.openings, { type: o.type, floor: o.floor, room, side, t: o[key] + by, ignore: id, size: o });
+    if (!got || [got.a, got.b].sort().join() !== [o.a, o.b].sort().join() || (got[key] - o[key]) * by < 1e-6) continue;
+    Object.assign(o, { x: got.x, y: got.y });
+    clearWall(plan, design, o);
+    return true;
+  }
+  return false;
+}
 /** Kattalashgan rom ustida qolgan rasm, soat va shunga o'xshash narsalar suriladi, parda romga moslanadi. */
 function clearWall(plan, design, o) {
   for (const room of plan.floors[o.floor].rooms.filter((r) => r.id === o.a || r.id === o.b)) {
@@ -552,7 +566,31 @@ export function checkDesign(plan, input, raw) {
 }
 
 /** Qo'shimchalar yo'q bo'lsa, kalit avvalgidek: eski saqlangan loyihalar topiladi. */
+const shortHash = (text) => {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+/** Reja o'zgarsa ham, odam tanlagan rom va eshik o'lchamlari o'sha xonada qoladi. */
+export function keepSizes(plan, input, design, old) {
+  const seen = {};
+  const tag = (o) => `${o.kind}|${o.a}|${o.b}`;
+  const before = {};
+  for (const o of old.openings) (before[tag(o)] ??= []).push(o);
+  for (const o of [...design.openings]) {
+    const n = (seen[tag(o)] = (seen[tag(o)] ?? 0) + 1);
+    const was = before[tag(o)]?.[n - 1];
+    if (!was || (was.type === o.type && ['width', 'height', 'sill'].every((k) => Math.abs(was[k] - o[k]) < 0.005))) continue;
+    if (was.type !== o.type) replaceItem(plan, input, design, o.id, was.type);
+    resizeOpening(plan, input, design, o.id, { width: was.width, height: was.height, sill: was.sill });
+  }
+  return design;
+}
+
 export function designKey(plan, i) {
+  const spot = [i.spotX, i.spotY].map((v) => (v && v !== 'auto' ? v : '')).join('/') + (i.flip ? '~' : '');
+  if (spot.length > 1) plan = { id: `${plan.id}@${spot}` };
+  if (plan.id.startsWith('ozim')) plan = { id: `${plan.id}#${shortHash(JSON.stringify(i.own))}` };
   const wants = [i.boiler && 'q', i.laundry && 'k', i.pool && 'b', i.garage && `g${i.garage}`, ...(i.rooms ?? [])].filter(Boolean);
   return [i.lotW, i.lotD, i.houseSotix, i.floors, i.bedrooms, i.bathrooms, ...(wants.length ? [wants.join('+')] : []), plan.id].join('|');
 }

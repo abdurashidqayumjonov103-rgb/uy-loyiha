@@ -109,6 +109,15 @@
       </fieldset>
 
       <fieldset>
+        <legend>Uyning yerdagi o'rni</legend>
+        <div class="field"><span class="row-label">Yonlama</span><span class="switch wide-switch" role="radiogroup" aria-label="Uy yerning qaysi yonida"><label><input type="radio" name="spotX" value="auto" checked><span>O'zi</span></label><label><input type="radio" name="spotX" value="chap"><span>Chap</span></label><label><input type="radio" name="spotX" value="orta"><span>O'rta</span></label><label><input type="radio" name="spotX" value="ong"><span>O'ng</span></label></span></div>
+        <div class="field"><span class="row-label">Ko'chadan</span><span class="switch wide-switch" role="radiogroup" aria-label="Uy ko'chadan qancha uzoqda"><label><input type="radio" name="spotY" value="auto" checked><span>O'zi</span></label><label><input type="radio" name="spotY" value="old"><span>Yaqin</span></label><label><input type="radio" name="spotY" value="orta"><span>O'rta</span></label><label><input type="radio" name="spotY" value="orqa"><span>Uzoq</span></label></span></div>
+        <div class="field"><span class="row-label">Ko'cha qaysi tomonda</span><span class="switch wide-switch" role="radiogroup" aria-label="Ko'cha dunyoning qaysi tomonida"><label><input type="radio" name="street" value="janub" checked><span>Janub</span></label><label><input type="radio" name="street" value="sharq"><span>Sharq</span></label><label><input type="radio" name="street" value="shimol"><span>Shimol</span></label><label><input type="radio" name="street" value="g&#39;arb"><span>G'arb</span></label></span></div>
+        <div class="picks"><label><input type="checkbox" name="flip" value="1"><span>Rejani ko'zgudagidek aylantirish (o'ng va chap almashadi)</span></label></div>
+        <p class="hint">Ko'cha tomonini tanlasangiz, xonalar jadvalida har bir derazaning qayoqqa qarashi yoziladi.</p>
+      </fieldset>
+
+      <fieldset>
         <legend>Hovli</legend>
         <div class="field row" role="radiogroup" aria-label="Garaj, nechta mashina">
           <span class="row-label">Garaj, mashina</span>
@@ -130,6 +139,7 @@
       <div id="result">
         <div id="variants" class="variants" role="group" aria-label="Reja variantlari"></div>
         <div class="plan-head" id="plan-head"></div>
+        <button type="button" class="build-own" id="build-own"><b>Rejani o'zim tuzaman</b><span>Xona qo'shish, olib tashlash, surish, eshik va rom o'lchami</span></button>
         <div id="extras"></div>
 
         <div class="bar">
@@ -143,6 +153,7 @@
         </div>
 
         <div class="sheet" id="drawing" hidden></div>
+        <div id="own" class="own" hidden></div>
         <div class="studio" id="studio"></div>
 
         <div class="details" id="details"></div>

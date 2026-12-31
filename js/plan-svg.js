@@ -4,6 +4,7 @@ import { yardPaths } from './garden.js';
 import { footprint } from './geometry.js';
 
 const n = (v) => String(Math.round(v * 1000) / 1000);
+const escapeName = (v) => v.replace("'", '&#39;');
 export const meters = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
 /** Matn xonaga sig'adigan shrift o'lchami. */
@@ -58,19 +59,27 @@ function doorSwing(door, target) {
   return `<path class="swing" d="M${n(x)} ${n(y - w / 2)}h${n(s * w)}A${n(w)} ${n(w)} 0 0 ${s > 0 ? 1 : 0} ${n(x)} ${n(y + w / 2)}"/>`;
 }
 
-export function renderFloor(plan, floorIndex, { small = false } = {}) {
+/** pick: tanlangan xona manzili yoki rom/eshik id si. null bo'lmasa, hammasi bosiladigan bo'ladi. */
+export function renderFloor(plan, floorIndex, { small = false, pick = null } = {}) {
   const { w, d } = plan.house;
   const floor = plan.floors[floorIndex];
   const base = Math.max(0.5, Math.min(w / 28, 1));
   const pad = small ? 0 : base * 2;
 
   const rooms = floor.rooms
-    .map((r) => `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" class="room room-${r.type}"/>`)
+    .map((r) => `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.d)}" class="room room-${r.type}${pick && r.cell === pick ? ' picked' : ''}"${pick !== null && r.cell ? ` data-cell="${r.cell}"` : ''}/>`)
     .join('');
   const windows = floor.windows.map((v) => opening(v, 0.4, 'window')).join('');
   const doors = floor.doors.map((v) => opening(v, v.a === 'outside' ? 0.42 : 0.22, 'door')).join('');
   let body = `<rect width="${n(w)}" height="${n(d)}" class="walls"/>${rooms}${windows}${doors}`;
 
+  if (pick !== null) {
+    // Rom va eshik ingichka: barmoq tegadigan joyi kattaroq
+    body += [...floor.windows, ...floor.doors].filter((v) => v.id).map((v) => {
+      const [bw, bh] = v.dir === 'h' ? [Math.max(0.9, v.width), 0.9] : [0.9, Math.max(0.9, v.width)];
+      return `<rect x="${n(v.x - bw / 2)}" y="${n(v.y - bh / 2)}" width="${n(bw)}" height="${n(bh)}" class="touch${v.id === pick ? ' picked' : ''}" data-open="${v.id}"/>`;
+    }).join('');
+  }
   if (!small) {
     const byId = new Map(floor.rooms.map((r) => [r.id, r]));
     body += floor.rooms.filter((r) => r.type === 'stairs').map(stairLines).join('');
@@ -120,7 +129,7 @@ export function renderSite(plan, input, yard = []) {
     <rect width="${n(lotW)}" height="${n(lotD)}" class="lot"/>
     ${roads}${extra}
     <rect y="${n(lotD)}" width="${n(lotW)}" height="${n(street)}" class="street"/>
-    ${text(lotW / 2, lotD + street * 0.65, f, "Ko'cha", 'street-text')}
+    ${text(lotW / 2, lotD + street * 0.65, f, input.street ? `Ko'cha (${escapeName(input.street)})` : "Ko'cha", 'street-text')}
     <rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(d)}" class="walls"/>
     ${text(x + w / 2, y + d / 2 + f * 0.35, Math.min(f, w / 2), 'Uy', 'house-text')}
     <path d="${mark}" class="entry"/>

@@ -1,6 +1,6 @@
 // Loyihani havolaga joylaydi: server kerak emas, hammasi havolaning o'zida turadi.
 import { ITEMS } from './catalog.js';
-import { generatePlans, withWants, LIMITS, NO_WANTS } from './layout.js';
+import { planById, withWants, LIMITS, NO_WANTS } from './layout.js';
 import { checkDesign } from './design.js';
 import { isPriceKey } from './cost.js';
 import { toB64, fromB64 } from './license.js';
@@ -35,9 +35,8 @@ export async function unpack(text) {
     if (raw.length > MAX * 4) return null;
     const v = JSON.parse(new TextDecoder().decode(raw));
     const wants = withWants(v.i);
-    const input = Object.fromEntries([...Object.keys(LIMITS), ...Object.keys(NO_WANTS)].map((k) => [k, wants[k]]));
-    const res = generatePlans(input);
-    const plan = res.ok && res.plans.find((p) => p.id === v.p);
+    const input = Object.fromEntries([...Object.keys(LIMITS), ...Object.keys(NO_WANTS).filter((k) => ['boiler', 'laundry', 'rooms', 'garage', 'pool'].includes(k) || Object.hasOwn(v.i, k))].map((k) => [k, wants[k]]));
+    const plan = planById(input, v.p);
     if (!plan) return null;
     const design = checkDesign(plan, input, { ...v.d, items: objects(v.t, ITEM), openings: objects(v.o, OPENING) });
     if (!design) return null;

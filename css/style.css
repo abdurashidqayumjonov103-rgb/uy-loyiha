@@ -399,7 +399,7 @@ h4 { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 .shop b, .shop span { display: block; }
 
 /* Natija */
-.variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.variants { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0.6rem; }
 .variant {
   display: flex; flex-direction: column; justify-content: space-between; gap: 0.5rem;
   padding: 0.6rem; border: 2px solid transparent; border-radius: 4px; background: var(--oq);
@@ -408,6 +408,46 @@ h4 { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 .variant .plan { height: 84px; width: 100%; }
 .variant:hover { border-color: var(--chiziq); }
 .variant[aria-pressed='true'] { border-color: var(--firuza); }
+
+.wide-switch { display: flex; margin-top: 0.3rem; }
+.wide-switch label { flex: 1; }
+.wide-switch span { min-width: 0; padding: 0 0.3rem; font-size: 0.92rem; }
+
+/* Rejani qo'lda tuzish */
+.build-own { display: block; width: 100%; margin: 0 0 1rem; padding: 0.8rem 1rem; border: 2px solid var(--firuza); border-radius: 4px; background: var(--oq); color: var(--siyoh); font: inherit; text-align: left; cursor: pointer; }
+.build-own[hidden] { display: none; }
+.build-own b { display: block; color: var(--firuza); font-size: 1.05rem; }
+.own { position: sticky; bottom: 0; z-index: 3; max-height: 55dvh; overflow-y: auto; margin: 0.75rem 0; padding: 0.9rem 1rem; border: 2px solid var(--firuza); border-radius: 4px; background: var(--oq); }
+.own[hidden] { display: none; }
+.own-title { margin: 0 0 0.6rem; }
+.own-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+.own button, .own select { min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--siyoh-och); border-radius: 4px; background: var(--oq); color: var(--siyoh); font: inherit; font-weight: 600; cursor: pointer; }
+.own button[aria-label] { min-width: 44px; font-size: 1.2rem; }
+.own button.main { border-color: var(--firuza); background: var(--firuza); color: var(--oq); }
+.own button.danger { color: var(--anor); }
+.own button:disabled { opacity: 0.45; cursor: default; }
+.own select { max-width: 13rem; }
+.own-step { display: flex; align-items: center; gap: 0.35rem; }
+.own-step b { min-width: 3.6rem; text-align: center; font-variant-numeric: tabular-nums; }
+.own-add { margin: 0; padding-top: 0.7rem; border-top: 1px solid var(--chiziq); }
+.own-note { margin: 0 0 0.6rem; font-weight: 600; color: var(--anor); }
+.own-note.good { color: var(--firuza); }
+.own-note:empty { display: none; }
+.plan [data-cell], .plan .touch { cursor: pointer; }
+#drawing text, #drawing .swing, #drawing .dim, #drawing .stair-line { pointer-events: none; }
+.plan .touch { fill: transparent; }
+.plan .touch.picked { fill: rgb(217 85 60 / 0.35); }
+.plan .room.picked { stroke: var(--anor); stroke-width: 0.14; }
+.looks { color: var(--siyoh-och); font-size: 0.9rem; }
+@media (max-width: 640px) {
+  .own { max-height: 46dvh; padding: 0.6rem 0.7rem; font-size: 0.92rem; }
+  .own-row { gap: 0.35rem; margin-bottom: 0.4rem; }
+  .own-title { margin-bottom: 0.4rem; }
+  .own button, .own select { padding: 0 0.6rem; }
+  .own button[aria-label] { min-width: 40px; }
+  .own-step { flex: 1 1 100%; }
+  .own-step span { flex: 1; }
+}
 
 .plan-head { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: end; margin: 1.5rem 0 0.75rem; }
 h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
