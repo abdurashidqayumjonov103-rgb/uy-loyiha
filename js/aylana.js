@@ -95,7 +95,7 @@ export function createSphere(canvas, onTouch = () => {}) {
 
   let yaw = 0;
   let pitch = -0.06;
-  let fov = 1.45;
+  let fov = 1.6;
   let speed = [0, 0];
   let frame = 0;
   let shown = false;
