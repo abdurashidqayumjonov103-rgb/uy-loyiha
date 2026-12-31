@@ -40,9 +40,9 @@ export const PRICES = {
   yogoch: ["Stropila yog'ochi", 'm³', 3.5 * M, 5.5 * M],
   tomProfnastil: ['Profnastil', 'm²', 46.5 * T, 80 * T, 1],
   tomMetcher: ['Metallocherepitsa', 'm²', 60 * T, 96 * T, 1],
-  tomShifer: ['Shifer, 8 to\'lqinli', 'm²', 25 * T, 60 * T],
-  tomBitum: ['Yumshoq (bitum) cherepitsa', 'm²', 68 * T, 160 * T],
-  tomSopol: ['Sopol cherepitsa', 'm²', 90 * T, 250 * T],
+  tomShifer: ['Shifer, 8 to\'lqinli', 'm²', 25 * T, 42 * T, 1], // varag'i 40-67 ming, bittasi 1,6 m² yopadi
+  tomBitum: ['Yumshoq (bitum) cherepitsa', 'm²', 90 * T, 150 * T, 1],
+  tomSopol: ['Sopol cherepitsa', 'm²', 320 * T, 500 * T, 1],
   tekisTom: ["Tekis tom qatlami (styajka, ruberoid)", 'm²', 70 * T, 130 * T],
   plyonka: ["Suv o'tkazmaydigan plyonka", 'm²', 5 * T, 10 * T],
   tomIsh: ['Tom yopish ishi', 'm²', 70 * T, 130 * T],
