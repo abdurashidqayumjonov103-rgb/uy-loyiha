@@ -185,10 +185,15 @@ export function createViewer(box, hooks) {
   orbit.addEventListener('change', () => {
     if (view.mode === 'outside' && behind(camera) !== wasBehind) {
       wasBehind = behind(camera);
-      reveal();
+      across();
+      shadows();
     }
     motion();
   });
+  /** Ko'chaning qaysi tomoni ko'rinadi. */
+  function across() {
+    for (const g of landRoot.children) for (const o of g.children) if (o.userData.only) o.visible = (o.userData.only === 'walk') === (view.mode === 'walk') || (o.userData.only === 'walk' && view.mode === 'outside' && behind(camera));
+  }
   /** Kamera uyning orqasida: ko'cha narigi tomonidagi uylar ham kadrga tushadi. */
   const behind = (eye) => eye.position.z < orbit.target.z + 4;
   let wasBehind = false;
@@ -792,7 +797,7 @@ export function createViewer(box, hooks) {
 
   /** Ko'cha narigi tomoni tashqi ko'rinishda uyni to'sib qo'yadi, faqat ichkaridan ko'rinadi. */
   function showStreet() {
-    for (const g of landRoot.children) for (const o of g.children) if (o.userData.only) o.visible = (o.userData.only === 'walk') === (view.mode === 'walk') || (o.userData.only === 'walk' && view.mode === 'outside' && behind(camera));
+    across();
   }
   function applyMode() {
     if (!house) return;
