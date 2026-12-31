@@ -11,7 +11,7 @@ export const TELEGRAM = isOldSite() ? '' : 'uychi_ad';
 export const PUBLIC_KEY = { kty: 'EC', crv: 'P-256', x: 'XuehwhUx_yZZiu8WSAJ4mvW41uBVKBoXMTJ2islvH-U', y: '907ial7ek0V7riiJjtOaSu5PvwQvvAgbqt7VOrkBm1U' };
 
 /** To'lov serveri yasagan kalitning ochiq yarmi. null bo'lsa, eski tartib: Telegramda yozishib olinadi. */
-export const PAY_KEY = null;
+export const PAY_KEY = { kty: 'EC', crv: 'P-256', x: 'AIQhKk3v2dSolIl-a4_I_Ow0EdWvuRNFQAFzm0K3t0k', y: 'boXxrhXQSPaDNo0NI1Z9vAQn8q-J3nj5YWwLfn23nS8' };
 
 /** saves: nechta loyiha saqlash mumkin. */
 export const TARIFFS = {
