@@ -19,14 +19,34 @@ const FRAG = `
     vec3 soft = (at(uv + vec2(e.x, 0.0) * 1.3) + at(uv - vec2(e.x, 0.0) * 1.3) + at(uv + vec2(0.0, e.y) * 1.3) + at(uv - vec2(0.0, e.y) * 1.3)) * 0.25;
     return clamp(s + clamp((s - soft) * 0.9, -0.09, 0.09), 0.0, 1.0);
   }
+  uniform sampler2D p0, p1, p2, p3, p4, p5;
+  uniform float on[6];
+  uniform vec2 half_;
+  /** Tiniqlangan bo'lak: i-tomonga qarab olingan oddiy surat. a - og'irligi, chetlarida so'nadi. */
+  vec4 part(sampler2D p, float i, float ready, vec3 d) {
+    if (ready <= 0.0) return vec4(0.0);
+    float a = i * 1.04719755, c = cos(a), s = sin(a);
+    vec3 q = vec3(d.x * c - d.z * s, d.y, d.x * s + d.z * c);
+    if (q.z < 0.2) return vec4(0.0);
+    vec2 at = q.xy / q.z / half_;
+    vec2 edge = 1.0 - abs(at);
+    if (edge.x <= 0.0 || edge.y <= 0.0) return vec4(0.0);
+    return vec4(texture2D(p, vec2(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5)).rgb, 1.0) * ready * smoothstep(0.0, 0.13, edge.x) * smoothstep(0.0, 0.22, edge.y);
+  }
   void main() {
     vec3 d = normalize(vec3(v * lens, 1.0));
     float c = cos(turn.y), s = sin(turn.y);
     d = vec3(d.x, c * d.y + s * d.z, c * d.z - s * d.y);
     float a = atan(d.x, d.z) + turn.x;
-    gl_FragColor = vec4(clear(vec2(fract(a / 6.2831853 + 0.5), 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265)), 1.0);
+    vec3 base = clear(vec2(fract(a / 6.2831853 + 0.5), 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265));
+    vec3 w = vec3(sin(a) * length(d.xz), d.y, cos(a) * length(d.xz));
+    vec4 sum = part(p0, 0.0, on[0], w) + part(p1, 1.0, on[1], w) + part(p2, 2.0, on[2], w) + part(p3, 3.0, on[3], w) + part(p4, 4.0, on[4], w) + part(p5, 5.0, on[5], w);
+    gl_FragColor = vec4(mix(base, sum.rgb / max(sum.a, 1e-4), min(1.0, sum.a)), 1.0);
   }`;
 
+
+/** Tiniqlanadigan bo'lak: eni 74 daraja, oltitasi xonani aylanib chiqadi. */
+export const PART = { w: 1408, h: 1088, tan: Math.tan((37 * Math.PI) / 180) };
 
 /** canvas ustida aylana surat. onTouch - odam birinchi marta tegdi. WebGL bo'lmasa null. */
 export function createSphere(canvas, onTouch = () => {}) {
@@ -48,8 +68,28 @@ export function createSphere(canvas, onTouch = () => {}) {
   gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0);
   const lens = gl.getUniformLocation(program, 'lens');
   const turn = gl.getUniformLocation(program, 'turn');
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+  const PARTS = 6;
+  const textures = Array.from({ length: PARTS + 1 }, (_, i) => {
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3));
+    gl.uniform1i(gl.getUniformLocation(program, i ? `p${i - 1}` : 't'), i);
+    return t;
+  });
+  const onAt = gl.getUniformLocation(program, 'on');
+  gl.uniform2f(gl.getUniformLocation(program, 'half_'), PART.tan, (PART.tan * PART.h) / PART.w);
+  const parts = new Float32Array(PARTS); // 0 - yo'q, 1 - to'liq ko'rinadi
+  const goal = new Float32Array(PARTS);
+  const put = (i, image) => {
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, textures[i]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+  };
+  for (let i = 0; i <= PARTS; i++) for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) {
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.texParameteri(gl.TEXTURE_2D, k, x);
+  }
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const size = gl.getUniformLocation(program, 'size');
 
@@ -79,8 +119,14 @@ export function createSphere(canvas, onTouch = () => {}) {
     gl.viewport(0, 0, w, h);
     gl.uniform2f(lens, y * w, y * h);
     gl.uniform2f(turn, yaw, pitch);
+    let fading = false;
+    for (let i = 0; i < PARTS; i++) {
+      if (parts[i] < goal[i]) parts[i] = Math.min(goal[i], parts[i] + 0.06);
+      fading ||= parts[i] < goal[i];
+    }
+    gl.uniform1fv(onAt, parts);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (!fingers.size && (speed[0] || speed[1])) ask();
+    if (fading || (!fingers.size && (speed[0] || speed[1]))) ask();
   }
   const ask = () => { if (!frame) frame = requestAnimationFrame(draw); };
 
@@ -135,11 +181,29 @@ export function createSphere(canvas, onTouch = () => {}) {
         image = Object.assign(document.createElement('canvas'), { width: limit, height: limit / 2 });
         image.getContext('2d').drawImage(source, 0, 0, limit, limit / 2);
       }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+      put(0, image);
+      parts.fill(0);
+      goal.fill(0);
       gl.uniform2f(size, image.width, image.height);
       [yaw, pitch, speed, shown] = [to, down, [0, 0], true];
       ask();
     },
+    /** i-bo'lakning tiniq surati tayyor: asta ustiga chiqadi. */
+    detail(i, image, at = 0) {
+      put(i + 1, image);
+      parts[i] = at;
+      goal[i] = 1;
+      ask();
+    },
+    /** Hozir ko'rinib turgan bo'laklar, o'rtadagisi birinchi. */
+    looking() {
+      const wide = Math.atan((Math.tan(fov / 2) * canvas.clientWidth) / Math.max(canvas.clientWidth, canvas.clientHeight));
+      return Array.from({ length: PARTS }, (_, i) => {
+        const d = yaw - (i * Math.PI) / 3;
+        return { i, off: Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) };
+      }).filter((p) => p.off < wide + 0.35 && Math.abs(pitch) < 0.75).sort((a, b) => a.off - b.off).map((p) => p.i);
+    },
+    still: () => shown && !fingers.size && !speed[0] && !speed[1],
     redraw: ask,
   };
 }
@@ -257,6 +321,66 @@ export function finish(photo, source) {
         const top = gain[(y0 * w + x0) * 3 + a] * (1 - fx) + gain[(y0 * w + x1) * 3 + a] * fx;
         const low = gain[((y0 + 1) * w + x0) * 3 + a] * (1 - fx) + gain[((y0 + 1) * w + x1) * 3 + a] * fx;
         data[o + a] = (data[o + a] - edge[a] * left + edge[a] * right) * (top * (1 - fy) + low * fy);
+      }
+    }
+  }
+  c.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** Aylana suratdan i-bo'lakni oddiy surat qilib oladi. */
+export function cutPart(photo, i) {
+  const [W, H] = [photo.width, photo.height];
+  const from = photo.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  const canvas = Object.assign(document.createElement('canvas'), { width: PART.w, height: PART.h });
+  const c = canvas.getContext('2d');
+  const out = c.createImageData(PART.w, PART.h);
+  const tall = (PART.tan * PART.h) / PART.w;
+  for (let y = 0; y < PART.h; y++) {
+    const v = (1 - ((y + 0.5) / PART.h) * 2) * tall;
+    for (let x = 0; x < PART.w; x++) {
+      const u = (((x + 0.5) / PART.w) * 2 - 1) * PART.tan;
+      const px = (((Math.atan(u) + (i * Math.PI) / 3) / (2 * Math.PI) + 0.5 + 1) % 1) * W - 0.5;
+      const py = clamp((0.5 - Math.atan(v / Math.hypot(u, 1)) / Math.PI) * H - 0.5, 0, H - 1.001);
+      const [x0, y0] = [Math.floor(px), Math.floor(py)];
+      const [fx, fy] = [px - x0, py - y0];
+      const [l, q] = [(x0 + W) % W, (x0 + 1 + W) % W];
+      const o = (y * PART.w + x) * 4;
+      for (let a = 0; a < 3; a++) {
+        const top = from[(y0 * W + l) * 4 + a] * (1 - fx) + from[(y0 * W + q) * 4 + a] * fx;
+        const low = from[((y0 + 1) * W + l) * 4 + a] * (1 - fx) + from[((y0 + 1) * W + q) * 4 + a] * fx;
+        out.data[o + a] = top * (1 - fy) + low * fy;
+      }
+      out.data[o + 3] = 255;
+    }
+  }
+  c.putImageData(out, 0, 0);
+  return canvas;
+}
+
+/** Tiniqlangan bo'lakning yorug'ligi va rangini asl suratga tenglaydi: bo'laklar orasida chegara bilinmaydi. */
+export function matchPart(sharp, soft) {
+  const [w, h] = [22, 17];
+  const canvas = copy(sharp, PART.w, PART.h);
+  const c = canvas.getContext('2d');
+  const img = c.getImageData(0, 0, PART.w, PART.h);
+  const { data } = img;
+  const pixels = (from) => copy(copy(from, w * 4, h * 4), w, h).getContext('2d').getImageData(0, 0, w, h).data;
+  const [want, got] = [pixels(soft), pixels(sharp)];
+  const gain = Float32Array.from({ length: w * h * 3 }, (_, i) => {
+    const at = Math.floor(i / 3) * 4 + (i % 3);
+    return clamp((want[at] + 6) / (got[at] + 6), 0.6, 1.6);
+  });
+  for (let y = 0; y < PART.h; y++) {
+    const gy = clamp(((y + 0.5) / PART.h) * h - 0.5, 0, h - 1.001);
+    const [y0, fy] = [Math.floor(gy), gy % 1];
+    for (let x = 0; x < PART.w; x++) {
+      const gx = clamp(((x + 0.5) / PART.w) * w - 0.5, 0, w - 1.001);
+      const [x0, fx] = [Math.floor(gx), gx % 1];
+      const o = (y * PART.w + x) * 4;
+      for (let a = 0; a < 3; a++) {
+        const k = (gx0, gy0) => gain[(gy0 * w + gx0) * 3 + a];
+        data[o + a] *= (k(x0, y0) * (1 - fx) + k(x0 + 1, y0) * fx) * (1 - fy) + (k(x0, y0 + 1) * (1 - fx) + k(x0 + 1, y0 + 1) * fx) * fy;
       }
     }
   }

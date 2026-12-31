@@ -1,11 +1,11 @@
 // Surat rejimi: qurilgan uy 3D emas, AI chizgan suratdek ko'rinadi (functions/api/surat.js).
 // Xonada atrofni to'liq ko'rsatadigan aylana surat, ko'chada uyning to'rt tomonidan surat.
-import { createSphere, prepare, finish } from './aylana.js';
+import { createSphere, prepare, finish, cutPart, matchPart } from './aylana.js';
 
 const SIDE = 1024; // telefon ekraniga yetadi
 const WIDE = 1408; // katta ekranda
-/** Bitta telefon yoki kompyuterga kunlik ulush: bepul limit hammaga yetsin. Aylana surat 2, tekis surat 1 ulush oladi. */
-export const DAILY = 16;
+/** Bitta telefon yoki kompyuterga kunlik ulush: bepul limit hammaga yetsin. Aylana surat 2, tekis surat va tiniqlangan bo'lak 1 ulush oladi. */
+export const DAILY = 48;
 const KEY = 'uychi/surat';
 const NOTE = "Uychi. AI yordamida, taxminiy ko'rinish";
 
@@ -127,7 +127,7 @@ export function createSurat(stage, view, onChange) {
     const frame = view.panorama();
     const { canvas, turn } = prepare(frame.canvas);
     const photo = await develop(canvas, 'aylana', 2, { buyumlar: JSON.stringify(view.things()) });
-    return { canvas: finish(photo, canvas), turn, yaw: frame.yaw };
+    return { canvas: finish(photo, canvas), turn, yaw: frame.yaw, parts: new Map() };
   }
   async function shootSide(n) {
     const img = await load(view.corner(n));
@@ -138,7 +138,10 @@ export function createSurat(stage, view, onChange) {
   function lay(key) {
     const photo = photos.get(key);
     const walk = view.mode() === 'walk';
-    if (walk) sphere.set(photo.canvas, photo.yaw - photo.turn);
+    if (walk) {
+      sphere.set(photo.canvas, photo.yaw - photo.turn);
+      photo.parts.forEach((part, i) => sphere.detail(i, part, 1));
+    }
     else {
       const [now, next] = flats[0].classList.contains('now') ? flats : [flats[1], flats[0]];
       next.src = photo.url;
@@ -182,9 +185,33 @@ export function createSurat(stage, view, onChange) {
       clear();
       return;
     }
+    if (shown && view.mode() === 'walk') sharpen();
     if (!on || off || shown || going.size || !sphere || !view.built() || view.mode() === 'top') return;
     if (now - since < 900 || (!view.rested() && now - since < 20000)) return;
     take();
+  }
+  let sharpening = false;
+  /** Odam to'xtab qaragan tomoni kuchliroq kattalikda qayta olinadi: katta ekranda ham tiniq ko'rinadi. */
+  async function sharpen() {
+    if (sharpening || off || !sphere.still()) return;
+    const [key, photo] = [shown, photos.get(shown)];
+    const i = photo && sphere.looking().find((k) => !photo.parts.has(k));
+    if (i === undefined || i === null || !photo) return;
+    sharpening = true;
+    if (badge.hidden) say('Tiniqlashyapti…');
+    try {
+      const soft = cutPart(photo.canvas, i);
+      const part = matchPart(await develop(soft, 'tiniq', 1, {}), soft);
+      photo.parts.set(i, part);
+      if (shown === key) sphere.detail(i, part);
+    } catch (error) {
+      if (!error.limit) console.warn('Tiniqlashmadi', error);
+      off = error.limit ? 'Bugungi bepul suratlar tugadi, ertaga yana ochiladi' : 'Surat tiniqlashmadi, keyinroq urinib ko\'ring';
+      say(off, 5000);
+    } finally {
+      sharpening = false;
+      if (badge.textContent === 'Tiniqlashyapti…') say('');
+    }
   }
   setInterval(watch, 300);
 
