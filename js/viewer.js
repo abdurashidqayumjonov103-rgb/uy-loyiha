@@ -225,15 +225,15 @@ export function createViewer(box, hooks) {
 
   // ---------- Chizish ----------
 
-  // Sifat darajalari faqat harakat paytiga tegishli: to'xtaganda kadr doim to'liq tiniq.
-  // move: harakatda bitta CSS pikselga to'g'ri keladigan nuqta, smooth: qirralar silliqlanadi.
+  // Harakatda ham kadr to'xtagandagidek tiniq: aniqlik pasaytirilmaydi, sekin videokartada avval aks va soya soddalashadi.
+  // move: harakatda bitta CSS pikselga to'g'ri keladigan nuqta, smooth: qirralar silliqlanadi, mirror: pol aksining aniqligi.
   const LEVELS = [
-    { move: 1.5, smooth: true, shade: true, grass: true, mirror: 0.6 },
-    { move: 1.25, smooth: true, shade: true, grass: true, mirror: 0.5 },
-    { move: 1, smooth: true, shade: false, grass: true, mirror: 0.35 },
-    { move: 0.9, smooth: false, shade: false, grass: true },
-    { move: 0.75, smooth: false, shade: false, grass: false },
-    { move: 0.5, smooth: false, shade: false, grass: false }, // faqat juda sekin kompyuterda
+    { move: 3, smooth: true, shade: true, grass: true, mirror: 0.6, glass: true },
+    { move: 3, smooth: true, shade: true, grass: true, mirror: 0.45, glass: true },
+    { move: 2, smooth: true, shade: true, grass: true, mirror: 0.3 },
+    { move: 1.5, smooth: true, shade: false, grass: true },
+    { move: 1.25, smooth: true, shade: false, grass: false },
+    { move: 0.75, smooth: false, shade: false, grass: false }, // faqat videokartasiz kompyuterda
   ];
   const quality = { level: firstLevel(renderer), slow: 0, fast: 0, need: 90 };
   const REST = 160; // ms: shuncha vaqt qimirlamasa, tiniq kadr chiziladi
@@ -288,7 +288,7 @@ export function createViewer(box, hooks) {
       shadowAt = now;
     }
     const q = LEVELS[quality.level];
-    if (moving) pipeline.render(scene, camera, { moving, scale: Math.min(1, q.move / renderer.getPixelRatio()), smooth: q.smooth, shade: q.shade, floor: q.mirror ? shine(q.mirror) : null, glass: q.mirror ? mirrorAhead() : null, walls: walls() });
+    if (moving) pipeline.render(scene, camera, { moving, scale: Math.min(1, q.move / renderer.getPixelRatio()), smooth: q.smooth, shade: q.shade, floor: q.mirror ? shine(q.mirror) : null, glass: q.glass ? mirrorAhead() : null, walls: walls() });
     else {
       if (polish) wobble(polish);
       pipeline.render(scene, camera, { floor: shine(0.6), glass: mirrorAhead(), walls: walls(), turn: polish });
@@ -306,14 +306,14 @@ export function createViewer(box, hooks) {
   }
   /** Kompyuter ulgurmasa sifat tushadi, bemalol ulgursa bir pog'ona ko'tariladi. */
   function pace(gap) {
-    if (gap > 42) {
+    if (gap > 48) {
       quality.fast = 0;
       quality.slow += gap > 90 ? 3 : 1;
     } else {
       quality.slow = Math.max(0, quality.slow - 0.5);
       quality.fast = gap < 25 ? quality.fast + 1 : 0;
     }
-    if (quality.slow >= 12 && quality.level < LEVELS.length - (gap > 90 ? 1 : 2)) {
+    if (quality.slow >= 12 && quality.level < LEVELS.length - (gap > 160 ? 1 : 2)) {
       quality.level++;
       quality.need = Math.min(1500, quality.need * 2); // darrov qaytib ko'tarilib, yana qotmasin
     } else if (quality.fast >= quality.need && quality.level > 0) quality.level--;
@@ -589,7 +589,7 @@ export function createViewer(box, hooks) {
     const tint = rgb.map((v, i) => v / r.tone[i]);
     const mid = lightness(tint);
     // Kun nuri ham, chiroq ham oq devorni oq ko'rsatsin: sarg'ish tus olib tashlanadi, ko'kish tus qo'shilmaydi
-    r.white = tint.map((v, i) => clamp((mid / v) ** 0.5, i === 2 ? 0.97 : 0.84, i === 0 ? 1.03 : 1.22));
+    r.white = tint.map((v, i) => clamp((mid / v) ** 0.8, i === 2 ? 0.97 : 0.8, i === 0 ? 1.03 : 1.3));
     r.exposure = Math.min(gain, 2.8);
     r.env2 = gain / r.exposure;
     r.fill = (Math.PI * level * gain * 0.26) / r.exposure;
@@ -607,6 +607,7 @@ export function createViewer(box, hooks) {
     }
     giUniforms.giGain.value = 1;
     giUniforms.giMean.value = known?.mean ?? 1;
+    giUniforms.giKnown.value = known ? 1 : 0;
     giUniforms.giEye.value.w = 0;
     for (const b of beams) b.intensity = 0; // o'lchov spotlarsiz
   }
@@ -623,10 +624,10 @@ export function createViewer(box, hooks) {
       giUniforms.giLo.value.copy(r.box[0]);
       giUniforms.giHi.value.copy(r.box[1]);
     }
-    renderer.toneMappingExposure = r.exposure * (rays.get(r.key) && r.spots ? (r.day ? 0.78 : 0.62) : 1); // spotlar o'zi yoritadi, aks holda kadr oqarib ketadi
+    renderer.toneMappingExposure = r.exposure * (rays.get(r.key) && r.spots ? (r.day ? 0.74 : 0.6) : 1); // spotlar o'zi yoritadi, aks holda kadr oqarib ketadi
     pipeline.balance.set(...r.white);
     aimBeams(r);
-    if (rays.get(r.key)) pipeline.grade(0.5, 0.8);
+    if (rays.get(r.key)) pipeline.grade(0.85, 0.95);
     else pipeline.grade(0.9, 1);
   }
 
@@ -711,7 +712,7 @@ export function createViewer(box, hooks) {
   }
   function setLens() {
     // Tik ekranda ko'rish kengroq bo'ladi.
-    const wide = view.mode === 'walk' ? 76 : 50;
+    const wide = view.mode === 'walk' ? 68 : 50; // keng burchak o'yinga, tor burchak suratga o'xshaydi
     const h = (wide * Math.PI) / 180;
     camera.fov = clamp((2 * Math.atan(Math.tan(h / 2) / camera.aspect) * 180) / Math.PI, 38, view.mode === 'walk' ? 82 : 66);
     camera.updateProjectionMatrix();

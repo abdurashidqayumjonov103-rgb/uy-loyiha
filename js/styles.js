@@ -38,16 +38,16 @@ export const STYLES = {
     tones: { soft: '#3f5f56', wood: '#59605a', kitchen: '#5f6f64', cloth: '#8a8272' },
   },
   minimalizm: {
-    name: 'Minimalizm', about: "Narsa kam, joy ko'p. Iliq bej va yog'och, hammasi shkaf ichida.",
+    name: 'Minimalizm', about: "Narsa kam, joy ko'p. Oq devor, to'q yog'och panel, hammasi shkaf ichida.",
     tips: ["Hamma narsani yashiradigan shkafga pul ajrating", "Bitta xonada uchtadan ko'p rang ishlatmang", "Tekis devor shart: yon yorug'lik har nuqsonni ko'rsatadi"],
     rooms: {
-      dry: { wall: '#c2b7a6', floor: 'archa', finish: 'boyoq' }, bedroom: { wall: '#b3a797', floor: 'archa', finish: 'boyoq' },
-      kitchen: { wall: '#c2b7a6', floor: 'granitKafel', floorTone: 'moka', finish: 'boyoq' }, corridor: { wall: '#c2b7a6', floor: 'archa', finish: 'boyoq' },
+      dry: { wall: '#ebe7df', floor: 'archa', finish: 'boyoq' }, bedroom: { wall: '#e4ded3', floor: 'archa', finish: 'boyoq' },
+      kitchen: { wall: '#ebe7df', floor: 'granitKafel', floorTone: 'kulrang', finish: 'boyoq' }, corridor: { wall: '#ebe7df', floor: 'archa', finish: 'boyoq' },
       bathroom: { wall: '#b39a78', tile: 'marmarOq', tone: 'kulrang', floor: 'granitKafel', floorTone: 'moka', grout: 'mos', surface: 'asl' },
     },
     house: { frame: '#4a4f55', door: '#86684c', tap: 'grafit' }, outside: { facade: 'suvoq', facadeColor: '#c9b592', roof: 'tekis', roofColor: '#4a3024' }, stairs: { step: 'ochEman', rail: 'shisha', runner: 'yoq' },
     swap: { divan: 'bukleDivan', burchakDivan: 'bukleDivan', stenka: 'tvReyka', kitobJavon: 'katakJavon', shkaf: 'kupeShkaf', garnitur: 'mattGarnitur', kravat: 'bukleKravat', lyustra: 'liniyaChiroq', osmaChiroq: 'liniyaChiroq', unitaz: 'osmaUnitaz', rakovina: 'osmaRakovina', gilam: 'oqGilam' },
-    tones: { soft: '#a3937b', wood: '#8a6c4c', kitchen: '#8f7f6a', cloth: '#a3967f' },
+    tones: { soft: '#c4b9a6', wood: '#8a6c4c', kitchen: '#d9d4ca', cloth: '#cfc6b6' },
   },
   loft: {
     name: 'Loft', about: "G'isht, beton, qora metall va charm. Eski zavod binosidek erkin.",

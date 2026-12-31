@@ -141,8 +141,18 @@ function pillow(w, h, d, seed = 1) {
 }
 
 /** Karavotga yopilgan ko'rpa: usti yumshoq, yon tomoni osilib turadi. */
+/** Matoning ezilgan burmalari: har xil yo'nalishdagi yumshoq qirralar, 0-1. */
+function creases(x, z) {
+  let sum = 0;
+  for (const [ax, az, f, p] of [[0.92, 0.38, 7, 0.4], [-0.5, 0.86, 9, 2.1], [0.2, -0.98, 13, 4]]) {
+    const t = (x * ax + z * az) * f + Math.sin((x * az - z * ax) * 3.1 + p) * 1.3 + p;
+    const here = 0.5 + 0.5 * Math.sin((x * az - z * ax) * 4.3 + p * 2.7); // burma uzluksiz emas
+    sum += (1 - Math.abs(Math.sin(t))) ** 3 * here;
+  }
+  return sum / 2;
+}
 function duvet(w, d, thick, hang) {
-  const g = new PlaneGeometry(1, 1, 56, 56);
+  const g = new PlaneGeometry(1, 1, 100, 100);
   const p = g.attributes.position;
   const half = w / 2;
   const round = 0.07;
@@ -164,7 +174,7 @@ function duvet(w, d, thick, hang) {
     const fall = Math.min(y1, v < d / 2 ? 0 : y2);
     const side = Math.min(1, -fall / 0.12);
     const fold = Math.sin((Math.abs(y1) > Math.abs(y2) ? zz : x) * 17 + Math.sin(zz * 5) * 1.4) * 0.016 * side;
-    const top = wave(x * 0.55, zz * 0.55, 2) * 0.014 * (1 - side) + (1 - side) * thick * 0.35 * Math.cos((x / half) * 1.2);
+    const top = wave(x * 0.55, zz * 0.55, 2) * 0.014 * (1 - side) + (1 - side) * (thick * 0.35 * Math.cos((x / half) * 1.2) + creases(x, zz) * 0.024);
     p.setXYZ(i, x + (Math.abs(y1) > Math.abs(y2) ? Math.sign(x) * fold : 0), fall + top, zz + (Math.abs(y1) > Math.abs(y2) ? 0 : fold));
   }
   g.computeVertexNormals();
@@ -176,6 +186,8 @@ function duvet(w, d, thick, hang) {
   return g;
 }
 
+let veil;
+const tulle = () => (veil ??= Object.assign(mat('#fdfcf8', { rough: 1, double: true, glow: 0.12 }).clone(), { transparent: true, opacity: 0.42, depthWrite: false }));
 /** Osilib turgan parda bo'lagi. */
 function drape(w, h, folds, depth, seed) {
   const g = new PlaneGeometry(w, h, folds * 14, 16);
@@ -567,6 +579,7 @@ const MODELS = {
   parda(k, c, t) {
     const m = mat(c, { map: 'mato', double: true, grain: false });
     const z = 0.07; // deraza tokchasidan oldinda
+    k.add(drape(t.w * 0.72, t.h - 0.03, 15, 0.016, 5), tulle(), 0, 0.01, z - 0.05); // oq tyul
     k.cyl(0.013, t.w, 0, 0, 0, chrome()).rotation.z = Math.PI / 2;
     k.group.children.at(-1).position.set(0, t.h - 0.02, z);
     for (const s of [-1, 1]) {

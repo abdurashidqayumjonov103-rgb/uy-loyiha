@@ -100,6 +100,7 @@ export const giUniforms = {
   giOn: { value: 0 },
   giGain: { value: 1 },
   giMean: { value: 1 },
+  giKnown: { value: 0 }, // turgan xona hisoblangan: hali hisoblanmagan qo'shni xona ham shunga yaqin yoritiladi
   giSoft: { value: 0.3 }, // fotograflar qo'yadigan yumshoq qo'shimcha nur: derazali devor qop-qorong'i bo'lmaydi
   giLo: { value: new Vector3() }, // turgan xonaning burchaklari: akslar to'g'ri joyida ko'rinsin
   giHi: { value: new Vector3() },
@@ -113,7 +114,7 @@ const HEAD = `
   uniform highp sampler3D giA, giB;
   uniform vec3 giAt, giSize, giLo, giHi;
   uniform vec4 giEye;
-  uniform float giOn, giGain, giMean, giSoft;
+  uniform float giOn, giGain, giMean, giSoft, giKnown;
   /** Aks nuri xona devoriga yetib borgan nuqtadan olinadi. */
   vec3 giRay(vec3 r) {
     vec3 p = clamp(vGi, giLo, giHi); // devor qalinligidagi yuzalar ham shu xonaniki
@@ -158,7 +159,9 @@ export function lit(m) {
           }
           e.rgb = e.rgb / max(e.a, 0.001) * giGain;
           e.rgb = mix(e.rgb, vec3(giMean) * clamp(0.55 + 0.6 * dot(e.rgb, vec3(0.2126, 0.7152, 0.0722)) / giMean, 0.0, 1.0), giSoft);
-          float on = giOn * smoothstep(0.02, 0.5, e.a);
+          float on = smoothstep(0.02, 0.5, e.a);
+          e.rgb = mix(vec3(giMean) * 0.75, e.rgb, on);
+          on = giOn * max(on, giKnown);
           float shade = clamp(dot(e.rgb, vec3(0.2126, 0.7152, 0.0722)) / giMean, 0.0, 1.3);
           irradiance = mix(irradiance, e.rgb, on);
           radiance *= mix(1.0, mix(shade, 1.0, 0.15), on);
@@ -199,7 +202,7 @@ function tone(m) {
   return t;
 }
 
-const solid = (o) => o.isMesh && !o.isInstancedMesh && !o.material.transparent && !o.material.alphaTest && o.geometry.attributes.position;
+const solid = (o) => o.isMesh && !o.userData.thin && !o.isInstancedMesh && !o.material.transparent && !o.material.alphaTest && o.geometry.attributes.position;
 const point = new Vector3();
 /** Uchburchaklar ro'yxati: har biriga 9 son. */
 function triangles(geometry, matrix, out) {

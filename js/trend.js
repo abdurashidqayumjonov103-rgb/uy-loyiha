@@ -200,12 +200,12 @@ export function trend({ kit, pillow, cabinet, prism, rounded, oval, tv, lampShad
     },
     bukleKravat(k, c, t) {
       const m = boucle(c);
-      const linen = cloth('#efece4');
+      const linen = cloth('#dad3c6');
       const w = t.w - 0.2;
       prism(k, rounded(t.w, t.d, 0.24), 0.26, 0, 0.05, 0, m, 0.07);
       for (const s of [-1, 0, 1]) k.soft(t.w / 3 - 0.004, t.h - 0.06, 0.2, (s * t.w) / 3, 0.05, -t.d / 2 + 0.11, m, 0.095);
       k.soft(w - 0.08, 0.2, t.d - 0.34, 0, 0.28, 0.08, linen, 0.07);
-      k.add(duvet(w - 0.08, t.d * 0.66, 0.09, 0.07), cloth('#d9d2c5'), 0, 0.5, t.d * 0.15);
+      k.add(duvet(w - 0.08, t.d * 0.66, 0.09, 0.07), cloth('#b9ad9b'), 0, 0.5, t.d * 0.15);
       for (const s of [-1, 1]) {
         k.add(pillow(0.7, 0.2, 0.46, s + 3), linen, s * 0.4, 0.6, -t.d / 2 + 0.46, 0.45);
         k.add(pillow(0.46, 0.16, 0.42, s + 8), cloth('#8b7d6a'), s * 0.36, 0.66, -t.d / 2 + 0.66, 0.8);

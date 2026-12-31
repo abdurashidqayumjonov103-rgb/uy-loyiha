@@ -10,6 +10,7 @@ import { buildModel, buildWindow, buildDoor, kit, merge } from './models.js';
 import { instance } from './assets.js';
 import { tileMat, wallMat } from './tiles.js';
 import { STEP } from './works.js';
+import { STYLES } from './styles.js';
 import { WALLS } from './blocks.js';
 import { lightUv, sameLight, BASE } from './gi.js';
 import { downlights, hasCove, COVE } from './spots.js';
@@ -316,13 +317,73 @@ function buildWalls(plan, design, k, cut, stage = DONE, step = null, rising = fa
         at = b;
       }
       wall(at, hi, -0.02, h + over);
-      for (const [f, m] of [[faces, material], [rest, before]]) {
+      if (dressed(room, design, stage, step) && !cut) {
+        const trim = new Faces();
+        const strip = (to, a, b, y0, y1, out, back = 0) => {
+          const [p, q] = sign > 0 ? [surface + back, surface + out] : [surface - out, surface - back];
+          if (dir === 'h') to.box(a, p, b, q, y0, y1);
+          else to.box(p, a, q, b, y0, y1);
+        };
+        if (side === woodSide(plan, design, k, room)) {
+          const [panel, seams] = [new Faces(), new Faces()]; // yog'och panel va ortidagi qora choklar
+          const top = hasCove(room) ? h - COVE.low : h;
+          strip(seams, lo, hi, 0, top, 0.0155); // plintusni ham yopadi
+          const n = Math.max(1, Math.round((hi - lo) / 0.9));
+          for (let i = 0; i < n; i++) strip(panel, lo + ((hi - lo) * i) / n + 0.003, lo + ((hi - lo) * (i + 1)) / n - 0.003, 0, top, 0.02);
+          for (const [f, m] of [[seams, mat('#191512', { rough: 0.9 })], [panel, wood(PANEL)]]) group.add(thin(f.mesh(m, { cast: false, pick: { kind: 'wall', room: room.id, floor: k, side }, light: [plan, k, room, side] })));
+        } else {
+          // Devor moldingi: eshik va derazalar orasidagi bo'sh joylarda to'rtburchak hoshiyalar
+          let t0 = lo;
+          for (const { o, t } of [...holes, { o: { width: 0 }, t: hi }]) {
+            const [a, b] = [t0 + 0.16, t - o.width / 2 - (o.width ? 0.2 : 0.16)];
+            t0 = t + o.width / 2 + 0.04;
+            if (b - a < 0.35) continue;
+            const n = Math.max(1, Math.round((b - a) / 1.35));
+            const w = (b - a - (n - 1) * 0.14) / n;
+            for (let i = 0; i < n; i++) {
+              const x = a + i * (w + 0.14);
+              for (const [y0, y1] of [[0.2, 0.86], [1, h - 0.36]]) {
+                for (const [e, out] of [[0, 0.016], [0.018, 0.009]]) {
+                  const s = e ? 0.012 : 0.018;
+                  strip(trim, x + e, x + w - e, y0 + e, y0 + e + s, out);
+                  strip(trim, x + e, x + w - e, y1 - e - s, y1 - e, out);
+                  strip(trim, x + e, x + e + s, y0 + e + s, y1 - e - s, out);
+                  strip(trim, x + w - e - s, x + w - e, y0 + e + s, y1 - e - s, out);
+                }
+              }
+            }
+          }
+        }
+        if (trim.pos.length) group.add(thin(trim.mesh(material, { cast: false, pick: { kind: 'wall', room: room.id, floor: k, side } }))); // qirralari bo'rtib ko'rinsin: nurni havodan oladi
+      }
+      const timber = dressed(room, design, stage, step) && !cut && side === woodSide(plan, design, k, room);
+      for (const [f, m] of [[faces, timber ? wood(PANEL) : material], [rest, before]]) {
         if (f.pos.length) group.add(f.mesh(m, { cast: false, pick: { kind: 'wall', room: room.id, floor: k, side }, light: [plan, k, room, side] }));
       }
     }
   }
   if (skirt.pos.length && stage >= STEP.pol && !(stage === STEP.pol && step)) group.add(skirt.mesh(mat('#f0efeb', { rough: 0.4 }), { cast: false }));
   return group;
+}
+
+const PANEL = '#5a4637';
+/** Devorga yopishgan yupqa qatlam: nurni devordan oladi, hisobda esa unga soya solmaydi. */
+const thin = (mesh) => {
+  mesh.userData.thin = true;
+  return mesh;
+};
+/** Molding va panel faqat shu uslubning o'z devorida: odam boshqa rang yoki ashyo tanlasa, u qanday bo'lsa shunday qoladi. */
+function dressed(room, design, stage, step) {
+  if (design.style !== 'minimalizm' || (stage ?? 99) < STEP.malyar || (stage === STEP.malyar && step)) return false;
+  if (['bathroom', 'kitchen', 'closet', 'boiler', 'laundry', 'stairs'].includes(room.type)) return false;
+  const own = STYLES.minimalizm.rooms;
+  const look = design.rooms[room.id];
+  return look?.finish === 'boyoq' && look.wall === (own[room.type] ?? own.dry).wall;
+}
+/** Yog'och panelli devor: eshik-derazasiz devorlarning eng uzuni. */
+function woodSide(plan, design, k, room) {
+  const long = Object.keys(SIDES).filter((s) => !openingsOn(design.openings, k, plan.house, room, s).length).map((s) => [s, sideSpan(room, s)]);
+  return long.sort((a, b) => b[1][1] - b[1][0] - (a[1][1] - a[1][0]))[0]?.[0];
 }
 
 /** Zina: yo'lakdan ko'tariladi, maydonchada qayriladi va yonidan qaytadi. */
