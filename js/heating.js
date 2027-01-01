@@ -1,5 +1,5 @@
 // Isitish: tyopliy pol quvurlarining haqiqiy yo'li. Har xonada qatorlar, har qavatda bitta kollektor.
-import { SIDES, openingsOn } from './geometry.js';
+import { SIDES, openingsOn, mainRoom } from './geometry.js';
 import { ring } from './works.js';
 
 export const HEATS = {
@@ -62,7 +62,7 @@ export function heating(plan, design) {
     if (heat !== 'suvli' && heat !== 'elektr') return out;
     const doors = design.openings.filter((o) => o.floor === floor && o.kind === 'door' && o.a !== 'outside' && o.b !== 'outside');
     const byId = new Map(f.rooms.map((r) => [r.id, r]));
-    const hub = f.rooms.find((r) => r.type === 'corridor');
+    const hub = mainRoom(f);
     // Yo'lakdan har xonagacha qaysi eshiklar orqali boriladi
     const way = new Map([[hub.id, []]]);
     for (const id of way.keys()) {

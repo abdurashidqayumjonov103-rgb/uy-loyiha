@@ -1,6 +1,8 @@
 import { generatePlans, morePlan, planById, ownCounts, shapeOf, facing, MORE_IDS, LIMITS, USES, NO_WANTS } from './layout.js';
 import { insert, remove } from './tuzish.js';
 import { createOwn } from './own.js';
+import { createSketch } from './chizish.js';
+import { draftCounts, okDraft } from './erkin.js';
 import { renderFloor, renderSite, meters } from './plan-svg.js';
 import {
   scratchDesign, checkDesign, applyGarden, moveDesign, keepSizes, designKey, loadStore, saveStore,
@@ -23,7 +25,7 @@ try {
 
 const store = loadStore(storage);
 store.prices = Object.fromEntries(Object.entries(store.prices ?? {}).filter(([k, v]) => isPriceKey(k) && Number.isFinite(v) && v > 0));
-const state = { own: null, input: null, plans: [], planId: null, floor: 0, view: 'outside', design: null };
+const state = { own: null, draw: null, input: null, plans: [], planId: null, floor: 0, view: 'outside', design: null };
 let studio = null;
 let guest = null; // havola bilan kelgan loyiha: odamning o'zinikini bosib ketmaydi
 
@@ -42,7 +44,7 @@ function readInput() {
     garage: Number(form.elements.garage.value),
     rooms: [...form.querySelectorAll('[name="rooms"]:checked')].map((b) => b.value),
     spotX: form.elements.spotX.value, spotY: form.elements.spotY.value, street: form.elements.street.value, flip: form.elements.flip.checked,
-    own: state.own,
+    own: state.own, draw: state.draw,
   };
 }
 
@@ -54,6 +56,7 @@ function fillForm(input) {
   form.elements.garage.value = String(all.garage);
   for (const k of ['spotX', 'spotY', 'street']) form.elements[k].value = all[k];
   state.own = all.own;
+  state.draw = all.draw;
   for (const b of form.querySelectorAll('[name="rooms"]')) b.checked = all.rooms.includes(b.value);
 }
 
@@ -91,7 +94,8 @@ function drawVariants() {
     <button type="button" class="variant" data-plan="${p.id}" aria-pressed="${p.id === plan.id}">
       ${renderFloor(p, 0, { small: true })}<span>${p.name}</span>
     </button>`).join('');
-  $('build-own').querySelector('b').textContent = plan.id === 'ozim' ? "Rejamni o'zgartiraman" : "Rejani o'zim tuzaman";
+  $('build-own').querySelector('b').textContent = plan.recipe ? "Shu rejani o'zgartiraman" : "Rom va eshik o'lchami";
+  $('build-draw').querySelector('b').textContent = plan.id === 'chizma' ? 'Chizmamni davom ettiraman' : "Bo'sh qog'ozga o'zim chizaman";
   $('plan-head').innerHTML = `<div><h2>${plan.name}</h2><p>${plan.about}</p></div>`;
   const notes = [];
   if (plan.extras) notes.push(`Joy ortib qoldi, shuning uchun ${plan.extras} ta qo'shimcha xona chizildi. Vazifasini "Qo'shimcha xonalar" dan yoki "Xona ranglari" oynasidan tanlaysiz.`);
@@ -239,19 +243,19 @@ function loadMore() {
 // ---------- Rejani qo'lda tuzish ----------
 
 const past = []; // [{own, planId, input}]
-/** Odam tuzgan rejani qo'yadi. Xato matni yoki null qaytaradi. */
-function applyOwn(next, remember = true) {
-  const counts = ownCounts(next);
-  const input = { ...state.input, ...counts, houseSotix: Math.round(next.w * next.d) / 100, own: next };
+/** Odam tuzgan (ozim) yoki chizgan (chizma) rejani qo'yadi. Xato matni yoki null qaytaradi. */
+function applyOwn(next, id = 'ozim') {
+  const counts = id === 'ozim' ? ownCounts(next) : draftCounts(next);
+  const input = { ...state.input, ...counts, houseSotix: Math.round(next.w * next.d) / 100, [id === 'ozim' ? 'own' : 'draw']: next };
   if (next.w > input.lotW - 1.99 || next.d > input.lotD - 1.99) return "Uy yerga sig'maydi: atrofida 1 m joy qolishi kerak.";
   const res = generatePlans(input);
-  if (!res.ok || !res.plans.some((p) => p.id === 'ozim')) return "Bunday joylashuv chiqmadi.";
-  if (remember) past.push({ input: state.input, planId: state.planId });
+  if (!res.ok || !res.plans.some((p) => p.id === id)) return "Bunday joylashuv chiqmadi.";
+  past.push({ input: state.input, planId: state.planId });
   if (past.length > 40) past.shift();
-  if (state.planId === 'ozim') delete store.designs[designKey(currentPlan(), state.input)];
+  if (state.planId === id) delete store.designs[designKey(currentPlan(), state.input)];
   const before = { plan: currentPlan(), design: state.design, keep: state.design.built === WORKS.length, same: true };
   fillForm(input);
-  Object.assign(state, { input: readInput(), plans: res.plans, planId: 'ozim', floor: Math.min(state.floor, input.floors - 1) });
+  Object.assign(state, { input: readInput(), plans: res.plans, planId: id, floor: Math.min(state.floor, input.floors - 1) });
   showErrors([]);
   openPlan(before);
   save();
@@ -260,7 +264,8 @@ function applyOwn(next, remember = true) {
 }
 const own = createOwn($('own'), $('drawing'), {
   plan: currentPlan, input: () => state.input, design: () => state.design, floor: () => state.floor,
-  apply: applyOwn,
+  apply: (next) => applyOwn(next),
+  sketch: () => sketch.open(),
   touched: () => {
     save();
     load3d();
@@ -285,6 +290,23 @@ const own = createOwn($('own'), $('drawing'), {
     $('views').scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
 });
+const sketch = createSketch({
+  plan: currentPlan, input: () => state.input,
+  saved: () => (state.planId === 'chizma' ? state.input.draw : okDraft(store.sketch) ? store.sketch : null),
+  keep: (draft) => {
+    store.sketch = draft;
+    save();
+  },
+  apply: (draft) => {
+    const error = applyOwn(draft, 'chizma');
+    if (!error) {
+      showView('top');
+      $('views').scrollIntoView({ block: 'start' });
+    }
+    return error;
+  },
+});
+$('build-draw').addEventListener('click', () => sketch.open());
 $('build-own').addEventListener('click', () => {
   showView('drawing');
   $('views').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -292,6 +314,11 @@ $('build-own').addEventListener('click', () => {
 
 /** Qo'lda tuzilgan rejada formadagi sonlar ham o'sha rejaning o'ziga qo'shadi yoki ayiradi. true: ish shu yerda tugadi. */
 function countOwn(input) {
+  if (state.planId === 'chizma' && state.input?.draw && ['floors', 'bedrooms', 'bathrooms', 'houseSotix', 'boiler', 'laundry'].concat('rooms').some((k) => JSON.stringify(input[k]) !== JSON.stringify(state.input[k]))) {
+    fillForm(state.input);
+    showErrors([{ field: 'bedrooms', message: "O'zingiz chizgan rejada xonalarni chizmaning o'zida qo'shing yoki o'chiring. Boshqa son kerak bo'lsa, avval tayyor rejani tanlang." }]);
+    return true;
+  }
   if (state.planId !== 'ozim' || !state.input?.own || input.floors !== state.input.floors) return false;
   const was = state.input;
   const steps = [];

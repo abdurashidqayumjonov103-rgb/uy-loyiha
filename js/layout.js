@@ -4,6 +4,8 @@
 // orqa qator, yo'lak, old qator. Keyin yerga moslab buriladi.
 // Katakcha chegarasi devor o'rtasida, xona esa har tomondan 0.1 m ichkarida.
 
+import { freePlan } from './erkin.js';
+
 const HALF_WALL = 0.1;
 const EDGE = 0.3; // tashqi devor 0.4 m, shundan 0.1 m katakcha ichida
 const MARGIN = 1; // uy va yer chegarasi orasi
@@ -32,7 +34,7 @@ export const USES = {
   kiyim: { name: 'Kiyinish xonasi', size: 1 }, sport: { name: 'Sport xonasi', size: 6 }, namoz: { name: 'Namozxona', size: 2 }, kino: { name: 'Kino xonasi', size: 7 },
 };
 /** Odam belgilaydigan qo'shimchalar. Eski loyihada bo'lmasligi mumkin, unda yo'q deb olinadi. */
-export const NO_WANTS = { boiler: false, laundry: false, rooms: [], garage: 0, pool: false, spotX: 'auto', spotY: 'auto', flip: false, street: 'janub', own: null };
+export const NO_WANTS = { boiler: false, laundry: false, rooms: [], garage: 0, pool: false, spotX: 'auto', spotY: 'auto', flip: false, street: 'janub', own: null, draw: null };
 /** Uyning yerdagi o'rni va ko'cha qaysi tomonda ekani. */
 export const SPOTS = {
   x: { auto: "O'zi", chap: 'Chapda', orta: "O'rtada", ong: "O'ngda" },
@@ -344,7 +346,7 @@ function houseSizes(lotW, lotD, area) {
  * Uyning yerdagi joyi. Garaj yoki basseyn so'ralgan bo'lsa, bo'sh joy bir tomonga yig'iladi.
  * miss: so'ralganlardan sig'maydiganlari uchun jarima.
  */
-function settle(variant, input, size, turned) {
+export function settle(variant, input, size, turned) {
   const place = spot(variant, input, size, turned);
   const free = { x: input.lotW - 2 * MARGIN - size.w, y: input.lotD - 2 * MARGIN - size.d };
   if (input.flip) place.x = input.lotW - size.w - place.x;
@@ -605,7 +607,7 @@ function ownPlan(input) {
   }
 }
 
-const findAll = (input) => [...VARIANTS.map((v) => findVariant(v, input)), ownPlan(input)].filter(Boolean);
+const findAll = (input) => [...VARIANTS.map((v) => findVariant(v, input)), ownPlan(input), freePlan(input)].filter(Boolean);
 /** Bir xil ko'rinadigan rejalar ro'yxatda ikki marta turmasin. */
 export const shapeOf = (plan) => JSON.stringify([plan.house, plan.floors.map((f) => f.rooms.map((r) => [r.type, round1(r.x), round1(r.y), round1(r.w)]).sort())]);
 /** Qo'shimcha variantlardan bittasi. Chiqmasa null. */

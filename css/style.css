@@ -413,6 +413,53 @@ h4 { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 .wide-switch label { flex: 1; }
 .wide-switch span { min-width: 0; padding: 0 0.3rem; font-size: 0.92rem; }
 
+/* Bo'sh qog'ozga chizish */
+.builders { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+.builders .build-own { margin: 0; }
+.sketch { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--osmon); color: var(--siyoh); overflow: hidden; }
+.sketch[open] { display: flex; flex-direction: column; }
+.sk-top { background: var(--oq); border-bottom: 1px solid var(--chiziq); }
+.sk-top header { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.7rem; }
+.sk-top header b { flex: 1; }
+.sketch button, .sketch select { min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--siyoh-och); border-radius: 4px; background: var(--oq); color: var(--siyoh); font: inherit; font-weight: 600; cursor: pointer; }
+.sketch button[aria-pressed='true'], .sketch button.main { border-color: var(--firuza); background: var(--firuza); color: var(--oq); }
+.sketch button:disabled { opacity: 0.45; cursor: default; }
+.sketch button.danger { color: var(--anor); }
+.sk-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; padding: 0 0.7rem 0.5rem; }
+.sk-chips { display: flex; gap: 0.35rem; overflow-x: auto; padding: 0 0.7rem 0.5rem; min-height: 50px; }
+.sk-chips button { flex: none; }
+.sk-chips p { margin: 0; align-self: center; font-size: 0.95rem; }
+.sk-paper { flex: 1; min-height: 0; padding: 0.3rem; touch-action: none; }
+.sk-paper .plan { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sk-paper .plan * { pointer-events: none; }
+.sk-paper .paper { fill: #fff; }
+.sk-paper .grid { stroke: #cfd9e4; stroke-width: 0.03; fill: none; }
+.sk-paper .room.auto { fill: #eef1f5; }
+.sk-paper .wrong { fill: rgb(200 40 40 / 0.28); }
+.sk-paper .warn { fill: none; stroke: #c98a1a; stroke-width: 0.1; stroke-dasharray: 0.3 0.2; }
+.sk-paper .fresh { fill: rgb(13 118 122 / 0.28); stroke: var(--firuza); stroke-width: 0.08; }
+.sk-paper .chosen-room { fill: none; stroke: var(--anor); stroke-width: 0.14; }
+.sk-paper .grip { fill: #fff; stroke: var(--anor); stroke-width: 0.09; }
+.sk-paper .entry { fill: var(--anor); }
+.sk-paper .chosen { stroke: var(--anor); stroke-width: 0.16; }
+.sk-paper .hint-text { fill: var(--siyoh-och); font-weight: 700; }
+.sk-bottom { background: var(--oq); border-top: 1px solid var(--chiziq); padding: 0.5rem 0.7rem calc(0.5rem + env(safe-area-inset-bottom)); }
+.sk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.sk-row > .main { flex: 1 1 auto; }
+.sketch .own-step button { min-width: 44px; padding: 0; font-size: 1.2rem; }
+.sk-note { min-height: 1.5rem; margin: 0.45rem 0; font-weight: 600; line-height: 1.3; }
+.sk-note.bad { color: var(--anor); }
+.sk-note.warn { color: #8a5a00; }
+.sk-note.fine { color: var(--firuza); }
+@media (max-width: 640px) {
+  .sketch { font-size: 0.94rem; }
+  .sketch button, .sketch select { padding: 0 0.6rem; }
+  .sketch .own-step { flex: 1 1 45%; gap: 0.25rem; }
+  .sketch .own-step span { flex: 1; line-height: 1.1; }
+  .sketch .own-step b { min-width: 3rem; }
+  .sketch .own-step button { min-width: 38px; }
+}
+
 /* Rejani qo'lda tuzish */
 .build-own { display: block; width: 100%; margin: 0 0 1rem; padding: 0.8rem 1rem; border: 2px solid var(--firuza); border-radius: 4px; background: var(--oq); color: var(--siyoh); font: inherit; text-align: left; cursor: pointer; }
 .build-own[hidden] { display: none; }
@@ -431,7 +478,7 @@ h4 { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 .own-step b { min-width: 3.6rem; text-align: center; font-variant-numeric: tabular-nums; }
 .own-add { margin: 0; padding-top: 0.7rem; border-top: 1px solid var(--chiziq); }
 .own-note { margin: 0 0 0.6rem; font-weight: 600; color: var(--anor); }
-.own-note.good { color: var(--firuza); }
+.own-note.fine { color: var(--firuza); }
 .own-note:empty { display: none; }
 .plan [data-cell], .plan .touch { cursor: pointer; }
 #drawing text, #drawing .swing, #drawing .dim, #drawing .stair-line { pointer-events: none; }

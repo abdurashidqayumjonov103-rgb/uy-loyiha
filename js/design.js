@@ -64,8 +64,8 @@ export function baseOpenings(plan) {
   plan.floors.forEach((f, floor) => {
     for (const d of f.doors) {
       list.push({
-        kind: 'door', type: 'eshik', base: true, floor, x: d.x, y: d.y, dir: d.dir, width: d.width,
-        sill: 0, height: 2.1, thick: d.a === 'outside' ? 0.4 : 0.2, a: d.a, b: d.b,
+        kind: 'door', type: d.type ?? 'eshik', base: true, floor, x: d.x, y: d.y, dir: d.dir, width: d.width,
+        sill: 0, height: d.type ? ITEMS[d.type].h : 2.1, thick: d.a === 'outside' ? 0.4 : 0.2, a: d.a, b: d.b,
       });
     }
     for (const w of f.windows) {
@@ -590,6 +590,7 @@ export function keepSizes(plan, input, design, old) {
 export function designKey(plan, i) {
   const spot = [i.spotX, i.spotY].map((v) => (v && v !== 'auto' ? v : '')).join('/') + (i.flip ? '~' : '');
   if (spot.length > 1) plan = { id: `${plan.id}@${spot}` };
+  if (plan.id.startsWith('chizma')) plan = { id: `${plan.id}#${shortHash(JSON.stringify(i.draw))}` };
   if (plan.id.startsWith('ozim')) plan = { id: `${plan.id}#${shortHash(JSON.stringify(i.own))}` };
   const wants = [i.boiler && 'q', i.laundry && 'k', i.pool && 'b', i.garage && `g${i.garage}`, ...(i.rooms ?? [])].filter(Boolean);
   return [i.lotW, i.lotD, i.houseSotix, i.floors, i.bedrooms, i.bathrooms, ...(wants.length ? [wants.join('+')] : []), plan.id].join('|');

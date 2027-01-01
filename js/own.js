@@ -65,6 +65,7 @@ export function createOwn(box, sheet, app) {
     const opening = design.openings.find((o) => o.id === pick && o.floor === floor) ?? null;
     if (!room && !opening) pick = '';
     sheet.innerHTML = renderFloor(planWithDesign(plan, design), floor, { pick });
+    const free = !plan.recipe; // bo'sh qog'ozga chizilgan: xonalari chizish oynasida o'zgaradi
     const inRows = plan.floors.flatMap((f) => f.rooms);
     const has = (t) => inRows.some((r) => r.type === t);
     const used = new Set(inRows.map((r) => r.use).filter(Boolean));
@@ -76,9 +77,9 @@ export function createOwn(box, sheet, app) {
       if (type === 'bathroom') return inRows.filter((r) => r.type === type).length < LIMITS.bathrooms.max;
       return !['boiler', 'laundry'].includes(type) || !has(type);
     });
-    box.innerHTML = `<p class="own-note${good ? ' good' : ''}" role="status">${note}</p>
-      <div class="own-pick">${room ? roomTools(room) : opening ? openingTools(opening) : "<p class=\"own-title\"><b>Chizmadagi xona, rom yoki eshikni bosing.</b> Keyin suring, kattalashtiring, almashtiring yoki olib tashlang.</p>"}</div>
-      <div class="own-row own-add">${pick ? '<button type="button" data-own="close">Tayyor</button>' : `<label>Xona qo'shish <select data-own-add><option value="">Tanlang</option>${add.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select></label>`}
+    box.innerHTML = `<p class="own-note${good ? ' fine' : ''}" role="status">${note}</p>
+      <div class="own-pick">${room ? roomTools(room) : opening ? openingTools(opening) : free ? "<p class=\"own-title\"><b>Chizmadagi rom yoki eshikni bosing.</b> O'lchamini o'zgartiring. Xonalarni o'zgartirish uchun chizmani oching.</p>" : "<p class=\"own-title\"><b>Chizmadagi xona, rom yoki eshikni bosing.</b> Keyin suring, kattalashtiring, almashtiring yoki olib tashlang.</p>"}</div>
+      <div class="own-row own-add">${pick ? '<button type="button" data-own="close">Tayyor</button>' : free ? '<button type="button" data-own="sketch">Chizmani ochish</button>' : `<label>Xona qo'shish <select data-own-add><option value="">Tanlang</option>${add.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select></label>`}
         <button type="button" data-own="undo" ${app.canUndo() ? '' : 'disabled'}>Bekor qilish</button>
         <button type="button" class="main" data-own="show">3D da ko'rish</button></div>`;
     [note, good] = ['', false];
@@ -174,6 +175,7 @@ export function createOwn(box, sheet, app) {
         pick = '';
         draw();
       },
+      sketch: () => app.sketch(),
       show: () => app.show(),
     })[act]?.();
   });

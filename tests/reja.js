@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 export const EPS = 1e-6;
 
-export function checkPlan(plan, input) {
+/** free: odam chizgan reja, unda xona cho'ziq yoki derazasiz ham bo'lishi mumkin. */
+export function checkPlan(plan, input, { free = false } = {}) {
   const label = `${plan.id} ${JSON.stringify(input)}`;
   const { house } = plan;
   assert.ok(house.x >= 1 - EPS && house.y >= 1 - EPS, label);
@@ -41,7 +42,7 @@ export function checkPlan(plan, input) {
       assert.ok(r.x + r.w <= house.w - 0.4 + EPS, `${label}: ${r.id}`);
       assert.ok(r.y + r.d <= house.d - 0.4 + EPS, `${label}: ${r.id}`);
       assert.ok(Math.abs(r.area - r.w * r.d) < EPS);
-      if (['living', 'kitchen', 'bedroom', 'extra'].includes(r.type)) {
+      if (!free && ['living', 'kitchen', 'bedroom', 'extra'].includes(r.type)) {
         assert.ok(Math.min(r.w, r.d) >= 2.3, `${label}: ${r.id} tor`);
         assert.ok(Math.max(r.w, r.d) / Math.min(r.w, r.d) <= 2.5 + EPS, `${label}: ${r.id} cho'zilgan`);
         assert.ok(floor.windows.some((w) => w.room === r.id), `${label}: ${r.id} derazasiz`);

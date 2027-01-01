@@ -57,6 +57,7 @@ npm test
 ## Tuzilishi
 
 - `js/layout.js`: rejani hisoblaydi: 3 ta asosiy va 8 tagacha qo'shimcha variant, uyning yerdagi o'rni, odam tuzgan rejani tekshirish
+- `js/erkin.js`, `js/chizish.js`: bo'sh qog'ozga barmoq bilan chizilgan reja: qolgan joy yo'lak bo'ladi, yetishmagan eshik va romni sayt qo'yadi, xatosini aytadi
 - `js/tuzish.js`, `js/own.js`: rejani qo'lda tuzish amallari va oynasi (xona qo'shish, olib tashlash, surish, kengaytirish, rom va eshik o'lchami)
 - `js/catalog.js`: buyumlar, ranglar va materiallar ro'yxati
 - `js/geometry.js`, `js/furnish.js`, `js/design.js`: joylash qoidalari, avtomatik mebel, saqlash

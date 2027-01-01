@@ -20,6 +20,9 @@ export const overlaps = (a, b, gap = 0) => a.x < b.x + b.w + gap - EPS && b.x < 
 export const inside = (r, zone) => r.x >= zone.x - EPS && r.y >= zone.y - EPS
   && r.x + r.w <= zone.x + zone.w + EPS && r.y + r.d <= zone.y + zone.d + EPS;
 
+/** Yo'lak, bo'lmasa dahliz yoki mehmonxona: quvur va simlar shu yerdan tarqaladi. */
+export const mainRoom = (f) => ['corridor', 'hall', 'living', 'kitchen', 'bedroom'].reduce((found, type) => found ?? f.rooms.find((r) => r.type === type), undefined) ?? f.rooms[0];
+
 export const roomAt = (floor, x, y) => floor.rooms
   .find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.d);
 

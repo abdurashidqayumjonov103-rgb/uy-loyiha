@@ -2,7 +2,7 @@
 import { ITEMS, RADIATORS, isPlumbing } from './catalog.js';
 import { WALLS } from './blocks.js';
 import {
-  WALL_H, SIDES, sideSpan, openingsOn, roomAt,
+  WALL_H, SIDES, sideSpan, openingsOn, roomAt, mainRoom,
 } from './geometry.js';
 
 /** Tartibi qurilishdagi navbat. view: qayerdan ko'rinadi, room: qaysi xonada yaxshi ko'rinadi. */
@@ -303,7 +303,7 @@ export function wiring(plan, design) {
         line('chiroq', [[x, 0.9, y], [x, c, y], bend, [cx, c, cy]]);
       }
     }
-    const main = f.rooms.find((r) => r.type === 'corridor');
+    const main = mainRoom(f);
     const s = out.switches.find((v) => v.room === main.id);
     if (s) out.panel = s;
     out.length = out.lines.reduce((sum, l) => sum + far(l.points), 0);
